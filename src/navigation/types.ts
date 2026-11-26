@@ -47,14 +47,17 @@ export type HomeStackParamList = {
   UploadDocuments: { vehicleId: string };
   ShareAccess: undefined;
   MyVehicles: undefined;
-  AddVehicle: undefined;
+  /** `selectForBooking`: opened from Book a Service step 1; the saved vehicle gets selected there. */
+  AddVehicle: { selectForBooking?: boolean } | undefined;
   ComingSoon: { title: string };
   /** Book a Service: the 4-step flow (its own stack, tabs stay visible). */
   BookService: NavigatorScreenParams<BookServiceStackParamList> | undefined;
   /** "Congratulations!": outside the flow's stack, so Back goes to the dashboard. */
-  BookingSuccess: undefined;
-  /** Placeholder until the bookings API ("No bookings yet"). */
+  BookingSuccess: { bookingNo: string; centreName: string };
+  /** The user's bookings (service_bookings + booking_labels), newest first. */
   MyBookings: undefined;
+  /** One booking (/bookings/:id on the web). */
+  BookingDetail: { id: string };
 };
 
 /** Book a Service steps (design/book-service step1–4.1). */

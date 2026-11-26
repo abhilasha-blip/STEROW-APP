@@ -44,6 +44,16 @@ jest.mock('react-native-gesture-handler', () => {
     State: { UNDETERMINED: 0, FAILED: 1, BEGAN: 2, CANCELLED: 3, ACTIVE: 4, END: 5 },
   };
 });
+// Geolocation: granted at a fixed point by default; tests override per case.
+jest.mock('@react-native-community/geolocation', () => ({
+  __esModule: true,
+  default: {
+    requestAuthorization: jest.fn((success?: () => void) => success?.()),
+    getCurrentPosition: jest.fn((success: (p: { coords: { latitude: number; longitude: number } }) => void) =>
+      success({ coords: { latitude: 17.4486, longitude: 78.3908 } }),
+    ),
+  },
+}));
 jest.mock('@react-native-community/datetimepicker', () => {
   const { View } = require('react-native');
   const Picker = (props: object) => require('react').createElement(View, props);
@@ -67,7 +77,6 @@ jest.mock('react-native-safe-area-context', () =>
 
 beforeAll(() => {
   server.listen({ onUnhandledRequest: 'error' });
-  require('@/services/bookingService').__setBookingLatencyForTests(0);
 });
 // The dev logger is verbose by design; keep test output readable (logger.test.ts re-spies).
 beforeEach(() => {
@@ -81,6 +90,8 @@ afterEach(() => {
   jest.restoreAllMocks();
   require('@/api/services/storage.service').__clearSignedUrlCache();
   require('@/store/onboarding.store').__resetOnboardingStoreForTests();
+  require('@/store/bookingWizardStore').__resetBookingWizardForTests();
+  require('@/services/placesService').__setPlacesKeyForTests(undefined);
   server.resetHandlers();
   require('react-native-keychain').__store.clear();
 });

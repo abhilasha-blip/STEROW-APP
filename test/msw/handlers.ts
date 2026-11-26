@@ -30,6 +30,7 @@ import {
   resetVdocs,
   vehicleRow,
 } from './fixtures';
+import { bookingHandlers, resetBookingBackend } from './booking';
 import { urls } from './urls';
 import { ENDPOINTS } from '@/api/endpoints';
 
@@ -59,6 +60,7 @@ export function resetHandlerState(): void {
   resetVdocs();
   resetUserDetails();
   setShareRows([]);
+  resetBookingBackend();
 }
 
 /** Happy-path defaults; tests override with server.use(...). */
@@ -209,4 +211,6 @@ export const handlers = [
       return HttpResponse.json({ id: `${table}-1` }, { status: 201 });
     }),
   ),
+  // Book a Service (test/msw/booking.ts).
+  ...bookingHandlers,
 ];

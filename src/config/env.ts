@@ -11,6 +11,7 @@ const EnvSchema = z.object({
   SUPABASE_URL: z.url({ protocol: /^https$/ }),
   SUPABASE_ANON_KEY: z.string().min(1),
   TEST_PHONE: z.string().optional(),
+  GOOGLE_PLACES_API_KEY: z.string().optional(),
 });
 
 export type Env = Readonly<{
@@ -19,6 +20,8 @@ export type Env = Readonly<{
   SUPABASE_ANON_KEY: string;
   /** Dev builds only; always undefined in release builds. */
   TEST_PHONE?: string;
+  /** Google Places for address search (optional: without it the search box is hidden). */
+  GOOGLE_PLACES_API_KEY?: string;
 }>;
 
 export class EnvError extends Error {
@@ -38,12 +41,13 @@ export function parseEnv(raw: Record<string, string | undefined>, isDev: boolean
       `Invalid app configuration (${problems}). Check the .env file for this build type; see .env.example.`,
     );
   }
-  const { APP_API_BASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, TEST_PHONE } = result.data;
+  const { APP_API_BASE_URL, SUPABASE_URL, SUPABASE_ANON_KEY, TEST_PHONE, GOOGLE_PLACES_API_KEY } = result.data;
   return Object.freeze({
     APP_API_BASE_URL: APP_API_BASE_URL.replace(/\/+$/, ''),
     SUPABASE_URL: SUPABASE_URL.replace(/\/+$/, ''),
     SUPABASE_ANON_KEY,
     TEST_PHONE: isDev && TEST_PHONE ? TEST_PHONE : undefined,
+    GOOGLE_PLACES_API_KEY: GOOGLE_PLACES_API_KEY?.trim() || undefined,
   });
 }
 
@@ -58,6 +62,7 @@ export function getEnv(): Env {
         SUPABASE_URL: Config.SUPABASE_URL,
         SUPABASE_ANON_KEY: Config.SUPABASE_ANON_KEY,
         TEST_PHONE: Config.TEST_PHONE,
+        GOOGLE_PLACES_API_KEY: Config.GOOGLE_PLACES_API_KEY,
       },
       __DEV__,
     );

@@ -24,6 +24,7 @@ export const urls = {
   userVehicles: `${sb}/rest/v1/${ENDPOINTS.SUPABASE.REST.USER_VEHICLES}`,
   vdocs: (table: string) => `${sb}/rest/v1/${table}`,
   table: (table: string) => `${sb}/rest/v1/${table}`,
+  rpc: (name: string) => `${sb}/rest/v1/rpc/${name}`,
   vehicleMakes: `${sb}/rest/v1/${ENDPOINTS.SUPABASE.REST.VEHICLE_MAKES}`,
   vehicleModels: `${sb}/rest/v1/${ENDPOINTS.SUPABASE.REST.VEHICLE_MODELS}`,
   vehicleVariants: `${sb}/rest/v1/${ENDPOINTS.SUPABASE.REST.VEHICLE_VARIANTS}`,

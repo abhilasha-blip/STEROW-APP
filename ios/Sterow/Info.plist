@@ -40,7 +40,11 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>STEROW needs access to your photos to upload your driving licence and profile photo.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string/>
+	<string>STEROW uses your location to show the distance to service centers and to fill in your pickup address.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>STEROW uses the microphone so you can describe your vehicle's issue by voice.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>STEROW turns what you say about your vehicle's issue into text.</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

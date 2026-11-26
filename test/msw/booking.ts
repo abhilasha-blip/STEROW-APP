@@ -1,0 +1,125 @@
+import { http, HttpResponse } from 'msw';
+import { ENDPOINTS } from '@/api/endpoints';
+import { myVehicles } from './fixtures';
+import { urls } from './urls';
+
+const { REST, RPC } = ENDPOINTS.SUPABASE;
+const rpc = urls.rpc;
+
+/**
+ * Book a Service backend for tests, in the shapes of the web capture (docs/api/web-booking-findings.md §4).
+ * Tests change `bookingBackend` (or use server.use) per case; resetBookingBackend() runs before each test.
+ */
+export const BOOKING_ID = 'booking-uuid-1';
+export const BOOKING_NO = 'BK-71390C91';
+
+export const packageCatalog = [
+  { id: 'pkg-basic', name: 'Basic Service', description: null, price: 1599, discounted_price: null, service_names: ['Engine Oil Replacement', 'Oil Filter Replacement'] },
+  {
+    id: 'pkg-adv',
+    name: 'Advanced Service',
+    description: null,
+    price: 3192,
+    discounted_price: 2799,
+    service_names: ['AC Filter Replacement', 'Air Filter Replacement', 'Coolant Topup (200ml)', 'Engine Flushing', 'Engine Oil Replacement', 'Gear Oil Topup', 'Heater/Spark Plug Checking', 'Oil Filter Replacement'],
+  },
+];
+export const serviceCatalog = [
+  { id: 'svc-ac', name: 'AC Filter Replacement', description: null, price: 349, discounted_price: 299, category_id: 'cat-1', category_name: 'ESSENTIAL SERVICES' },
+  { id: 'svc-vac', name: 'Interior Vacuuming', description: null, price: 499, discounted_price: null, category_id: 'cat-2', category_name: 'INTERIROR' },
+];
+export const centreRow = (over: Record<string, unknown> = {}) => ({
+  branch_id: 'branch-1',
+  vendor_id: 'vendor-1',
+  vname: 'Kun Hyundai Service Centre',
+  brand_names: ['Hyundai'],
+  multibrand: false,
+  branch_name: 'Kun Hyundai Kondapur',
+  address: 'Road 1, Kondapur, Hyderabad',
+  city: 'Hyderabad',
+  state: 'Telangana',
+  pin_code: '500084',
+  main_branch: true,
+  latitude: null,
+  longitude: null,
+  phone: '04012345678',
+  ...over,
+});
+/** Every day 09:30–12:30 (1–7 = Mon–Sun) so any test date has slots. */
+export const fullWeekSchedule = { hours: [1, 2, 3, 4, 5, 6, 7].map(d => ({ day_of_week: d, from_time: '09:30:00', to_time: '12:30:00' })), holidays: [] };
+
+type Fail = { status: number; body: object } | null;
+export const bookingBackend = {
+  /** null → every active vehicle is bookable. */
+  bookableIds: null as string[] | null,
+  odometer: 1000 as number | null,
+  packages: packageCatalog as unknown[],
+  services: serviceCatalog as unknown[],
+  centres: [centreRow()] as unknown[],
+  schedule: fullWeekSchedule as Record<string, unknown>,
+  bookings: [] as Record<string, unknown>[],
+  labels: [] as Record<string, unknown>[],
+  packageRows: [] as Record<string, unknown>[],
+  legs: [] as Record<string, unknown>[],
+  history: [] as Record<string, unknown>[],
+  menus: [] as Record<string, unknown>[],
+  /** Next N failures of each insert (then success). */
+  failBooking: [] as Fail[],
+  failPackages: [] as Fail[],
+  failLogistics: [] as Fail[],
+  inserts: { bookings: 0, packages: 0, logistics: 0 },
+};
+const initial = JSON.parse(JSON.stringify(bookingBackend));
+export function resetBookingBackend(): void {
+  Object.assign(bookingBackend, JSON.parse(JSON.stringify(initial)));
+}
+
+const failOr = (queue: Fail[], ok: () => Response) => {
+  const f = queue.shift();
+  return f ? HttpResponse.json(f.body, { status: f.status }) : ok();
+};
+
+export const bookingHandlers = [
+  http.post(rpc(RPC.MY_BOOKABLE_VEHICLES), () => HttpResponse.json(bookingBackend.bookableIds ?? myVehicles.map(v => v.id))),
+  http.post(rpc(RPC.VEHICLE_LATEST_ODOMETER), () => HttpResponse.json(bookingBackend.odometer)),
+  http.post(rpc(RPC.BOOKING_PACKAGE_CATALOG), () => HttpResponse.json(bookingBackend.packages)),
+  http.post(rpc(RPC.BOOKING_SERVICE_CATALOG), () => HttpResponse.json(bookingBackend.services)),
+  http.post(rpc(RPC.BOOKING_CENTERS), () => HttpResponse.json(bookingBackend.centres)),
+  http.post(rpc(RPC.BOOKING_BRANCH_SCHEDULE), () => HttpResponse.json(bookingBackend.schedule)),
+  http.post(rpc(RPC.BOOKING_LABELS), () => HttpResponse.json(bookingBackend.labels)),
+  http.post(rpc(RPC.MY_BOOKING_ROLES), () => HttpResponse.json({ admin: false, driver_ids: [], vendor_ids: [], technician_ids: [] })),
+  http.post(rpc(RPC.BOOKING_STAFF), () => HttpResponse.json([])),
+  http.get(urls.table(REST.MENUS), () => HttpResponse.json(bookingBackend.menus)),
+  http.post(urls.table(REST.SERVICE_BOOKINGS), () =>
+    failOr(bookingBackend.failBooking, () => {
+      bookingBackend.inserts.bookings += 1;
+      return HttpResponse.json({ id: BOOKING_ID, booking_no: BOOKING_NO }, { status: 201 });
+    }),
+  ),
+  http.post(urls.table(REST.BOOKING_PACKAGES), () =>
+    failOr(bookingBackend.failPackages, () => {
+      bookingBackend.inserts.packages += 1;
+      return new HttpResponse(null, { status: 201 });
+    }),
+  ),
+  http.post(urls.table(REST.BOOKING_LOGISTICS), () =>
+    failOr(bookingBackend.failLogistics, () => {
+      bookingBackend.inserts.logistics += 1;
+      return new HttpResponse(null, { status: 201 });
+    }),
+  ),
+  http.get(urls.table(REST.SERVICE_BOOKINGS), ({ request }) => {
+    const u = new URL(request.url);
+    const id = u.searchParams.get('id')?.replace('eq.', '');
+    if (id) {
+      const row = bookingBackend.bookings.find(b => b.id === id);
+      return row ? HttpResponse.json(row) : HttpResponse.json({ code: 'PGRST116', message: 'not found' }, { status: 406 });
+    }
+    const range = request.headers.get('range') ?? '0-24';
+    const [from, to] = range.split('-').map(Number);
+    return HttpResponse.json(bookingBackend.bookings.slice(from, to + 1));
+  }),
+  http.get(urls.table(REST.BOOKING_PACKAGES), () => HttpResponse.json(bookingBackend.packageRows)),
+  http.get(urls.table(REST.BOOKING_LOGISTICS), () => HttpResponse.json(bookingBackend.legs)),
+  http.get(urls.table(REST.BOOKING_STATUS_HISTORY), () => HttpResponse.json(bookingBackend.history)),
+];

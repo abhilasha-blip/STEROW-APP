@@ -42,10 +42,30 @@ export const ENDPOINTS = {
       VDOCS_FASTAG: 'vdocs_fastag',
       /** Vehicle shares (Share Access): member_role owner/family/driver/guest. */
       VEHICLE_SHARES: 'vehicle_shares',
+      /** Book a Service: the booking row (insert returns `{ id, booking_no }`), then its items and legs. */
       SERVICE_BOOKINGS: 'service_bookings',
+      BOOKING_PACKAGES: 'booking_packages',
+      BOOKING_LOGISTICS: 'booking_logistics',
+      BOOKING_STATUS_HISTORY: 'booking_status_history',
+      /** Menu rows (`id`, `path`): my_permissions rows refer to them by `menu_id`. */
+      MENUS: 'menus',
     },
     RPC: {
       MY_PERMISSIONS: 'my_permissions',
+      /** `{}` → vehicle ids the user may book for. */
+      MY_BOOKABLE_VEHICLES: 'my_bookable_vehicles',
+      /** `{ _vehicle }` → number ("Previous reading"). */
+      VEHICLE_LATEST_ODOMETER: 'vehicle_latest_odometer',
+      BOOKING_PACKAGE_CATALOG: 'booking_package_catalog',
+      BOOKING_SERVICE_CATALOG: 'booking_service_catalog',
+      BOOKING_CENTERS: 'booking_centers',
+      /** `{ _branch }` → `{ hours: [{ day_of_week, from_time, to_time }], holidays }`. */
+      BOOKING_BRANCH_SCHEDULE: 'booking_branch_schedule',
+      /** `{}` → per booking: vehicle_number, vehicle_label, center_name, branch_name, branch_address, … */
+      BOOKING_LABELS: 'booking_labels',
+      MY_BOOKING_ROLES: 'my_booking_roles',
+      /** `{}` → driver / technician rows ([] until assigned). */
+      BOOKING_STAFF: 'booking_staff',
     },
     /** Private buckets; the first path segment is the owner's uid. Viewed through signed URLs. */
     STORAGE: {
@@ -59,6 +79,17 @@ export const ENDPOINTS = {
       VEHICLE_DOCS: 'vehicle-docs',
     },
   },
+} as const;
+
+/**
+ * Google Places (New API is not used: the classic JSON endpoints, as the web's server function). Called
+ * from placesService only, and only when GOOGLE_PLACES_API_KEY is set (never committed).
+ */
+export const GOOGLE_PLACES = {
+  AUTOCOMPLETE: 'https://maps.googleapis.com/maps/api/place/autocomplete/json',
+  DETAILS: 'https://maps.googleapis.com/maps/api/place/details/json',
+  /** Reverse geocode for "Use my current location". */
+  GEOCODE: 'https://maps.googleapis.com/maps/api/geocode/json',
 } as const;
 
 /** Storage object names: anything but letters, digits, `.`, `_`, `-` becomes `_` (as the web does). */

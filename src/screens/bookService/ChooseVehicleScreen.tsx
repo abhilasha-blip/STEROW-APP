@@ -1,16 +1,17 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ActivityIndicator, Image, StyleSheet, View } from 'react-native';
 import AppText from '@/components/AppText';
 import LinkButton from '@/components/LinkButton';
 import OutlineButton from '@/components/OutlineButton';
+import TextField from '@/components/TextField';
 import { strings } from '@/constants/strings';
-import { useMyVehicles } from '@/hooks/api/useDocumentsStep';
+import { useBookableVehicles, useLatestOdometer } from '@/hooks/booking/useBookingData';
 import type { BookServiceStackScreenProps } from '@/navigation/types';
-import { useAuthStore } from '@/store/auth.store';
-import { useBookingStore } from '@/store/booking.store';
+import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
-import { vehicleName } from '../dashboard/components/VehicleCarousel';
-import BookingLayout from './components/BookingLayout';
+import { formatKm, validateOdometer } from '@/utils/booking/odometer';
+import { canContinueVehicle } from '@/utils/booking/rules';
+import BookingLayout, { useRevealOnFocus } from './components/BookingLayout';
 import SectionHeading from './components/SectionHeading';
 import SelectableCard from './components/SelectableCard';
 import SelectionIndicator from './components/SelectionIndicator';
@@ -19,32 +20,43 @@ const t = strings.bookService.vehicle;
 const CAR = require('@/assets/images/dashboard/vehicle-car.jpg');
 
 /**
- * Step 1 – Choose Vehicle (step1.svg): the user's REAL vehicles (useMyVehicles) as cards with the car
- * photo, name, number and a radio. Next is disabled until one is chosen (a single vehicle is preselected).
+ * Step 1 – Choose Vehicle (step1.svg; data and rules from the web): active vehicles the user may book
+ * (`my_bookable_vehicles`), "Add another vehicle" (the My Vehicles add flow; the new one is selected), then
+ * the current odometer: required, whole, ≥ the previous reading (`vehicle_latest_odometer`).
  */
 export default function ChooseVehicleScreen({ navigation }: BookServiceStackScreenProps<'BookVehicle'>) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const uid = useAuthStore(s => s.user?.id);
-  const vehicles = useMyVehicles(uid);
-  const vehicleId = useBookingStore(s => s.vehicleId);
-  const setVehicle = useBookingStore(s => s.setVehicle);
-  const list = useMemo(() => vehicles.data ?? [], [vehicles.data]);
-  const selected = list.some(v => v.id === vehicleId) ? vehicleId : null;
+  const vehicles = useBookableVehicles();
+  const vehicleId = useBookingWizardStore(s => s.vehicleId);
+  const odometer = useBookingWizardStore(s => s.odometer);
+  const { setVehicle, setOdometer } = useBookingWizardStore.getState();
+  const list = React.useMemo(() => vehicles.data ?? [], [vehicles.data]);
+  const selected = list.find(v => v.id === vehicleId) ?? null;
+  const previous = useLatestOdometer(selected?.id ?? null);
+  const touched = useRef(false);
+  const [showError, setShowError] = React.useState(false);
 
+  // A single vehicle is preselected (the new one after "Add another vehicle" is set by that flow).
   useEffect(() => {
     if (!selected && list.length === 1) {
       setVehicle(list[0].id);
     }
   }, [selected, list, setVehicle]);
 
+  const prev = previous.data ?? null;
+  const error = selected && previous.isSuccess ? validateOdometer(odometer, prev) : null;
+  const canNext = canContinueVehicle({ vehicleId: selected?.id ?? null, odometer }, prev, previous.isSuccess);
+  const reveal = useRevealOnFocus();
+  const odometerRef = useRef<React.ComponentRef<typeof TextField>>(null);
+
   return (
     <BookingLayout
       testID="book-vehicle"
       step={1}
       onBack={() => navigation.goBack()}
-      onPrimary={() => navigation.navigate('BookServices')}
-      primaryDisabled={!selected}
+      onPrimary={() => (canNext ? navigation.navigate('BookServices') : setShowError(true))}
+      primaryDisabled={!canNext}
       showBackLink={false}
     >
       <SectionHeading title={t.title} subtitle={t.subtitle} />
@@ -63,20 +75,10 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
             <AppText variant="sectionTitleSmall" color="booking.text">
               {t.emptyTitle}
             </AppText>
-            <AppText variant="body" color="booking.subtitle" style={styles.emptyBody}>
-              {t.emptyBody}
-            </AppText>
-            <OutlineButton
-              testID="book-vehicle-add"
-              label={t.addVehicle}
-              onPress={() => navigation.navigate('AddVehicle')}
-              style={styles.add}
-            />
           </View>
         ) : (
           list.map(v => {
-            const name = vehicleName(v);
-            const isSelected = v.id === selected;
+            const isSelected = v.id === selected?.id;
             return (
               <SelectableCard
                 key={v.id}
@@ -84,7 +86,7 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
                 role="radio"
                 selected={isSelected}
                 onPress={() => setVehicle(v.id)}
-                accessibilityLabel={`${name}, ${v.vehicleNumber}`}
+                accessibilityLabel={`${v.name}, ${v.vehicleNumber}`}
                 style={styles.card}
               >
                 <View style={styles.imageBox}>
@@ -92,7 +94,7 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
                 </View>
                 <View style={styles.text}>
                   <AppText variant="cardTitle" color="booking.title" numberOfLines={1}>
-                    {name}
+                    {v.name || v.vehicleNumber}
                   </AppText>
                   <AppText variant="rowSubtitle" color="booking.meta" numberOfLines={1} style={styles.number}>
                     {v.vehicleNumber}
@@ -103,7 +105,44 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
             );
           })
         )}
+        {!vehicles.isLoading && !vehicles.isError && (
+          <OutlineButton
+            testID="book-vehicle-add"
+            label={t.addVehicle}
+            onPress={() => navigation.getParent()?.navigate('AddVehicle', { selectForBooking: true })}
+            style={styles.add}
+          />
+        )}
       </View>
+
+      {selected && (
+        <View testID="book-odometer" style={styles.odometer}>
+          <TextField
+            ref={odometerRef}
+            testID="book-odometer-input"
+            variant="light"
+            label={t.odometerLabel}
+            placeholder={t.odometerPlaceholder}
+            value={odometer}
+            onChangeText={text => {
+              touched.current = true;
+              setOdometer(text);
+            }}
+            onBlur={() => touched.current && setShowError(true)}
+            onFocus={() => reveal(odometerRef.current as never)}
+            keyboardType="number-pad"
+            returnKeyType="done"
+            maxLength={9}
+            error={showError && error ? error : undefined}
+          />
+          <AppText testID="book-odometer-previous" variant="hint" color="booking.subtitle" style={styles.previous}>
+            {previous.isSuccess ? t.previousReading(formatKm(prev ?? 0)) : t.previousLoading}
+          </AppText>
+          <AppText variant="hint" color="booking.subtitle" style={styles.previous}>
+            {t.changeHint}
+          </AppText>
+        </View>
+      )}
     </BookingLayout>
   );
 }
@@ -119,6 +158,7 @@ const makeStyles = ({ radius }: Theme) =>
     text: { flex: 1, marginLeft: 12, marginRight: 8 },
     number: { marginTop: 6 },
     state: { marginTop: 24, alignItems: 'center' },
-    emptyBody: { marginTop: 6, textAlign: 'center' },
-    add: { marginTop: 20, alignSelf: 'stretch' },
+    add: { marginTop: 12, alignSelf: 'stretch' },
+    odometer: { marginTop: 24 },
+    previous: { marginTop: 6, marginLeft: 16 },
   });

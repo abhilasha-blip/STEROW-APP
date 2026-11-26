@@ -17,6 +17,10 @@ import type {
   TabScreenProps,
 } from './types';
 import { strings } from '@/constants/strings';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/hooks/api/queryKeys';
+import { useAuthStore } from '@/store/auth.store';
+import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { homeScreens } from './homeScreens';
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -27,8 +31,23 @@ function ComingSoonRoute({ navigation, route }: HomeStackScreenProps<'ComingSoon
   return <ComingSoonScreen title={route.params.title} onBack={() => navigation.goBack()} />;
 }
 
-function AddVehicleRoute({ navigation }: HomeStackScreenProps<'AddVehicle'>) {
-  return <AddVehicleScreen showActive onBack={() => navigation.goBack()} onSaved={() => navigation.goBack()} />;
+function AddVehicleRoute({ navigation, route }: HomeStackScreenProps<'AddVehicle'>) {
+  const queryClient = useQueryClient();
+  const uid = useAuthStore(s => s.user?.id ?? '');
+  return (
+    <AddVehicleScreen
+      showActive
+      onBack={() => navigation.goBack()}
+      onSaved={vehicleId => {
+        // Book a Service step 1: refetch the bookable list and select the new vehicle there.
+        queryClient.invalidateQueries({ queryKey: queryKeys.bookableVehicles(uid) });
+        if (route.params?.selectForBooking) {
+          useBookingWizardStore.getState().setVehicle(vehicleId);
+        }
+        navigation.goBack();
+      }}
+    />
+  );
 }
 
 /** The Home tab: the dashboard and the light screens opened from it or from the drawer (tabs stay). */
@@ -55,6 +74,7 @@ function HomeStack() {
       <Home.Screen name="BookService" component={BookServiceNavigator} />
       <Home.Screen name="BookingSuccess" component={screens.BookingSuccess} />
       <Home.Screen name="MyBookings" component={screens.MyBookings} />
+      <Home.Screen name="BookingDetail" component={screens.BookingDetail} />
     </Home.Navigator>
   );
 }

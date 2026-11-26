@@ -30,6 +30,7 @@ describe('Side drawer', () => {
       t.myVehicles,
       t.myDocuments,
       t.myServices,
+      t.myBookings,
       t.shareAccess,
       t.findMyVehicles,
       t.myRewards,

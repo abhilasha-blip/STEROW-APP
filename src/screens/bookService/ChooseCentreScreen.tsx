@@ -1,61 +1,55 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
-import Filter from '@/assets/icons/book-service/filter.svg';
+import Pin from '@/assets/icons/book-service/pin.svg';
 import Search from '@/assets/icons/book-service/search.svg';
 import AppText from '@/components/AppText';
 import LinkButton from '@/components/LinkButton';
 import TextField from '@/components/TextField';
 import { strings } from '@/constants/strings';
-import { useServiceCentres } from '@/hooks/api/useBookService';
+import { useBookableVehicles, useBookingCentres } from '@/hooks/booking/useBookingData';
+import { useDeviceLocation } from '@/hooks/booking/useDeviceLocation';
 import type { BookServiceStackScreenProps } from '@/navigation/types';
-import type { ServiceCentre } from '@/services/bookingService';
-import { useBookingStore } from '@/store/booking.store';
+import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
+import { searchCentres, sortCentres, type CentreSort } from '@/utils/booking/centres';
 import BookingLayout from './components/BookingLayout';
 import CentreCard from './components/CentreCard';
-import CentreFilterSheet, { NO_FILTERS, filtersActive, type CentreFilters } from './components/CentreFilterSheet';
 import SectionHeading from './components/SectionHeading';
 
 const t = strings.bookService.centre;
-
-export type CentreSort = 'best' | 'nearest' | 'rating';
-const SORTS: CentreSort[] = ['best', 'nearest', 'rating'];
-
-/** Search (name / address), filters, then sort. "Best match" keeps the service's order. */
-export function visibleCentres(all: ServiceCentre[], query: string, filters: CentreFilters, sort: CentreSort): ServiceCentre[] {
-  const q = query.trim().toLowerCase();
-  const list = all.filter(
-    c =>
-      (!q || c.name.toLowerCase().includes(q) || c.address.toLowerCase().includes(q)) &&
-      (filters.maxKm === null || c.distanceKm <= filters.maxKm) &&
-      (filters.minRating === null || c.rating >= filters.minRating) &&
-      (filters.types.length === 0 || c.badges.some(b => filters.types.includes(b))),
-  );
-  if (sort === 'nearest') {
-    return [...list].sort((a, b) => a.distanceKm - b.distanceKm);
-  }
-  if (sort === 'rating') {
-    return [...list].sort((a, b) => b.rating - a.rating || b.ratingCount - a.ratingCount);
-  }
-  return list;
-}
+const SORTS: CentreSort[] = ['best', 'nearest', 'name'];
 
 /**
- * Step 3 – Choose Service Center (step3.svg): search, "Found (n)" + filter (bottom sheet), Best match /
- * Nearest / Top rated chips (single select, sorts), centre cards with a radio. Next needs a visible choice.
+ * Step 3 – Choose Service Center (step3.svg look, the web's behaviour): every centre from one call, then
+ * on the device: search (name, branch, address, city, pincode), sort Best Match / Nearest / Name, "My
+ * Location" (permission → haversine km; centres without coordinates "—"; denied → "Allow location access
+ * to see distances." and Best Match). Centres for another make stay, sorted last.
  */
 export default function ChooseCentreScreen({ navigation }: BookServiceStackScreenProps<'BookCentre'>) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const centres = useServiceCentres();
-  const centreId = useBookingStore(s => s.centreId);
-  const setCentre = useBookingStore(s => s.setCentre);
+  const centres = useBookingCentres();
+  const vehicles = useBookableVehicles();
+  const vehicleId = useBookingWizardStore(s => s.vehicleId);
+  const centerId = useBookingWizardStore(s => s.centerId);
+  const setCentre = useBookingWizardStore(s => s.setCentre);
+  const make = vehicles.data?.find(v => v.id === vehicleId)?.makeName ?? null;
+  const location = useDeviceLocation();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CentreSort>('best');
-  const [filters, setFilters] = useState<CentreFilters>(NO_FILTERS);
-  const [filterOpen, setFilterOpen] = useState(false);
-  const list = useMemo(() => visibleCentres(centres.data ?? [], query, filters, sort), [centres.data, query, filters, sort]);
-  const chosenVisible = list.some(c => c.id === centreId);
+  const list = useMemo(
+    () => sortCentres(searchCentres(centres.data ?? [], query), sort, location.coords, make),
+    [centres.data, query, sort, location.coords, make],
+  );
+  const chosenVisible = list.some(v => v.centre.branchId === centerId);
+
+  const findMe = async () => {
+    const coords = await location.locate();
+    if (!coords) {
+      setSort(s => (s === 'nearest' ? 'best' : s));
+    }
+    return coords;
+  };
 
   return (
     <BookingLayout
@@ -86,19 +80,33 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
             {t.found(centres.isLoading ? 0 : list.length)}
           </AppText>
           <Pressable
-            testID="centre-filter-open"
-            onPress={() => setFilterOpen(true)}
+            testID="centre-my-location"
+            onPress={findMe}
+            disabled={location.status === 'locating'}
             accessibilityRole="button"
-            accessibilityLabel={t.filterA11y}
-            accessibilityState={{ selected: filtersActive(filters) }}
-            hitSlop={4}
-            style={({ pressed }) => [styles.filter, pressed && styles.pressed]}
+            accessibilityState={{ selected: location.status === 'granted', busy: location.status === 'locating' }}
+            hitSlop={6}
+            style={({ pressed }) => [styles.locationButton, location.status === 'granted' && styles.locationOn, pressed && styles.pressed]}
           >
-            <Filter width={24} height={24} color={colors.booking.languageIcon} />
-            {filtersActive(filters) && <View testID="centre-filter-dot" style={styles.dot} />}
+            {location.status === 'locating' ? (
+              <ActivityIndicator size="small" color={colors.booking.link} />
+            ) : (
+              <Pin width={18} height={18} color={colors.booking.link} />
+            )}
+            <AppText variant="linkSmall" color="booking.link">
+              {t.myLocation}
+            </AppText>
           </Pressable>
         </View>
+        {(location.status === 'denied' || location.status === 'unavailable') && (
+          <AppText testID="centre-location-denied" variant="hint" color="booking.subtitle" style={styles.denied}>
+            {t.locationDenied}
+          </AppText>
+        )}
 
+        <AppText variant="fieldLabel" color="booking.subtitle" style={styles.sortLabel}>
+          {t.sortLabel}
+        </AppText>
         <View style={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.sortA11y}>
           {SORTS.map(key => {
             const active = key === sort;
@@ -106,7 +114,9 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
               <Pressable
                 key={key}
                 testID={`centre-sort-${key}`}
-                onPress={() => setSort(key)}
+                onPress={() =>
+                  key === 'nearest' && !location.coords ? findMe().then(c => c && setSort('nearest')) : setSort(key)
+                }
                 accessibilityRole="radio"
                 accessibilityLabel={t.sort[key]}
                 accessibilityState={{ checked: active }}
@@ -122,6 +132,13 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
 
         {centres.isLoading ? (
           <ActivityIndicator testID="centre-loading" color={colors.input.lightSpinner} style={styles.state} />
+        ) : centres.isError ? (
+          <View testID="centre-error" style={styles.state}>
+            <AppText variant="body" color="booking.subtitle">
+              {strings.bookService.loadError}
+            </AppText>
+            <LinkButton label={strings.bookService.retry} onPress={() => centres.refetch()} />
+          </View>
         ) : list.length === 0 ? (
           <View testID="centre-empty" style={styles.state}>
             <AppText variant="sectionTitleSmall" color="booking.text">
@@ -130,56 +147,47 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
             <AppText variant="body" color="booking.subtitle" style={styles.emptyBody}>
               {t.emptyBody}
             </AppText>
-            <LinkButton
-              testID="centre-clear"
-              label={t.clearFilters}
-              onPress={() => {
-                setQuery('');
-                setFilters(NO_FILTERS);
-              }}
-            />
+            {!!query && <LinkButton testID="centre-clear" label={t.clearSearch} onPress={() => setQuery('')} />}
           </View>
         ) : (
           <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={t.title}>
-            {list.map(c => (
-              <CentreCard key={c.id} centre={c} selected={c.id === centreId} onSelect={setCentre} />
+            {list.map(v => (
+              <CentreCard
+                key={v.centre.branchId}
+                view={v}
+                selected={v.centre.branchId === centerId}
+                onSelect={setCentre}
+                vehicleMake={make ?? undefined}
+              />
             ))}
           </View>
         )}
       </View>
-
-      <CentreFilterSheet visible={filterOpen} value={filters} onApply={setFilters} onClose={() => setFilterOpen(false)} />
     </BookingLayout>
   );
 }
 
-/* step3.svg: search 48pt (r8, mist100) 20pt under the subtitle; white panel r12 24pt below, 16pt padding;
- * filter 40pt circle (black 4%); chips 32pt (r16) 28pt under "Found"; cards 8pt apart, 28pt under chips. */
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
     search: { marginTop: 20 },
     panel: { marginTop: 24, padding: 16, borderRadius: radius.md, backgroundColor: colors.booking.card },
     foundRow: { flexDirection: 'row', alignItems: 'center' },
     found: { flex: 1 },
-    filter: {
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: colors.booking.filterButton,
+    locationButton: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
+      gap: 4,
+      height: 36,
+      paddingHorizontal: 12,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.booking.chipBorder,
     },
-    dot: {
-      position: 'absolute',
-      top: 8,
-      right: 8,
-      width: 8,
-      height: 8,
-      borderRadius: 4,
-      backgroundColor: colors.booking.link,
-    },
+    locationOn: { borderColor: colors.booking.cardSelectedBorder },
     pressed: { opacity: 0.8 },
-    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 28 },
+    denied: { marginTop: 8 },
+    sortLabel: { marginTop: 20 },
+    chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
     chip: {
       height: 32,
       paddingHorizontal: 16,
@@ -190,7 +198,7 @@ const makeStyles = ({ colors, radius }: Theme) =>
       justifyContent: 'center',
     },
     chipActive: { backgroundColor: colors.booking.sortChipActive, borderColor: colors.booking.sortChipActive },
-    list: { marginTop: 28, gap: 8 },
+    list: { marginTop: 20, gap: 8 },
     state: { marginVertical: 32, alignItems: 'center' },
     emptyBody: { marginTop: 6, textAlign: 'center' },
   });

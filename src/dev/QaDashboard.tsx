@@ -24,8 +24,8 @@ import { queryKeys } from '@/hooks/api/queryKeys';
 import MainNavigator from '@/navigation/MainNavigator';
 import type { HomeStackParamList } from '@/navigation/types';
 import { useAuthStore } from '@/store/auth.store';
-import { useBookingStore, type BookingValues } from '@/store/booking.store';
-import { toIsoDate } from '@/utils/bookingDates';
+import type { WizardValues } from '@/store/bookingWizardStore';
+import { QA_BOOKABLE, QA_CENTRES_WITH_COORDS, QA_DETAIL, qaSlot, seedBooking } from './QaBooking';
 import { QA_CATALOG } from './QaOnboarding';
 import { createNavigationTheme, useTheme } from '@/theme';
 
@@ -97,8 +97,8 @@ type Scenario = {
   vehicles: MyVehicle[];
   /** Params for `screen` (e.g. a Book a Service step). */
   params?: object;
-  /** Booking store values seeded before the flow opens (Book a Service steps). */
-  booking?: () => Partial<BookingValues>;
+  /** Book a Service: wizard values (+ data overrides) seeded before the flow opens. */
+  booking?: () => { wizard?: Partial<WizardValues>; vehicles?: typeof QA_BOOKABLE; centres?: typeof QA_CENTRES_WITH_COORDS };
   dl: typeof DL | null;
   counts: DashboardCounts;
   /** user_details (default: PROFILE, complete). */
@@ -112,43 +112,47 @@ type Scenario = {
 };
 
 /**
- * Book a Service (design/book-service). The booking values are seeded, the vehicles are the scenario's;
- * add `-qaScroll end` (or a y offset) to scroll a step. Date = tomorrow.
+ * Book a Service: backend-shaped data (src/dev/QaBooking.ts) and wizard values. `-qaScroll end` (or a y
+ * offset) scrolls a step; `-qaLocation granted|denied` answers "My Location" (dev only).
  */
-const HOME_ADDRESS = { id: 'a-home', label: 'Home', line: 'Survey No. 112, Gachibowli, Hyderabad' };
-const OFFICE_ADDRESS = { id: 'a-office', label: 'Office', line: 'Plot 7, Hitec City Phase 2, Hyderabad' };
-const tomorrow = () => toIsoDate(new Date(Date.now() + 24 * 3600 * 1000));
-const step3 = { vehicleId: 'v1', talkToTechnician: true, centreId: 'c-mg-gachibowli' };
-const slot = () => ({ ...step3, date: tomorrow(), slot: 'slot-9', phoneCountry: 'IN' as const });
-const pickupOn = { enabled: true, address: HOME_ADDRESS, phone: '9876543210' };
-const dropOff = { enabled: false, sameAsPickup: false, confirmLater: false, address: null, phone: '' };
-const book = (step: 'BookVehicle' | 'BookServices' | 'BookCentre' | 'BookSlot', booking?: () => Partial<BookingValues>): Scenario => ({
+const base = { vehicleId: 'v2', odometer: '1200' };
+const service = { ...base, requestType: 'packages' as const, packageIds: ['p-basic'] };
+const atSlot = { ...service, centerId: 'b1', ...qaSlot() };
+const pickupFilled = { text: 'Kondapur, Hyderabad, Telangana, India', phone: '9999999999', lat: null, lng: null, placeId: null };
+type Step = 'BookVehicle' | 'BookServices' | 'BookCentre' | 'BookSlot';
+const book = (step: Step, wizard?: Partial<WizardValues>, extra?: { vehicles?: typeof QA_BOOKABLE; centres?: typeof QA_CENTRES_WITH_COORDS }): Scenario => ({
   vehicles: VEHICLES,
   dl: DL,
   counts: COUNTS,
   screen: 'BookService',
   params: { screen: step },
-  booking,
+  booking: () => ({ wizard, ...extra }),
 });
 const BOOK_SERVICE_SCENARIOS: Record<string, Scenario> = {
-  'book-step1': book('BookVehicle', () => ({ vehicleId: 'v1' })),
-  'book-step1-empty': { ...book('BookVehicle'), vehicles: [] },
-  'book-step2-concern': book('BookServices', () => ({ vehicleId: 'v1', concern: 'Brakes squeak when stopping and the AC is not cooling.' })),
-  'book-step2-technician': book('BookServices', () => ({ vehicleId: 'v1', talkToTechnician: true })),
-  'book-step2-custom': book('BookServices', () => ({ vehicleId: 'v1', serviceMode: 'custom', services: ['headlight', 'brake-pads'] })),
-  'book-step3': book('BookCentre', () => step3),
-  'book-step4': book('BookSlot', () => ({ ...step3, date: tomorrow(), slot: 'slot-9' })),
-  'book-step4-pickup': book('BookSlot', () => ({ ...slot(), pickup: pickupOn, drop: dropOff })),
-  'book-step4-same': book('BookSlot', () => ({ ...slot(), pickup: pickupOn, drop: { ...dropOff, enabled: true, sameAsPickup: true } })),
-  'book-step4-own-drop': book('BookSlot', () => ({
-    ...slot(),
-    pickup: pickupOn,
-    drop: { ...dropOff, enabled: true, address: OFFICE_ADDRESS, phone: '9876543211' },
-  })),
-  'book-step4-later': book('BookSlot', () => ({ ...slot(), pickup: pickupOn, drop: { ...dropOff, enabled: true, confirmLater: true } })),
-  'book-step4-drop-only': book('BookSlot', () => ({ ...slot(), drop: { ...dropOff, enabled: true, address: OFFICE_ADDRESS, phone: '9876543210' } })),
-  'book-success': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'BookingSuccess' },
-  'my-bookings': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'MyBookings' },
+  'book-step1': book('BookVehicle', base),
+  'book-step1-error': book('BookVehicle', { vehicleId: 'v2', odometer: '900' }),
+  'book-step1-empty': book('BookVehicle', {}, { vehicles: [] }),
+  'book-step2-packages': book('BookServices', { ...base, requestType: 'packages', packageIds: ['p-adv'] }),
+  'book-step2-concern': book('BookServices', { ...base, requestType: 'concern', concernText: 'Brakes squeak when stopping and the AC is not cooling.' }),
+  'book-step2-technician': book('BookServices', { ...base, requestType: 'concern', talkToTechnician: true }),
+  'book-step2-custom': book('BookServices', { ...base, requestType: 'custom', serviceIds: ['s-ac', 's-vac'] }),
+  'book-step3': book('BookCentre', { ...service, centerId: 'b1' }),
+  'book-step3-location': book('BookCentre', { ...service, centerId: 'b1' }, { centres: QA_CENTRES_WITH_COORDS }),
+  'book-step4-both': book('BookSlot', { ...atSlot, logisticsMode: 'both', pickup: pickupFilled, drop: { sameAsPickup: false, confirmLater: true, text: '', phone: '9999999999' } }),
+  'book-step4-self': book('BookSlot', { ...atSlot, logisticsMode: 'self' }),
+  'book-step4-pickup': book('BookSlot', { ...atSlot, logisticsMode: 'pickup', pickup: pickupFilled }),
+  'book-step4-drop': book('BookSlot', { ...atSlot, logisticsMode: 'drop', drop: { sameAsPickup: false, confirmLater: false, text: 'Plot 7, Hitec City Phase 2, Hyderabad', phone: '9999999999' } }),
+  'book-step4-same': book('BookSlot', { ...atSlot, logisticsMode: 'both', pickup: pickupFilled, drop: { sameAsPickup: true, confirmLater: false, text: '', phone: '9999999999' } }),
+  'book-success': {
+    vehicles: VEHICLES,
+    dl: DL,
+    counts: COUNTS,
+    screen: 'BookingSuccess',
+    params: { bookingNo: 'BK-71390C91', centreName: 'Kun Hyundai Service Centre' },
+    booking: () => ({}),
+  },
+  'my-bookings': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'MyBookings', booking: () => ({}) },
+  'booking-detail': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'BookingDetail', params: { id: QA_DETAIL.id }, booking: () => ({}) },
 };
 
 export const QA_DASHBOARD_SCENARIOS: Record<string, Scenario> = {
@@ -215,7 +219,7 @@ function seed(s: Scenario) {
   queryClient.setQueryData(queryKeys.vehicleCatalog(), QA_CATALOG);
   qaSeeders.forEach(f => f(UID, s));
   if (s.booking) {
-    useBookingStore.setState(s.booking());
+    seedBooking(UID, s.booking());
   }
   useAuthStore.setState({
     user: { id: UID, fullName: (s.profile ?? PROFILE).fullName, phone: '9876543210', roles: ['user'], permissions: [] },

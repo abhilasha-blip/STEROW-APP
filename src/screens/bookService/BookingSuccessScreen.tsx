@@ -7,7 +7,7 @@ import OutlineButton from '@/components/OutlineButton';
 import PrimaryButton from '@/components/PrimaryButton';
 import { strings } from '@/constants/strings';
 import type { HomeStackScreenProps } from '@/navigation/types';
-import { useBookingStore } from '@/store/booking.store';
+import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 
 const t = strings.bookService.success;
@@ -17,7 +17,7 @@ const t = strings.bookService.success;
  * in the Home stack right above the dashboard (the flow's stack was replaced), so the back gesture and
  * Android back return to the Dashboard, never into the finished flow. No header back arrow.
  */
-export default function BookingSuccessScreen({ navigation }: HomeStackScreenProps<'BookingSuccess'>) {
+export default function BookingSuccessScreen({ navigation, route }: HomeStackScreenProps<'BookingSuccess'>) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const goTo = (name: 'MyBookings' | 'BookService') =>
@@ -41,7 +41,7 @@ export default function BookingSuccessScreen({ navigation }: HomeStackScreenProp
             testID="booking-success-book-another"
             label={t.bookAnother}
             onPress={() => {
-              useBookingStore.getState().reset();
+              useBookingWizardStore.getState().reset();
               goTo('BookService');
             }}
             style={styles.secondary}
@@ -66,8 +66,8 @@ export default function BookingSuccessScreen({ navigation }: HomeStackScreenProp
         <AppText variant="successTitle" color="booking.text" accessibilityRole="header" style={styles.title}>
           {t.title}
         </AppText>
-        <AppText variant="bodyLarge" color="booking.subtitle" style={styles.text}>
-          {t.body}
+        <AppText testID="booking-success-body" variant="bodyLarge" color="booking.subtitle" style={styles.text}>
+          {t.body(route.params.bookingNo, route.params.centreName)}
         </AppText>
       </View>
     </LightScreen>

@@ -1,52 +1,54 @@
-import React, { useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import CheckCircle from '@/assets/icons/check-circle.svg';
-import Phone from '@/assets/icons/book-service/phone.svg';
-import Pin from '@/assets/icons/book-service/pin.svg';
 import AppText from '@/components/AppText';
+import BlockingNotice from '@/components/documents/BlockingNotice';
 import LinkButton from '@/components/LinkButton';
 import { useToast } from '@/components/Toast';
-import { COUNTRIES } from '@/constants/countries';
+import { LOGISTICS_MODES, modeHasDrop, modeHasPickup, PAYMENT_PREFERENCES } from '@/constants/bookingEnums';
 import { strings } from '@/constants/strings';
-import { useCreateBooking, useSavedAddresses, useTimeSlots } from '@/hooks/api/useBookService';
+import { useBookingCatalogs, useBookingCentres, useBranchSlots } from '@/hooks/booking/useBookingData';
+import { useSubmitBooking } from '@/hooks/booking/useSubmitBooking';
 import type { BookServiceStackScreenProps, HomeStackParamList } from '@/navigation/types';
-import type { Address, BookingRequest } from '@/services/bookingService';
 import { useAuthStore } from '@/store/auth.store';
-import { BOOKING_DAYS, canSubmit, effectiveDrop, useBookingStore, type BookingValues } from '@/store/booking.store';
+import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
-import { isPastDate, isSlotPast, upcomingDates } from '@/utils/bookingDates';
-import { isValidMobile, parseApiPhone } from '@/utils/phone';
-import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import AddressSheet from './components/AddressSheet';
-import BookingLayout, { useRevealOnFocus } from './components/BookingLayout';
+import { centreTitle } from '@/utils/booking/centres';
+import { canSubmitBooking, slotStepErrors } from '@/utils/booking/rules';
+import { parseApiPhone } from '@/utils/phone';
+import AddressFields from './components/AddressFields';
+import BookingLayout from './components/BookingLayout';
 import SectionHeading from './components/SectionHeading';
 import SelectionIndicator from './components/SelectionIndicator';
 
 const t = strings.bookService.slot;
 
-/** The request the (mock) service receives. */
-export function toBookingRequest(v: BookingValues): BookingRequest {
-  const drop = effectiveDrop(v);
-  return {
-    vehicleId: v.vehicleId ?? '',
-    serviceMode: v.serviceMode,
-    concern: v.serviceMode === 'concern' ? v.concern.trim() : '',
-    talkToTechnician: v.talkToTechnician,
-    services: v.serviceMode === 'custom' ? v.services : [],
-    centreId: v.centreId ?? '',
-    date: v.date ?? '',
-    slotId: v.slot ?? '',
-    pickup: v.pickup.enabled && v.pickup.address ? { addressLine: v.pickup.address.line, phone: v.pickup.phone } : null,
-    drop: !v.drop.enabled
-      ? null
-      : v.drop.confirmLater
-        ? { confirmLater: true }
-        : { addressLine: drop.address?.line ?? '', phone: drop.phone },
-  };
+function RadioRow({ testID, title, subtitle, selected, onPress }: { testID: string; title: string; subtitle: string; selected: boolean; onPress: () => void }) {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable
+      testID={testID}
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityLabel={`${title}, ${subtitle}`}
+      accessibilityState={{ checked: selected }}
+      style={[styles.radioRow, selected && styles.radioRowSelected]}
+    >
+      <SelectionIndicator kind="radio" selected={selected} />
+      <View style={styles.radioText}>
+        <AppText variant="rowTitle" color="booking.title">
+          {title}
+        </AppText>
+        <AppText variant="rowSubtitle" color="booking.meta">
+          {subtitle}
+        </AppText>
+      </View>
+    </Pressable>
+  );
 }
 
-/** A checkbox row ("Pickup", "Same as pickup address"). */
-function CheckRow({ testID, label, checked, onToggle, small = false }: { testID: string; label: string; checked: boolean; onToggle: () => void; small?: boolean }) {
+function CheckRow({ testID, label, checked, onToggle }: { testID: string; label: string; checked: boolean; onToggle: () => void }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
@@ -55,400 +57,319 @@ function CheckRow({ testID, label, checked, onToggle, small = false }: { testID:
       accessibilityRole="checkbox"
       accessibilityLabel={label}
       accessibilityState={{ checked }}
-      style={[styles.checkRow, small && styles.checkRowSmall]}
+      style={styles.checkRow}
     >
       <SelectionIndicator kind="checkbox" selected={checked} />
-      <AppText variant={small ? 'body' : 'bodyLarge'} color="booking.text" style={styles.checkLabel}>
+      <AppText variant="body" color="booking.text" style={styles.checkLabel}>
         {label}
       </AppText>
     </Pressable>
   );
 }
 
-/** "From Address (Pickup Location)          Change" */
-function AddressHeader({ title, hint, onChange, changeA11y, testID }: { title: string; hint: string; onChange?: () => void; changeA11y: string; testID: string }) {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.addressHeader}>
-      <AppText variant="rowTitle" color="booking.title">
-        {title}
-      </AppText>
-      <AppText variant="rowSubtitle" color="booking.subtitle" style={styles.addressHint}>
-        {hint}
-      </AppText>
-      {onChange && (
-        <LinkButton testID={`${testID}-change`} label={t.change} accessibilityLabel={changeA11y} onPress={onChange} variant="linkSmall" />
-      )}
-    </View>
-  );
-}
-
-/** The 43pt mist row with a pin (tap → address sheet) or a phone (input). */
-function FieldRow({ icon, children, disabled }: { icon: ReactNode; children: ReactNode; disabled?: boolean }) {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={[styles.field, disabled && styles.fieldDisabled]}>
-      {icon}
-      <View style={styles.fieldBody}>{children}</View>
-    </View>
-  );
-}
-
-type PhoneProps = { testID: string; value: string; onChange?: (v: string) => void; disabled: boolean; a11y: string };
-
-function PhoneRow({ testID, value, onChange, disabled, a11y }: PhoneProps) {
-  const { colors, typography } = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  const country = useBookingStore(s => s.phoneCountry);
-  const reveal = useRevealOnFocus();
-  const ref = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const invalid = !disabled && value.length > 0 && !isValidMobile(country, value);
-  const color = disabled ? colors.booking.fieldDisabledText : colors.booking.text;
-  return (
-    <>
-      <FieldRow icon={<Phone width={24} height={24} color={colors.booking.fieldIcon} />} disabled={disabled}>
-        <View style={styles.phoneRow}>
-          <AppText variant="bodyLarge" style={[styles.prefix, { color }]}>
-            {`+${COUNTRIES[country].dialCode}`}
-          </AppText>
-          <TextInput
-            ref={ref}
-            testID={testID}
-            value={value}
-            onChangeText={v => onChange?.(v.replace(/\D/g, ''))}
-            editable={!disabled}
-            keyboardType="phone-pad"
-            maxLength={COUNTRIES[country].length}
-            placeholder={t.phonePlaceholder}
-            placeholderTextColor={colors.booking.muted}
-            accessibilityLabel={a11y}
-            accessibilityState={{ disabled }}
-            accessibilityHint={invalid ? t.phoneInvalid : undefined}
-            selectionColor={colors.primary.main}
-            onFocus={() => reveal(ref.current)}
-            style={[styles.input, typography.variants.bodyLarge, { color }]}
-          />
-        </View>
-      </FieldRow>
-      {invalid && (
-        <AppText testID={`${testID}-error`} variant="error" color="status.errorOnLight" style={styles.fieldError}>
-          {t.phoneInvalid}
-        </AppText>
-      )}
-    </>
-  );
-}
-
-function AddressRow({ testID, address, onPress, disabled }: { testID: string; address: Address | null; onPress?: () => void; disabled: boolean }) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      testID={testID}
-      onPress={onPress}
-      disabled={disabled || !onPress}
-      accessibilityRole="button"
-      accessibilityLabel={address?.line ?? t.selectAddress}
-      accessibilityState={{ disabled }}
-    >
-      <FieldRow icon={<Pin width={24} height={24} color={colors.booking.fieldIcon} />} disabled={disabled}>
-        <AppText
-          variant="bodyLarge"
-          color={disabled || !address ? 'booking.fieldDisabledText' : 'booking.text'}
-          numberOfLines={2}
-        >
-          {address?.line ?? t.selectAddress}
-        </AppText>
-      </FieldRow>
-    </Pressable>
-  );
-}
-
 /**
- * Step 4 – Slot & Pickup/Drop (step4.svg, step4-1.svg): 14 date chips from today, three time slots (a
- * slot that already started today is disabled), then Pickup / Drop with addresses and phones. Drop adds
- * "Same as pickup address" and the new "Confirm drop address after service completion" (exclusive).
- * Submit → Congratulations; disabled until canSubmit().
+ * Step 4 – Slot & Pickup/Drop (step4 look; the web's behaviour): the centre's schedule cut into 1-hour
+ * slots for the next days (Asia/Kolkata), the four logistics modes, the pickup / drop addresses (Places,
+ * current location, textarea, contact number), payment, then "Submit booking" (the 3 inserts). A failure
+ * after the booking exists offers "Try again" for the failed call only.
  */
 export default function SlotPickupScreen({ navigation }: BookServiceStackScreenProps<'BookSlot'>) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const toast = useToast();
-  const values = useBookingStore();
-  const slots = useTimeSlots();
-  const saved = useSavedAddresses();
-  const createBooking = useCreateBooking();
+  const v = useBookingWizardStore();
+  const centres = useBookingCentres();
+  const centre = centres.data?.find(c => c.branchId === v.centerId) ?? null;
+  const slots = useBranchSlots(v.centerId);
+  const { packages, services } = useBookingCatalogs();
+  const { submit, submitting } = useSubmitBooking({ packages: packages.data ?? [], services: services.data ?? [] });
+  const [showErrors, setShowErrors] = useState(false);
+  const [partial, setPartial] = useState<string | null>(null);
   const userPhone = useAuthStore(s => s.user?.phone ?? '');
-  const [sheet, setSheet] = useState<'pickup' | 'drop' | null>(null);
-  const now = useMemo(() => new Date(), []);
-  const dates = useMemo(() => upcomingDates(now, BOOKING_DAYS), [now]);
-  const date = values.date && !isPastDate(values.date, now) ? values.date : null;
-  const { pickup, drop } = values;
 
-  const defaultPhone = useMemo(() => (userPhone ? parseApiPhone(userPhone) : null), [userPhone]);
-  const enablePickup = (on: boolean) => {
-    if (defaultPhone) {
-      values.setPhoneCountry(defaultPhone.country);
+  // Contact numbers start as the user's own (editable).
+  useEffect(() => {
+    const national = userPhone ? parseApiPhone(userPhone).national : '';
+    const s = useBookingWizardStore.getState();
+    if (national && !s.pickup.phone) {
+      s.setPickup({ phone: national });
     }
-    values.setPickupEnabled(on, defaultPhone?.national);
-  };
-  const enableDrop = (on: boolean) => {
-    if (defaultPhone) {
-      values.setPhoneCountry(defaultPhone.country);
+    if (national && !s.drop.phone) {
+      s.setDrop({ phone: national });
     }
-    values.setDropEnabled(on, defaultPhone?.national);
-  };
-  const chooseDate = (iso: string) => {
-    values.setDate(iso);
-    const slot = slots.data?.find(s => s.id === values.slot);
-    if (slot && isSlotPast(slot, iso, now)) {
-      values.setSlot(null);
-    }
-  };
+  }, [userPhone]);
 
-  const allAddresses = [...(saved.data ?? []), ...values.addresses];
-  const mirrored = effectiveDrop(values);
-  const ready = canSubmit({ ...values, date });
+  // A stored slot that no longer exists (another day, a new schedule) is dropped.
+  const day = slots.days.find(d => d.date === v.slotDate) ?? null;
+  useEffect(() => {
+    if (slots.isSuccess && v.slotDate && !day?.slots.some(s => s.start === v.slotStart)) {
+      v.setSlot(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the schedule arrives
+  }, [slots.isSuccess, slots.days]);
 
-  const submit = () =>
-    createBooking.mutate(toBookingRequest({ ...values, date }), {
-      onSuccess: () =>
-        // Replace the flow with Congratulations: Back from there lands on the dashboard.
-        navigation
-          .getParent<NativeStackNavigationProp<HomeStackParamList>>()
-          ?.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'BookingSuccess' }] }),
-      onError: () => toast.error(strings.bookService.submitError),
-    });
+  const errors = useMemo(() => slotStepErrors(v), [v]);
+  const ready = canSubmitBooking(v) && !!centre;
+  const pickup = modeHasPickup(v.logisticsMode);
+  const drop = modeHasDrop(v.logisticsMode);
+  // Inline errors once a field has something in it (Submit stays disabled until everything is valid).
+  const filled: Record<keyof typeof errors, string> = {
+    slot: '',
+    pickupText: v.pickup.text,
+    pickupPhone: v.pickup.phone,
+    dropText: v.drop.text,
+    dropPhone: v.drop.phone,
+  };
+  const shown = (k: keyof typeof errors) => !!errors[k] && (showErrors || filled[k].length > 0);
+
+  const onSubmit = async () => {
+    if (!ready || !centre) {
+      setShowErrors(true);
+      return;
+    }
+    const outcome = await submit(centre);
+    if (!outcome) {
+      return;
+    }
+    if (outcome.status === 'success') {
+      const centreName = centre.vendorName;
+      useBookingWizardStore.getState().reset();
+      // Replace the flow with Congratulations: Back from there lands on the dashboard, never in the wizard.
+      navigation
+        .getParent<NativeStackNavigationProp<HomeStackParamList>>()
+        ?.reset({ index: 1, routes: [{ name: 'Home' }, { name: 'BookingSuccess', params: { bookingNo: outcome.bookingNo, centreName } }] });
+    } else if (outcome.status === 'partial') {
+      setPartial(outcome.message);
+    } else {
+      toast.error(outcome.message);
+    }
+  };
 
   return (
     <BookingLayout
       testID="book-slot"
       step={4}
       onBack={() => navigation.goBack()}
-      primaryLabel={strings.bookService.submit}
-      onPrimary={submit}
-      primaryDisabled={!ready}
-      primaryLoading={createBooking.isPending}
+      primaryLabel={submitting ? strings.bookService.submitting : strings.bookService.submit}
+      onPrimary={onSubmit}
+      primaryDisabled={!ready || submitting}
+      primaryLoading={submitting}
     >
       <SectionHeading title={t.title} subtitle={t.subtitle} />
+
+      {!!partial && (
+        <BlockingNotice
+          testID="booking-partial"
+          title={strings.bookService.title}
+          message={partial}
+          actionLabel={strings.bookService.partialRetry}
+          onAction={onSubmit}
+          style={styles.partial}
+        />
+      )}
+
       <View style={styles.card}>
         <SectionHeading title={t.dateTimeTitle} subtitle={t.dateTimeSubtitle} />
-
-        <AppText variant="fieldLabel" color="booking.text" style={styles.label}>
-          {t.selectDate}
-        </AppText>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.dates}
-          accessibilityRole="radiogroup"
-          accessibilityLabel={t.dateA11y}
-        >
-          {dates.map(d => {
-            const selected = d.iso === date;
-            return (
-              <Pressable
-                key={d.iso}
-                testID={`date-${d.iso}`}
-                onPress={() => chooseDate(d.iso)}
-                accessibilityRole="radio"
-                accessibilityLabel={`${d.weekday} ${d.dayMonth}`}
-                accessibilityState={{ checked: selected }}
-                style={[styles.dateChip, selected && styles.chipSelected]}
-              >
-                <View style={styles.dateText}>
-                  <AppText variant={selected ? 'chipSelected' : 'chip'} color={selected ? 'booking.chipSelectedText' : 'booking.chipText'}>
-                    {d.weekday}
-                  </AppText>
-                  <AppText variant={selected ? 'chipSelected' : 'chip'} color={selected ? 'booking.chipSelectedText' : 'booking.chipText'}>
-                    {d.dayMonth}
-                  </AppText>
-                </View>
-                {selected && <CheckCircle width={16} height={16} color={colors.booking.controlSelected} style={styles.dateCheck} />}
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        <AppText variant="fieldLabel" color="booking.text" style={styles.labelTime}>
-          {t.selectTime}
-        </AppText>
-        {slots.isLoading ? (
-          <ActivityIndicator color={colors.input.lightSpinner} style={styles.loading} />
+        {slots.isLoading || centres.isLoading ? (
+          <ActivityIndicator testID="slots-loading" color={colors.input.lightSpinner} style={styles.loading} />
+        ) : slots.isError ? (
+          <View testID="slots-error" style={styles.state}>
+            <AppText variant="body" color="booking.subtitle">
+              {strings.bookService.loadError}
+            </AppText>
+            <LinkButton label={strings.bookService.retry} onPress={() => slots.refetch()} />
+          </View>
+        ) : slots.days.length === 0 ? (
+          <View testID="slots-empty" style={styles.state}>
+            <AppText variant="body" color="booking.subtitle" style={styles.center}>
+              {t.noSlots}
+            </AppText>
+            <LinkButton testID="slots-other-centre" label={t.chooseAnotherCentre} onPress={() => navigation.goBack()} />
+          </View>
         ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.slots}
-            accessibilityRole="radiogroup"
-            accessibilityLabel={t.timeA11y}
-          >
-            {(slots.data ?? []).map(slot => {
-              const past = !!date && isSlotPast(slot, date, now);
-              const selected = slot.id === values.slot && !past;
-              return (
-                <Pressable
-                  key={slot.id}
-                  testID={`slot-${slot.id}`}
-                  onPress={() => values.setSlot(slot.id)}
-                  disabled={past}
-                  accessibilityRole="radio"
-                  accessibilityLabel={past ? t.slotPastA11y(slot.label) : slot.label}
-                  accessibilityState={{ checked: selected, disabled: past }}
-                  style={[styles.slotChip, selected && styles.chipSelected, past && styles.past]}
-                >
-                  <AppText variant={selected ? 'chipSelected' : 'chip'} color={selected ? 'booking.chipSelectedText' : 'booking.chipText'}>
-                    {slot.label}
-                  </AppText>
-                  {selected && <CheckCircle width={16} height={16} color={colors.booking.controlSelected} style={styles.slotCheck} />}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+          <>
+            <AppText variant="fieldLabel" color="booking.text" style={styles.label}>
+              {t.selectDate}
+            </AppText>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} accessibilityRole="radiogroup" accessibilityLabel={t.dateA11y}>
+              {slots.days.map(d => {
+                const selected = d.date === v.slotDate;
+                return (
+                  <Pressable
+                    key={d.date}
+                    testID={`date-${d.date}`}
+                    onPress={() => !selected && v.setSlot({ date: d.date, start: '', end: '' })}
+                    accessibilityRole="radio"
+                    accessibilityLabel={d.label}
+                    accessibilityState={{ checked: selected }}
+                    style={[styles.chip, selected && styles.chipSelected]}
+                  >
+                    <AppText variant={selected ? 'chipSelected' : 'chip'} color={selected ? 'booking.chipSelectedText' : 'booking.chipText'}>
+                      {d.label}
+                    </AppText>
+                    {selected && <CheckCircle width={16} height={16} color={colors.booking.controlSelected} style={styles.check} />}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+            {day && (
+              <>
+                <AppText variant="fieldLabel" color="booking.text" style={styles.label}>
+                  {t.selectTime}
+                </AppText>
+                <View style={styles.wrap} accessibilityRole="radiogroup" accessibilityLabel={t.timeA11y}>
+                  {day.slots.map(s => {
+                    const selected = s.start === v.slotStart;
+                    return (
+                      <Pressable
+                        key={s.start}
+                        testID={`slot-${s.start}`}
+                        onPress={() => v.setSlot({ date: day.date, start: s.start, end: s.end })}
+                        accessibilityRole="radio"
+                        accessibilityLabel={s.label}
+                        accessibilityState={{ checked: selected }}
+                        style={[styles.chip, selected && styles.chipSelected]}
+                      >
+                        <AppText variant={selected ? 'chipSelected' : 'chip'} color={selected ? 'booking.chipSelectedText' : 'booking.chipText'}>
+                          {s.label}
+                        </AppText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </>
+            )}
+            {shown('slot') && (
+              <AppText testID="slot-error" variant="error" color="status.errorOnLight" style={styles.error}>
+                {t.slotRequired}
+              </AppText>
+            )}
+          </>
         )}
 
         <View style={styles.divider} />
-        <SectionHeading title={t.pickupDropTitle} subtitle={t.pickupDropSubtitle} />
-
-        <CheckRow testID="pickup-toggle" label={t.pickup} checked={pickup.enabled} onToggle={() => enablePickup(!pickup.enabled)} />
-        {pickup.enabled && (
-          <View testID="pickup-section" style={styles.section}>
-            <AddressHeader
-              testID="pickup"
-              title={t.fromAddress}
-              hint={t.fromAddressHint}
-              onChange={() => setSheet('pickup')}
-              changeA11y={t.changePickupA11y}
+        <SectionHeading title={t.modeTitle} />
+        <View style={styles.radios} accessibilityRole="radiogroup" accessibilityLabel={t.modeTitle}>
+          {LOGISTICS_MODES.map(m => (
+            <RadioRow
+              key={m}
+              testID={`mode-${m}`}
+              title={t.modes[m].title}
+              subtitle={t.modes[m].subtitle}
+              selected={v.logisticsMode === m}
+              onPress={() => v.setLogisticsMode(m)}
             />
-            <AddressRow testID="pickup-address" address={pickup.address} onPress={() => setSheet('pickup')} disabled={false} />
-            <View style={styles.gap} />
-            <PhoneRow testID="pickup-phone" value={pickup.phone} onChange={values.setPickupPhone} disabled={false} a11y={t.pickupPhoneA11y} />
+          ))}
+        </View>
+
+        {pickup && (
+          <View testID="pickup-section" style={styles.section}>
+            <AppText variant="rowTitle" color="booking.title" style={styles.sectionTitle}>
+              {t.pickupTitle}
+            </AppText>
+            <AddressFields
+              testID="pickup"
+              withLocation
+              value={v.pickup}
+              onChange={v.setPickup}
+              textError={shown('pickupText') ? t.addressTooShort : undefined}
+              phoneError={shown('pickupPhone') ? t.phoneInvalid : undefined}
+            />
           </View>
         )}
-        <View style={styles.dividerThin} />
 
-        <CheckRow testID="drop-toggle" label={t.drop} checked={drop.enabled} onToggle={() => enableDrop(!drop.enabled)} />
-        {drop.enabled && (
+        {drop && (
           <View testID="drop-section" style={styles.section}>
-            <AddressHeader
-              testID="drop"
-              title={t.toAddress}
-              hint={t.toAddressHint}
-              onChange={drop.sameAsPickup || drop.confirmLater ? undefined : () => setSheet('drop')}
-              changeA11y={t.changeDropA11y}
-            />
-            {pickup.enabled && (
-              <CheckRow small testID="drop-same" label={t.sameAsPickup} checked={drop.sameAsPickup} onToggle={() => values.setSameAsPickup(!drop.sameAsPickup)} />
+            <AppText variant="rowTitle" color="booking.title" style={styles.sectionTitle}>
+              {t.dropTitle}
+            </AppText>
+            {pickup && (
+              <CheckRow testID="drop-same" label={t.sameAsPickup} checked={v.drop.sameAsPickup} onToggle={() => v.setDrop({ sameAsPickup: !v.drop.sameAsPickup })} />
             )}
-            <CheckRow small testID="drop-later" label={t.confirmDropLater} checked={drop.confirmLater} onToggle={() => values.setConfirmDropLater(!drop.confirmLater)} />
-            {drop.confirmLater ? (
+            <CheckRow testID="drop-later" label={t.confirmDropLater} checked={v.drop.confirmLater} onToggle={() => v.setDrop({ confirmLater: !v.drop.confirmLater })} />
+            {v.drop.confirmLater ? (
               <AppText testID="drop-later-help" variant="body" color="booking.subtitle" style={styles.help}>
                 {t.confirmDropLaterHelp}
               </AppText>
-            ) : (
-              <View testID="drop-fields">
-                <AddressRow
-                  testID="drop-address"
-                  address={drop.sameAsPickup ? mirrored.address : drop.address}
-                  onPress={() => setSheet('drop')}
-                  disabled={drop.sameAsPickup}
-                />
-                <View style={styles.gap} />
-                <PhoneRow
-                  testID="drop-phone"
-                  value={drop.sameAsPickup ? mirrored.phone : drop.phone}
-                  onChange={values.setDropPhone}
-                  disabled={drop.sameAsPickup}
-                  a11y={t.dropPhoneA11y}
-                />
-              </View>
+            ) : pickup && v.drop.sameAsPickup ? null : (
+              <AddressFields
+                testID="drop"
+                value={v.drop}
+                onChange={patch => v.setDrop({ text: patch.text ?? v.drop.text, phone: patch.phone ?? v.drop.phone })}
+                textError={shown('dropText') ? t.addressTooShort : undefined}
+                phoneError={shown('dropPhone') ? t.phoneInvalid : undefined}
+              />
             )}
           </View>
         )}
-      </View>
 
-      <AddressSheet
-        visible={sheet !== null}
-        addresses={allAddresses}
-        loading={saved.isLoading}
-        selectedId={(sheet === 'drop' ? drop.address : pickup.address)?.id ?? null}
-        onSelect={a => (sheet === 'drop' ? values.setDropAddress(a) : values.setPickupAddress(a))}
-        onAdd={a => {
-          values.addAddress(a);
-          if (sheet === 'drop') {
-            values.setDropAddress(a);
-          } else {
-            values.setPickupAddress(a);
-          }
-        }}
-        onClose={() => setSheet(null)}
-      />
+        <View style={styles.divider} />
+        <SectionHeading title={t.paymentTitle} subtitle={t.paymentSubtitle} />
+        <View style={styles.radios} accessibilityRole="radiogroup" accessibilityLabel={t.paymentTitle}>
+          {PAYMENT_PREFERENCES.map(p => (
+            <RadioRow
+              key={p}
+              testID={`payment-${p}`}
+              title={t.payments[p].title}
+              subtitle={t.payments[p].subtitle}
+              selected={v.paymentPreference === p}
+              onPress={() => v.setPaymentPreference(p)}
+            />
+          ))}
+        </View>
+        <AppText variant="hint" color="booking.subtitle" style={styles.note}>
+          {t.estimateNote}
+        </AppText>
+        {!!centre && (
+          <AppText testID="slot-centre" variant="hint" color="booking.meta" style={styles.note}>
+            {centreTitle(centre)}
+          </AppText>
+        )}
+      </View>
     </BookingLayout>
   );
 }
 
-/* step4-1.svg (x − 16): card r12 16pt padding; date chips 62×57 (selected 84, check 8pt from the right,
- * 11pt down) 8pt apart; slot chips 40pt; dividers black 8%; address / phone rows 322×43 r8 mist50 with a
- * 24pt slate icon 5pt in and the text 30pt in, 8pt apart. */
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
+    partial: { marginTop: 16 },
     card: { marginTop: 24, padding: 16, borderRadius: radius.md, backgroundColor: colors.booking.card },
-    label: { marginTop: 24, marginBottom: 10 },
-    labelTime: { marginTop: 24, marginBottom: 10 },
-    dates: { gap: 8, paddingRight: 4 },
-    dateChip: {
-      flexDirection: 'row',
-      minWidth: 62,
-      height: 58,
-      paddingHorizontal: 9,
-      borderRadius: radius.field,
-      borderWidth: 1,
-      borderColor: colors.booking.chipBorder,
-      backgroundColor: colors.booking.chip,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    dateText: { alignItems: 'center' },
-    dateCheck: { alignSelf: 'flex-start', marginTop: 10, marginLeft: 6 },
-    chipSelected: { borderColor: colors.booking.cardSelectedBorder },
-    slots: { gap: 8, paddingRight: 4 },
-    slotChip: {
+    loading: { marginVertical: 16 },
+    state: { marginVertical: 16, alignItems: 'center' },
+    center: { textAlign: 'center' },
+    label: { marginTop: 20, marginBottom: 10 },
+    chips: { gap: 8, paddingRight: 4 },
+    wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+    chip: {
       flexDirection: 'row',
       alignItems: 'center',
       height: 40,
-      paddingHorizontal: 9,
+      paddingHorizontal: 12,
       borderRadius: radius.field,
       borderWidth: 1,
       borderColor: colors.booking.chipBorder,
       backgroundColor: colors.booking.chip,
     },
-    slotCheck: { marginLeft: 8 },
-    past: { opacity: 0.4 },
-    loading: { marginVertical: 12 },
+    chipSelected: { borderColor: colors.booking.cardSelectedBorder },
+    check: { marginLeft: 6 },
+    error: { marginTop: 8 },
     divider: { height: 1, backgroundColor: colors.booking.divider, marginVertical: 24 },
-    dividerThin: { height: 1, backgroundColor: colors.booking.divider },
-    checkRow: { flexDirection: 'row', alignItems: 'center', minHeight: 52 },
-    checkRowSmall: { minHeight: 36 },
-    checkLabel: { marginLeft: 16, flex: 1 },
-    section: { paddingBottom: 16 },
-    addressHeader: { flexDirection: 'row', alignItems: 'center', minHeight: 32, marginBottom: 8 },
-    addressHint: { flex: 1, marginLeft: 8 },
-    field: {
+    radios: { gap: 8, marginTop: 12 },
+    radioRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: 43,
-      paddingLeft: 5,
-      paddingRight: 12,
+      minHeight: 56,
+      paddingHorizontal: 12,
       borderRadius: radius.field,
       borderWidth: 1,
-      borderColor: colors.booking.fieldBorder,
-      backgroundColor: colors.booking.field,
+      borderColor: colors.booking.chipBorder,
     },
-    fieldDisabled: { opacity: 0.8 },
-    fieldBody: { flex: 1, marginLeft: 1, paddingVertical: 10 },
-    phoneRow: { flexDirection: 'row', alignItems: 'center' },
-    prefix: { marginRight: 6 },
-    input: { flex: 1, padding: 0 },
-    fieldError: { marginTop: 4 },
-    gap: { height: 8 },
+    radioRowSelected: { borderColor: colors.booking.cardSelectedBorder },
+    radioText: { flex: 1, marginLeft: 12 },
+    section: { marginTop: 24 },
+    sectionTitle: { marginBottom: 8 },
+    checkRow: { flexDirection: 'row', alignItems: 'center', minHeight: 40 },
+    checkLabel: { marginLeft: 12, flex: 1 },
     help: { marginTop: 4 },
+    note: { marginTop: 12 },
   });

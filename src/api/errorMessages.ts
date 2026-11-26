@@ -18,7 +18,7 @@ export type UserErrorAction =
   | 'DL_DELETED_BLOCKED';
 
 /** Where the failure happened, when the same backend text means different things. */
-export type ErrorContext = 'otpVerify' | 'otpRequest' | 'dlSave';
+export type ErrorContext = 'otpVerify' | 'otpRequest' | 'dlSave' | 'booking';
 
 /** What a screen needs to react to a failure. `field` routes the message inline instead of a toast. */
 export type UserError = {
@@ -144,6 +144,16 @@ export function toUserError(error: unknown, context?: ErrorContext): UserError {
   // their own licence otherwise), even when the message is generic.
   if (context === 'dlSave' && apiError.code === '42501') {
     return { userMessage: e.dlDeletedBlocked, action: 'DL_DELETED_BLOCKED', kind: apiError.kind };
+  }
+  // Book a Service inserts (PostgREST): RLS refusal, and any integrity violation (23xxx: NOT NULL,
+  // check, foreign / unique key) means the booking itself isn't acceptable.
+  if (context === 'booking' && apiError.code) {
+    if (apiError.code === '42501') {
+      return { userMessage: e.notAllowed, kind: apiError.kind };
+    }
+    if (/^23\d{3}$/.test(apiError.code)) {
+      return { userMessage: e.bookingInvalid, kind: apiError.kind };
+    }
   }
   const coded = apiError.code ? CODES[apiError.code] : undefined;
   if (coded) {

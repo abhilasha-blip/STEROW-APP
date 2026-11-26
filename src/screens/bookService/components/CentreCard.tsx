@@ -1,7 +1,5 @@
 import React, { memo } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
-import type { SvgProps } from 'react-native-svg';
-import Certified from '@/assets/icons/book-service/certified.svg';
+import { StyleSheet, View } from 'react-native';
 import Distance from '@/assets/icons/book-service/distance.svg';
 import MultiBrand from '@/assets/icons/book-service/multi-brand.svg';
 import PinSmall from '@/assets/icons/book-service/pin-small.svg';
@@ -9,95 +7,98 @@ import ShieldCheck from '@/assets/icons/book-service/shield-check.svg';
 import Star from '@/assets/icons/book-service/star.svg';
 import AppText from '@/components/AppText';
 import { strings } from '@/constants/strings';
-import type { CentreBadge, ServiceCentre } from '@/services/bookingService';
-import { useTheme, useThemedStyles, type ColorToken, type Theme } from '@/theme';
+import { useTheme, useThemedStyles, type Theme } from '@/theme';
+import { centreTitle, type CentreView } from '@/utils/booking/centres';
+import { formatDistance } from '@/utils/booking/haversine';
 import SelectableCard from './SelectableCard';
 import SelectionIndicator from './SelectionIndicator';
 
 const t = strings.bookService.centre;
 
-type PillTone = 'authorised' | 'certified' | 'multiBrand' | 'rating' | 'distance';
-
-const BADGE_ICON: Record<CentreBadge, React.FC<SvgProps>> = {
-  authorised: ShieldCheck,
-  certified: Certified,
-  multiBrand: MultiBrand,
-};
-
-/** Per tone: the pill fill, the label colour token and the icon colour (all from colors.booking). */
-const TONES: Record<PillTone, { fill: keyof Theme['colors']['booking']; text: ColorToken; icon: keyof Theme['colors']['booking'] }> = {
-  authorised: { fill: 'badgeAuthorised', text: 'booking.badgeAuthorisedText', icon: 'badgeAuthorisedText' },
-  certified: { fill: 'badgeCertified', text: 'booking.badgeCertifiedText', icon: 'badgeCertifiedText' },
-  multiBrand: { fill: 'badgeMultiBrand', text: 'booking.badgeMultiBrandText', icon: 'badgeMultiBrandText' },
-  rating: { fill: 'badgeRating', text: 'booking.badgeRatingText', icon: 'star' },
-  distance: { fill: 'badgeDistance', text: 'booking.badgeDistanceText', icon: 'badgeDistanceText' },
-};
-
-function Pill({ tone, icon: Icon, label, a11y }: { tone: PillTone; icon: React.FC<SvgProps>; label: string; a11y?: string }) {
-  const { colors } = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  const c = TONES[tone];
-  return (
-    <View
-      testID={`pill-${tone}`}
-      style={[styles.pill, { backgroundColor: colors.booking[c.fill] }]}
-      accessible
-      accessibilityLabel={a11y ?? label}
-    >
-      <Icon width={12} height={12} color={colors.booking[c.icon]} />
-      <AppText variant="badge" color={c.text} style={styles.pillLabel}>
-        {label}
-      </AppText>
-    </View>
-  );
-}
-
-type Props = { centre: ServiceCentre; selected: boolean; onSelect: (id: string) => void };
+type Props = { view: CentreView; selected: boolean; onSelect: (branchId: string) => void; vehicleMake?: string };
 
 /**
- * step3.svg centre card: 322pt r8; 48pt round logo 13pt in (black 4% ring); name SemiBold, address with a
- * pin; then 20pt pills 4pt apart (type badges, rating with an orange star, distance); radio top-right.
+ * A service centre (step3.svg card; the web's content): "{vendor} - {branch}", "Head office" when it is the
+ * main branch, "No ratings yet" (no ratings exist), the address, the distance ("—" without coordinates or
+ * location) and the brand chips. No logos (the backend has none).
  */
-function CentreCard({ centre, selected, onSelect }: Props) {
+function CentreCard({ view, selected, onSelect, vehicleMake }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const c = view.centre;
+  const title = centreTitle(c);
+  const address = [c.address, c.city, c.pinCode].filter(Boolean).join(', ');
+  const distance = formatDistance(view.distanceKm);
   return (
     <SelectableCard
-      testID={`centre-${centre.id}`}
+      testID={`centre-${c.branchId}`}
       role="radio"
       radius={8}
       selected={selected}
-      onPress={() => onSelect(centre.id)}
-      accessibilityLabel={`${centre.name}, ${centre.address}, ${t.ratingA11y(centre.rating, centre.ratingCount)}, ${t.distance(centre.distanceKm)}`}
+      onPress={() => onSelect(c.branchId)}
+      accessibilityLabel={`${title}, ${address}, ${t.noRatings}, ${distance}`}
       style={styles.card}
     >
-      <Image source={centre.logo} style={styles.logo} accessibilityIgnoresInvertColors />
-      <View style={styles.body}>
-        <View style={styles.titleRow}>
-          <AppText variant="centreName" color="booking.text" style={styles.name} numberOfLines={2}>
-            {centre.name}
-          </AppText>
-          <SelectionIndicator kind="radio" selected={selected} />
-        </View>
+      <View style={styles.titleRow}>
+        <AppText variant="centreName" color="booking.text" style={styles.name} numberOfLines={2}>
+          {title}
+        </AppText>
+        <SelectionIndicator kind="radio" selected={selected} />
+      </View>
+      {!!address && (
         <View style={styles.addressRow}>
           <PinSmall width={14} height={14} color={colors.booking.muted} />
           <AppText variant="meta" color="booking.meta" style={styles.address} numberOfLines={2}>
-            {centre.address}
+            {address}
           </AppText>
         </View>
-        <View style={styles.pills}>
-          {centre.badges.map(b => (
-            <Pill key={b} tone={b} icon={BADGE_ICON[b]} label={t.badges[b]} />
-          ))}
-          <Pill
-            tone="rating"
-            icon={Star}
-            label={t.rating(centre.rating, centre.ratingCount)}
-            a11y={t.ratingA11y(centre.rating, centre.ratingCount)}
-          />
-          <Pill tone="distance" icon={Distance} label={t.distance(centre.distanceKm)} />
+      )}
+      <View style={styles.pills}>
+        {c.mainBranch && (
+          <View testID={`centre-${c.branchId}-head-office`} style={[styles.pill, { backgroundColor: colors.booking.badgeAuthorised }]}>
+            <ShieldCheck width={12} height={12} color={colors.booking.badgeAuthorisedText} />
+            <AppText variant="badge" color="booking.badgeAuthorisedText" style={styles.pillLabel}>
+              {t.headOffice}
+            </AppText>
+          </View>
+        )}
+        {c.multibrand && (
+          <View style={[styles.pill, { backgroundColor: colors.booking.badgeMultiBrand }]}>
+            <MultiBrand width={12} height={12} color={colors.booking.badgeMultiBrandText} />
+            <AppText variant="badge" color="booking.badgeMultiBrandText" style={styles.pillLabel}>
+              {t.multiBrand}
+            </AppText>
+          </View>
+        )}
+        <View style={[styles.pill, { backgroundColor: colors.booking.badgeRating }]}>
+          <Star width={12} height={12} color={colors.booking.star} />
+          <AppText variant="badge" color="booking.badgeRatingText" style={styles.pillLabel}>
+            {t.noRatings}
+          </AppText>
+        </View>
+        <View testID={`centre-${c.branchId}-distance`} style={[styles.pill, { backgroundColor: colors.booking.badgeDistance }]}>
+          <Distance width={12} height={12} color={colors.booking.badgeDistanceText} />
+          <AppText variant="badge" color="booking.badgeDistanceText" style={styles.pillLabel}>
+            {distance}
+          </AppText>
         </View>
       </View>
+      {c.brandNames.length > 0 && (
+        <View style={styles.brands}>
+          {c.brandNames.map(b => (
+            <View key={b} style={styles.brand}>
+              <AppText variant="badge" color="booking.subtitle">
+                {b}
+              </AppText>
+            </View>
+          ))}
+        </View>
+      )}
+      {!view.servesMake && !!vehicleMake && (
+        <AppText testID={`centre-${c.branchId}-other-make`} variant="hint" color="booking.meta" style={styles.otherMake}>
+          {t.otherMake(vehicleMake)}
+        </AppText>
+      )}
     </SelectableCard>
   );
 }
@@ -106,9 +107,7 @@ export default memo(CentreCard);
 
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
-    card: { flexDirection: 'row', padding: 12, minHeight: 118 },
-    logo: { width: 48, height: 48, borderRadius: 24, borderWidth: 1, borderColor: colors.booking.logoBorder },
-    body: { flex: 1, marginLeft: 8 },
+    card: { padding: 12, minHeight: 100 },
     titleRow: { flexDirection: 'row', alignItems: 'flex-start' },
     name: { flex: 1, marginRight: 8 },
     addressRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
@@ -124,4 +123,14 @@ const makeStyles = ({ colors, radius }: Theme) =>
       borderColor: colors.booking.pillBorder,
     },
     pillLabel: { marginLeft: 4 },
+    brands: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 },
+    brand: {
+      height: 20,
+      paddingHorizontal: 8,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: colors.booking.chipBorder,
+      justifyContent: 'center',
+    },
+    otherMake: { marginTop: 6 },
   });

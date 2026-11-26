@@ -1,4 +1,5 @@
 import type React from 'react';
+import BookingDetailScreen from '@/screens/app/bookings/BookingDetailScreen';
 import MyBookingsScreen from '@/screens/app/bookings/MyBookingsScreen';
 import MyDocumentsScreen from '@/screens/app/documents/MyDocumentsScreen';
 import UploadDocumentsScreen from '@/screens/app/documents/UploadDocumentsScreen';
@@ -23,5 +24,6 @@ export function homeScreens(): Screens {
     MyVehicles: MyVehiclesScreen,
     BookingSuccess: BookingSuccessScreen,
     MyBookings: MyBookingsScreen,
+    BookingDetail: BookingDetailScreen,
   };
 }

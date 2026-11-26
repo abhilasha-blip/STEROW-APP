@@ -18,11 +18,19 @@ export const queryKeys = {
   dashboardCounts: (uid: string) => ['dashboard', 'counts', uid] as const,
   /** Shares on the user's own vehicles (Share Access). */
   sharedPeople: (uid: string) => ['shares', 'people', uid] as const,
-  /** Book a Service (UI-only mock today, see src/services/bookingService.ts). */
-  bookingServices: () => ['booking', 'services'] as const,
-  serviceCentres: () => ['booking', 'centres'] as const,
-  timeSlots: () => ['booking', 'slots'] as const,
-  savedAddresses: () => ['booking', 'addresses'] as const,
+  /** Book a Service (real backend; docs/api/web-booking-findings.md). */
+  bookableVehicles: (uid: string) => ['booking', 'vehicles', uid] as const,
+  latestOdometer: (vehicleId: string) => ['booking', 'odometer', vehicleId] as const,
+  /** Catalogues: cached for the wizard session (dropped when the flow is left). */
+  bookingCatalog: () => ['booking', 'catalog'] as const,
+  bookingPackages: () => ['booking', 'catalog', 'packages'] as const,
+  bookingServices: () => ['booking', 'catalog', 'services'] as const,
+  bookingCentres: () => ['booking', 'catalog', 'centres'] as const,
+  branchSchedule: (branchId: string) => ['booking', 'catalog', 'schedule', branchId] as const,
+  /** My Bookings (list pages + detail). */
+  myBookings: (uid: string) => ['bookings', uid] as const,
+  bookingDetail: (uid: string, id: string) => ['bookings', uid, 'detail', id] as const,
+  bookingAccess: (uid: string) => ['booking', 'access', uid] as const,
 } as const;
 
 /**

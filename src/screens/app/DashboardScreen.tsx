@@ -10,6 +10,7 @@ import ShareAccess from '@/assets/icons/dashboard/share-access.svg';
 import Wrench from '@/assets/icons/dashboard/wrench.svg';
 import { strings } from '@/constants/strings';
 import { useDashboard } from '@/hooks/api/useDashboard';
+import { useBookingAccess } from '@/hooks/booking/useBookingData';
 import { useRefetchProfileCompletionOnFocus } from '@/hooks/api/useProfileCompletionRefresh';
 import type { HomeStackScreenProps } from '@/navigation/types';
 import { useThemedStyles, type Theme } from '@/theme';
@@ -43,6 +44,7 @@ const fmt = (n: number | null) => (n === null ? t.unknownCount : String(n));
 export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Home'>) {
   const styles = useThemedStyles(makeStyles);
   const data = useDashboard();
+  const access = useBookingAccess();
   const queryClient = useQueryClient();
   const uid = useAuthStore(s => s.user?.id);
   const [refreshing, setRefreshing] = React.useState(false);
@@ -126,14 +128,15 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
                 />
               </View>
               <View style={styles.gridRow}>
-                <DashboardTile
-                  testID="tile-book-service"
-                  icon={BookService}
-                  title={t.tiles.bookService}
-                  count={t.records(fmt(data.counts.bookings))}
-                  disabled={!hasVehicle}
-                  onPress={() => navigation.navigate('BookService')}
-                />
+                {access.canBook && (
+                  <DashboardTile
+                    testID="tile-book-service"
+                    icon={BookService}
+                    title={t.tiles.bookService}
+                    count={t.records(fmt(data.counts.bookings))}
+                    onPress={() => navigation.navigate('BookService')}
+                  />
+                )}
                 <DashboardTile
                   testID="tile-service-history"
                   icon={Wrench}

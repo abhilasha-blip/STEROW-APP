@@ -23,6 +23,7 @@ import AvatarCircle from '@/components/AvatarCircle';
 import { DEFAULT_AVATAR_ID } from '@/constants/avatars';
 import { strings } from '@/constants/strings';
 import { useDashboard } from '@/hooks/api/useDashboard';
+import { useBookingAccess } from '@/hooks/booking/useBookingData';
 import { useAuthStore } from '@/store/auth.store';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import type { HomeStackParamList } from './types';
@@ -34,7 +35,7 @@ type Row = {
   label: string;
   icon: React.FC<SvgProps>;
   /** A built Home-stack screen; otherwise "Coming soon". */
-  screen?: Exclude<keyof HomeStackParamList, 'ComingSoon' | 'UploadDocuments' | 'BookingSuccess'>;
+  screen?: Exclude<keyof HomeStackParamList, 'ComingSoon' | 'UploadDocuments' | 'BookingSuccess' | 'BookingDetail' | 'AddVehicle'>;
 };
 
 /** side-drawer.svg rows, in order. */
@@ -43,6 +44,7 @@ export const DRAWER_ROWS: Row[] = [
   { key: 'vehicles', label: t.myVehicles, icon: Car, screen: 'MyVehicles' },
   { key: 'documents', label: t.myDocuments, icon: Folder, screen: 'MyDocuments' },
   { key: 'services', label: t.myServices, icon: Wrench, screen: 'BookService' },
+  { key: 'bookings', label: t.myBookings, icon: Folder, screen: 'MyBookings' },
   { key: 'share', label: t.shareAccess, icon: ShareAccess, screen: 'ShareAccess' },
   { key: 'find', label: t.findMyVehicles, icon: FindVehicle },
   { key: 'rewards', label: t.myRewards, icon: Gift },
@@ -63,6 +65,11 @@ export default function DrawerContent({ navigation }: DrawerContentComponentProp
   const styles = useThemedStyles(makeStyles);
   const signOut = useAuthStore(s => s.signOut);
   const data = useDashboard();
+  const access = useBookingAccess();
+  // Book Service needs view + create on its menu, My Bookings view (my_permissions; unknown → shown).
+  const rows = DRAWER_ROWS.filter(
+    r => (r.screen !== 'BookService' || access.canBook) && (r.screen !== 'MyBookings' || access.canViewBookings),
+  );
 
   const open = (row: Row) => {
     navigation.closeDrawer();
@@ -104,7 +111,7 @@ export default function DrawerContent({ navigation }: DrawerContentComponentProp
       </View>
 
       <ScrollView style={styles.rows} showsVerticalScrollIndicator={false}>
-        {DRAWER_ROWS.map(row => {
+        {rows.map(row => {
           const Icon = row.icon;
           return (
             <Pressable
