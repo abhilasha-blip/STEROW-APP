@@ -46,7 +46,9 @@
    3 fails; the app retries once, then shows the booking number and retries only the failed call).
    `price` is sent by the client: please validate it on the server.
 3. **Capacity / double booking:** rules and error messages per slot / day; the booking horizon; is there
-   a one-booking-per-vehicle rule (`my_bookable_vehicles` still returned a booked vehicle)?
+   a one-booking-per-vehicle rule? **Observed in the live test:** the same vehicle could be booked into the
+   same centre + slot that BK-71390C91 already holds (Mon 30 Nov 09:30–10:30): no capacity or duplicate
+   check exists today.
 4. **Exact values** of `status`, `logistics_mode`, `payment_preference`, `booking_packages.item_type`,
    `input_method` (table (b)).
 5. **Concern / voice / Talk to Technician:** where a concern and a voice note are stored (bucket?), what
@@ -57,7 +59,7 @@
 7. **Notifications** on booking events (triggers / push); `my_vehicle_access` returned 3 owner rows for
    1 active vehicle.
 8. **Cleanup:** vehicle `TEST0001` and booking `BK-71390C91` (from the web capture), plus the app's live
-   test booking (see the final report).
+   test booking **`BK-048183B3`** (2026-11-26, same vehicle / centre / slot; status `requested`).
 
 ## (d) Skipped / changed, and why
 
@@ -72,3 +74,13 @@
 | Centres for another make | Kept, sorted last, with "May not service {make}" (the web doesn't filter) |
 | Permissions | `my_permissions` rows are joined to `menus` by path; if menus / permissions can't be read the entries stay visible (the app never locks a user out on a permissions hiccup) |
 | Android | Not built (geolocation / voice are autolinked; `android/app/build.gradle` untouched as asked) |
+
+## Live test (2026-11-26, approved, one booking)
+
+`scripts/booking-live.ts book --yes` (bodies built by the app's own builders) → `BK-048183B3`:
+201 on `service_bookings`, `booking_packages`, `booking_logistics`; status `requested`; **`customer_id` =
+the signed-in user** (closes the earlier "customer_id unverified" item); one `booking_status_history` row
+(`null → requested`, "Booking created", `changed_by` = the user); legs created with `status: "pending"`;
+`booking_labels` returns it with `branch_address`. Redacted responses: `docs/api/examples/booking.live-book.json`
+(precondition check: `booking.live-check.json`). The app's zod schemas parse them
+(`src/api/__tests__/bookingSchemas.live.test.ts`). Nothing was cancelled or rescheduled.

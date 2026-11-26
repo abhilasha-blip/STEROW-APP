@@ -1,0 +1,59 @@
+{
+  "activeVehicles": [
+    "TEST0001"
+  ],
+  "bookableCount": 1,
+  "latestOdometer": 1200,
+  "centres": [
+    {
+      "vname": "Kun Hyundai Service Centre",
+      "branch_name": "Kun Hyundai Kondapur",
+      "brand_names": [
+        "Hyundai"
+      ],
+      "multibrand": false,
+      "main_branch": true,
+      "latitude": null,
+      "longitude": null
+    }
+  ],
+  "packages": [
+    {
+      "name": "Advanced Service",
+      "price": 3192,
+      "discounted_price": 2799
+    },
+    {
+      "name": "Basic Service",
+      "price": 1599,
+      "discounted_price": null
+    },
+    {
+      "name": "Comprehensive Service",
+      "price": 2444,
+      "discounted_price": 2149
+    }
+  ],
+  "schedule": {
+    "hours": [
+      {
+        "to_time": "12:30:00",
+        "from_time": "09:30:00",
+        "day_of_week": 1
+      },
+      {
+        "to_time": "14:30:00",
+        "from_time": "12:30:00",
+        "day_of_week": 2
+      }
+    ],
+    "holidays": []
+  },
+  "chosenSlot": {
+    "date": "2026-11-30",
+    "start": "09:30",
+    "end": "10:30"
+  },
+  "errors": [],
+  "ready": true
+}
