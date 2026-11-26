@@ -1,0 +1,362 @@
+import { http, HttpResponse } from 'msw';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { GOOGLE_PLACES } from '@/api/endpoints';
+import { __setPlacesKeyForTests } from '@/services/placesService';
+import { server } from '../../../test/msw/server';
+import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
+import { strings } from '@/constants/strings';
+import { BOOKING_ID, BOOKING_NO, bookingBackend, centreRow } from '../../../test/msw/booking';
+import { makeSession, resetMyVehicles, setOnboardingBackend, UID, vehicleRow } from '../../../test/msw/fixtures';
+import { renderApp, resetAppState } from '../../../test/render';
+
+const b = strings.bookService;
+const disabled = (id: string) => screen.getByTestId(id).props.accessibilityState?.disabled === true;
+const V = 'book-vehicle-next';
+const S = 'book-services-next';
+const C = 'book-centre-next';
+const SUBMIT = 'book-slot-next';
+
+beforeEach(resetAppState);
+afterEach(resetAppState);
+
+async function openBookService() {
+  setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 2 });
+  resetMyVehicles([vehicleRow('v-1', 'TS09EV2345'), vehicleRow('v-2', 'TS09AB1234')]);
+  await getSupabase().auth.setSession(makeSession());
+  __resetSupabaseForTests();
+  await renderApp();
+  await fireEvent.press(await screen.findByTestId('tile-book-service'));
+  await screen.findByTestId('book-vehicle');
+}
+
+async function step1(vehicle = 'v-1', reading = '1200') {
+  await fireEvent.press(await screen.findByTestId(`book-vehicle-${vehicle}`));
+  await screen.findByText(b.vehicle.previousReading('1,000'));
+  await fireEvent.changeText(screen.getByTestId('book-odometer-input'), reading);
+  await waitFor(() => expect(disabled(V)).toBe(false));
+  await fireEvent.press(screen.getByTestId(V));
+  await screen.findByTestId('book-services');
+}
+
+async function step2Package(id = 'pkg-basic') {
+  await fireEvent.press(await screen.findByTestId(`package-${id}`));
+  await fireEvent.press(screen.getByTestId(S));
+  await screen.findByTestId('book-centre');
+}
+
+async function step3() {
+  await fireEvent.press(await screen.findByTestId('centre-branch-1'));
+  await fireEvent.press(screen.getByTestId(C));
+  await screen.findByTestId('book-slot');
+}
+
+async function pickFirstSlot() {
+  const firstDate = (await screen.findAllByTestId(/^date-/))[0];
+  await fireEvent.press(firstDate);
+  await fireEvent.press((await screen.findAllByTestId(/^slot-\d/))[0]);
+}
+
+describe('Step 1 – vehicle + odometer', () => {
+  it('shows only active vehicles that my_bookable_vehicles allows', async () => {
+    bookingBackend.bookableIds = ['v-2'];
+    await openBookService();
+    expect(await screen.findByTestId('book-vehicle-v-2')).toBeTruthy();
+    expect(screen.queryByTestId('book-vehicle-v-1')).toBeNull();
+  });
+
+  it('empty state "You have no vehicles yet." + "Add another vehicle"', async () => {
+    bookingBackend.bookableIds = [];
+    await openBookService();
+    expect(await screen.findByText(b.vehicle.emptyTitle)).toBeTruthy();
+    expect(screen.getByTestId('book-vehicle-add')).toHaveTextContent(b.vehicle.addVehicle);
+  });
+
+  it("previous reading from vehicle_latest_odometer; Next only with a whole reading ≥ it; the web's error text", async () => {
+    await openBookService();
+    await fireEvent.press(await screen.findByTestId('book-vehicle-v-1'));
+    await waitFor(() => expect(screen.getByTestId('book-odometer-previous')).toHaveTextContent('Previous reading: 1,000 km'));
+    expect(disabled(V)).toBe(true);
+    await fireEvent.changeText(screen.getByTestId('book-odometer-input'), '999');
+    await fireEvent(screen.getByTestId('book-odometer-input'), 'blur');
+    expect(await screen.findByText('Enter a whole reading of at least 1,000 km.')).toBeTruthy();
+    expect(disabled(V)).toBe(true);
+    await fireEvent.changeText(screen.getByTestId('book-odometer-input'), '1000');
+    await waitFor(() => expect(disabled(V)).toBe(false));
+  });
+});
+
+describe('Step 2 – service', () => {
+  it('three request types; packages: discounted price + struck list price, or the price alone; summary total', async () => {
+    await openBookService();
+    await step1();
+    for (const type of ['packages', 'concern', 'custom']) {
+      expect(screen.getByTestId(`service-mode-${type}`)).toBeTruthy();
+    }
+    expect(await screen.findByTestId('package-pkg-adv-price')).toHaveTextContent('₹2,799');
+    expect(screen.getByTestId('package-pkg-adv-strike')).toHaveTextContent('₹3,192');
+    expect(screen.getByTestId('package-pkg-basic-price')).toHaveTextContent('₹1,599');
+    expect(screen.queryByTestId('package-pkg-basic-strike')).toBeNull();
+    expect(disabled(S)).toBe(true);
+    await fireEvent.press(screen.getByTestId('package-pkg-adv'));
+    await fireEvent.press(screen.getByTestId('package-pkg-basic'));
+    expect(screen.getByTestId('booking-summary-total')).toHaveTextContent('₹4,398');
+    expect(screen.getByTestId('booking-summary')).toHaveTextContent(b.service.summaryNote, { exact: false });
+    expect(disabled(S)).toBe(false);
+    await fireEvent.press(screen.getByTestId('package-pkg-adv-included-toggle'));
+    expect(screen.getByTestId('package-pkg-adv-included')).toHaveTextContent(/Engine Flushing/);
+  });
+
+  it('custom services grouped by title-cased category ("INTERIROR" → "Interior")', async () => {
+    await openBookService();
+    await step1();
+    await fireEvent.press(screen.getByTestId('service-mode-custom'));
+    expect(await screen.findByTestId('category-Essential Services')).toBeTruthy();
+    expect(screen.getByTestId('category-Interior')).toBeTruthy();
+    expect(disabled(S)).toBe(true);
+    await fireEvent.press(screen.getByTestId('service-svc-ac'));
+    expect(screen.getByTestId('booking-summary-total')).toHaveTextContent('₹299');
+    expect(disabled(S)).toBe(false);
+  });
+
+  it('concern: Talk to Technician above the box; 0/500 counter; the web placeholder; Next with text or Talk to Technician', async () => {
+    await openBookService();
+    await step1();
+    await fireEvent.press(screen.getByTestId('service-mode-concern'));
+    const input = await screen.findByTestId('concern-input');
+    expect(input.props.placeholder).toBe('e.g. Brakes squeak, AC not cooling...');
+    expect(screen.getByTestId('concern-counter')).toHaveTextContent('0/500');
+    // No speech recogniser in tests: no Speak button.
+    expect(screen.queryByTestId('concern-speak')).toBeNull();
+    expect(disabled(S)).toBe(true);
+    await fireEvent.press(screen.getByTestId('talk-to-technician'));
+    expect(screen.getByTestId('booking-summary-type')).toHaveTextContent(b.service.summaryTechnician);
+    expect(disabled(S)).toBe(false);
+    await fireEvent.press(screen.getByTestId('talk-to-technician'));
+    await fireEvent.changeText(input, 'Brakes squeak');
+    expect(screen.getByTestId('concern-counter')).toHaveTextContent('13/500');
+    expect(screen.getByTestId('booking-summary-type')).toHaveTextContent(b.service.summaryConcern);
+    expect(disabled(S)).toBe(false);
+    expect(input.props.maxLength).toBe(500);
+  });
+});
+
+describe('Step 3 – centre', () => {
+  beforeEach(() => {
+    bookingBackend.centres = [
+      centreRow(),
+      centreRow({
+        branch_id: 'branch-2',
+        vendor_id: 'vendor-2',
+        vname: 'Bosch Car Service',
+        branch_name: 'Madhapur',
+        brand_names: ['Hyundai', 'MG'],
+        multibrand: true,
+        main_branch: false,
+        pin_code: '500081',
+        latitude: 17.448,
+        longitude: 78.391,
+      }),
+    ];
+  });
+
+  it('search (name / area / pincode), sort, "{vendor} - {branch}", Head office, "No ratings yet", "—" without coordinates', async () => {
+    await openBookService();
+    await step1();
+    await step2Package();
+    const kun = await screen.findByTestId('centre-branch-1');
+    expect(kun).toHaveTextContent(/Kun Hyundai Service Centre - Kun Hyundai Kondapur/);
+    expect(screen.getByTestId('centre-branch-1-head-office')).toHaveTextContent(b.centre.headOffice);
+    expect(kun).toHaveTextContent(new RegExp(b.centre.noRatings));
+    expect(screen.getByTestId('centre-branch-1-distance')).toHaveTextContent('—');
+    // The vehicle is an MG: the Hyundai-only centre stays but goes last.
+    expect(screen.getByTestId('centre-branch-1-other-make')).toHaveTextContent('May not service MG');
+    const order = () => screen.getAllByTestId(/^centre-branch-\d$/).map(n => n.props.testID);
+    expect(order()).toEqual(['centre-branch-2', 'centre-branch-1']);
+    await fireEvent.changeText(screen.getByTestId('centre-search'), '500084');
+    expect(order()).toEqual(['centre-branch-1']);
+    await fireEvent.changeText(screen.getByTestId('centre-search'), 'madhapur');
+    expect(order()).toEqual(['centre-branch-2']);
+    await fireEvent.changeText(screen.getByTestId('centre-search'), 'zzz');
+    expect(screen.getByTestId('centre-empty')).toHaveTextContent(/No service centers found\./);
+    expect(screen.getByTestId('centre-empty')).toHaveTextContent(/You can compare distance and service options\./);
+    expect(disabled(C)).toBe(true);
+  });
+
+  it('My Location → km for centres with coordinates; Nearest sorts by it', async () => {
+    await openBookService();
+    await step1();
+    await step2Package();
+    await screen.findByTestId('centre-branch-1');
+    await fireEvent.press(screen.getByTestId('centre-my-location'));
+    await waitFor(() => expect(screen.getByTestId('centre-branch-2-distance')).toHaveTextContent(/km/));
+    expect(screen.getByTestId('centre-branch-1-distance')).toHaveTextContent('—');
+    await fireEvent.press(screen.getByTestId('centre-sort-nearest'));
+    expect(screen.getByTestId('centre-sort-nearest').props.accessibilityState.checked).toBe(true);
+  });
+
+  it('location denied → "Allow location access to see distances." and Best Match stays', async () => {
+    const geo = require('@react-native-community/geolocation').default;
+    geo.requestAuthorization.mockImplementationOnce((_ok: () => void, err: (e: { code: number }) => void) => err({ code: 1 }));
+    await openBookService();
+    await step1();
+    await step2Package();
+    await screen.findByTestId('centre-branch-1');
+    await fireEvent.press(screen.getByTestId('centre-my-location'));
+    expect(await screen.findByTestId('centre-location-denied')).toHaveTextContent(b.centre.locationDenied);
+    expect(screen.getByTestId('centre-sort-best').props.accessibilityState.checked).toBe(true);
+  });
+
+  it('Next needs a chosen centre', async () => {
+    await openBookService();
+    await step1();
+    await step2Package();
+    await screen.findByTestId('centre-branch-1');
+    expect(disabled(C)).toBe(true);
+    await fireEvent.press(screen.getByTestId('centre-branch-1'));
+    expect(disabled(C)).toBe(false);
+  });
+});
+
+describe('Step 4 – slot, pickup / drop, submit', () => {
+  it('no slots → "No slots available for this centre. Choose another centre."', async () => {
+    bookingBackend.schedule = { hours: [], holidays: [] };
+    await openBookService();
+    await step1();
+    await step2Package();
+    await step3();
+    expect(await screen.findByTestId('slots-empty')).toHaveTextContent(b.slot.noSlots, { exact: false });
+  });
+
+  it('modes show the right sections; Submit needs a slot and valid pickup / drop', async () => {
+    await openBookService();
+    await step1();
+    await step2Package();
+    await step3();
+    await pickFirstSlot();
+    // Default "Pickup & Drop": pickup + drop sections, phone prefilled from the user.
+    expect(screen.getByTestId('pickup-section')).toBeTruthy();
+    expect(screen.getByTestId('drop-section')).toBeTruthy();
+    expect(screen.getByTestId('pickup-phone').props.value).toBe('9999999999');
+    expect(disabled(SUBMIT)).toBe(true);
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kond');
+    expect(screen.getByTestId('pickup-text-error')).toHaveTextContent(b.slot.addressTooShort);
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    expect(disabled(SUBMIT)).toBe(false);
+    await fireEvent.press(screen.getByTestId('mode-self'));
+    expect(screen.queryByTestId('pickup-section')).toBeNull();
+    expect(screen.queryByTestId('drop-section')).toBeNull();
+    await fireEvent.press(screen.getByTestId('mode-drop'));
+    expect(screen.queryByTestId('pickup-section')).toBeNull();
+    expect(screen.queryByTestId('drop-same')).toBeNull();
+    await fireEvent.press(screen.getByTestId('mode-pickup'));
+    expect(screen.getByTestId('pickup-section')).toBeTruthy();
+    expect(screen.queryByTestId('drop-section')).toBeNull();
+    expect(screen.getByTestId(SUBMIT)).toHaveTextContent(b.submit);
+  });
+
+  it('end to end: Basic Service, both, cod, drop later → the 3 calls → Congratulations → My Bookings', async () => {
+    bookingBackend.bookings = [
+      { id: BOOKING_ID, booking_no: BOOKING_NO, customer_id: UID, status: 'requested', slot_date: '2026-11-30', slot_start: '09:30:00', slot_end: '10:30:00', created_at: new Date().toISOString() },
+    ];
+    bookingBackend.labels = [
+      { booking_id: BOOKING_ID, vehicle_number: 'TS09EV2345', vehicle_label: 'MG ZS EV', center_name: 'Kun Hyundai Service Centre', branch_name: 'Kun Hyundai Kondapur' },
+    ];
+    await openBookService();
+    await step1();
+    await step2Package('pkg-basic');
+    await step3();
+    await pickFirstSlot();
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad, Telangana, India');
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    expect(await screen.findByTestId('booking-success')).toBeTruthy();
+    expect(screen.getByTestId('booking-success-body')).toHaveTextContent(
+      `Booking successfully completed. Your booking number is ${BOOKING_NO}. Kun Hyundai Service Centre will review it shortly.`,
+    );
+    expect(bookingBackend.calls.map(c => c.table)).toEqual(['service_bookings', 'booking_packages', 'booking_logistics']);
+    expect(bookingBackend.calls[0].body).toMatchObject({
+      vehicle_id: 'v-1',
+      booking_odometer: 1200,
+      vendor_id: 'vendor-1',
+      vbranch_id: 'branch-1',
+      logistics_mode: 'both',
+      payment_preference: 'cod',
+      concern_text: null,
+      talk_to_technician: false,
+    });
+    expect(bookingBackend.calls[0].body).not.toHaveProperty('status');
+    expect(bookingBackend.calls[0].body).not.toHaveProperty('customer_id');
+    expect(bookingBackend.calls[2].body).toEqual([
+      { booking_id: BOOKING_ID, leg: 'pickup', confirm_later: false, address_text: 'Kondapur, Hyderabad, Telangana, India', contact_phone: '9999999999', address_id: null },
+      { booking_id: BOOKING_ID, leg: 'drop', confirm_later: true, address_text: 'To be confirmed after service completion', contact_phone: '9999999999', address_id: null },
+    ]);
+    expect(screen.getByTestId('booking-success-my-bookings')).toHaveTextContent(b.success.myBookings);
+    expect(screen.getByTestId('booking-success-book-another')).toHaveTextContent(b.success.bookAnother);
+    await fireEvent.press(screen.getByTestId('booking-success-my-bookings'));
+    const card = await screen.findByTestId(`booking-${BOOKING_ID}`);
+    expect(card).toHaveTextContent(new RegExp(BOOKING_NO));
+    expect(within(card).getByTestId(`booking-${BOOKING_ID}-status`)).toHaveTextContent('Requested');
+  });
+
+  it('call 2 keeps failing → the support message with the booking number; "Try again" sends only the failed calls', async () => {
+    bookingBackend.failPackages = [
+      { status: 500, body: { message: 'x' } },
+      { status: 500, body: { message: 'x' } },
+    ];
+    await openBookService();
+    await step1();
+    await step2Package();
+    await step3();
+    await pickFirstSlot();
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    expect(await screen.findByTestId('booking-partial-message')).toHaveTextContent(
+      `We couldn't finish your booking. Please contact support with booking number ${BOOKING_NO}.`,
+    );
+    await act(async () => {
+      await fireEvent.press(screen.getByTestId('booking-partial-action'));
+    });
+    expect(await screen.findByTestId('booking-success')).toBeTruthy();
+    expect(bookingBackend.inserts.bookings).toBe(1);
+    expect(bookingBackend.calls.map(c => `${c.table}:${c.status}`)).toEqual([
+      'service_bookings:201',
+      'booking_packages:500',
+      'booking_packages:500',
+      'booking_packages:201',
+      'booking_logistics:201',
+    ]);
+  });
+
+  it('Places: hidden without a key; with one, search → pick fills the Address (coordinates kept, not sent)', async () => {
+    await openBookService();
+    await step1();
+    await step2Package();
+    await step3();
+    await pickFirstSlot();
+    expect(screen.queryByTestId('pickup-search')).toBeNull();
+    expect(screen.getByTestId('pickup-current-location')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('mode-self'));
+    __setPlacesKeyForTests('test-key');
+    const seen: URL[] = [];
+    server.use(
+      http.get(GOOGLE_PLACES.AUTOCOMPLETE, ({ request }) => {
+        seen.push(new URL(request.url));
+        return HttpResponse.json({ status: 'OK', predictions: [{ place_id: 'ChIJ1', description: 'Kondapur, Hyderabad, Telangana, India' }] });
+      }),
+      http.get(GOOGLE_PLACES.DETAILS, ({ request }) => {
+        seen.push(new URL(request.url));
+        return HttpResponse.json({ status: 'OK', result: { formatted_address: 'Kondapur, Hyderabad, Telangana 500084, India', geometry: { location: { lat: 17.47, lng: 78.36 } } } });
+      }),
+    );
+    await fireEvent.press(screen.getByTestId('mode-both'));
+    await fireEvent.changeText(await screen.findByTestId('pickup-search'), 'Kondapur');
+    await fireEvent.press(await screen.findByTestId('pickup-suggestion-ChIJ1'));
+    await waitFor(() => expect(screen.getByTestId('pickup-text').props.value).toBe('Kondapur, Hyderabad, Telangana 500084, India'));
+    // One session token for the search and the details.
+    const tokens = seen.map(u => u.searchParams.get('sessiontoken'));
+    expect(new Set(tokens).size).toBe(1);
+    expect(seen[0].searchParams.get('components')).toBe('country:in');
+  });
+});

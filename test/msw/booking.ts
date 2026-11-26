@@ -68,14 +68,20 @@ export const bookingBackend = {
   failPackages: [] as Fail[],
   failLogistics: [] as Fail[],
   inserts: { bookings: 0, packages: 0, logistics: 0 },
+  /** Every insert attempt in order: `${table}` + its JSON body. */
+  calls: [] as { table: string; body: unknown; status: number }[],
+  /** Offsets of the service_bookings list requests. */
+  listPages: [] as number[],
 };
 const initial = JSON.parse(JSON.stringify(bookingBackend));
 export function resetBookingBackend(): void {
   Object.assign(bookingBackend, JSON.parse(JSON.stringify(initial)));
 }
 
-const failOr = (queue: Fail[], ok: () => Response) => {
+const failOr = async (table: string, request: Request, queue: Fail[], ok: () => Response) => {
+  const body = await request.clone().json();
   const f = queue.shift();
+  bookingBackend.calls.push({ table, body, status: f ? f.status : 201 });
   return f ? HttpResponse.json(f.body, { status: f.status }) : ok();
 };
 
@@ -90,20 +96,20 @@ export const bookingHandlers = [
   http.post(rpc(RPC.MY_BOOKING_ROLES), () => HttpResponse.json({ admin: false, driver_ids: [], vendor_ids: [], technician_ids: [] })),
   http.post(rpc(RPC.BOOKING_STAFF), () => HttpResponse.json([])),
   http.get(urls.table(REST.MENUS), () => HttpResponse.json(bookingBackend.menus)),
-  http.post(urls.table(REST.SERVICE_BOOKINGS), () =>
-    failOr(bookingBackend.failBooking, () => {
+  http.post(urls.table(REST.SERVICE_BOOKINGS), ({ request }) =>
+    failOr(REST.SERVICE_BOOKINGS, request, bookingBackend.failBooking, () => {
       bookingBackend.inserts.bookings += 1;
       return HttpResponse.json({ id: BOOKING_ID, booking_no: BOOKING_NO }, { status: 201 });
     }),
   ),
-  http.post(urls.table(REST.BOOKING_PACKAGES), () =>
-    failOr(bookingBackend.failPackages, () => {
+  http.post(urls.table(REST.BOOKING_PACKAGES), ({ request }) =>
+    failOr(REST.BOOKING_PACKAGES, request, bookingBackend.failPackages, () => {
       bookingBackend.inserts.packages += 1;
       return new HttpResponse(null, { status: 201 });
     }),
   ),
-  http.post(urls.table(REST.BOOKING_LOGISTICS), () =>
-    failOr(bookingBackend.failLogistics, () => {
+  http.post(urls.table(REST.BOOKING_LOGISTICS), ({ request }) =>
+    failOr(REST.BOOKING_LOGISTICS, request, bookingBackend.failLogistics, () => {
       bookingBackend.inserts.logistics += 1;
       return new HttpResponse(null, { status: 201 });
     }),
@@ -115,9 +121,11 @@ export const bookingHandlers = [
       const row = bookingBackend.bookings.find(b => b.id === id);
       return row ? HttpResponse.json(row) : HttpResponse.json({ code: 'PGRST116', message: 'not found' }, { status: 406 });
     }
-    const range = request.headers.get('range') ?? '0-24';
-    const [from, to] = range.split('-').map(Number);
-    return HttpResponse.json(bookingBackend.bookings.slice(from, to + 1));
+    // supabase-js .range(from, to) → offset / limit.
+    const offset = Number(u.searchParams.get('offset') ?? 0);
+    const limit = Number(u.searchParams.get('limit') ?? 1000);
+    bookingBackend.listPages.push(offset);
+    return HttpResponse.json(bookingBackend.bookings.slice(offset, offset + limit));
   }),
   http.get(urls.table(REST.BOOKING_PACKAGES), () => HttpResponse.json(bookingBackend.packageRows)),
   http.get(urls.table(REST.BOOKING_LOGISTICS), () => HttpResponse.json(bookingBackend.legs)),
