@@ -102,11 +102,11 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
   // A stored slot that no longer exists (another day, a new schedule) is dropped.
   const day = slots.days.find(d => d.date === v.slotDate) ?? null;
   useEffect(() => {
-    if (slots.isSuccess && v.slotDate && !day?.slots.some(s => s.start === v.slotStart)) {
+    if (slots.data && v.slotDate && v.slotStart && !day?.slots.some(s => s.start === v.slotStart)) {
       v.setSlot(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the schedule arrives
-  }, [slots.isSuccess, slots.days]);
+  }, [slots.data, slots.days]);
 
   const errors = useMemo(() => slotStepErrors(v), [v]);
   const ready = canSubmitBooking(v) && !!centre;
@@ -172,7 +172,7 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
         <SectionHeading title={t.dateTimeTitle} subtitle={t.dateTimeSubtitle} />
         {slots.isLoading || centres.isLoading ? (
           <ActivityIndicator testID="slots-loading" color={colors.input.lightSpinner} style={styles.loading} />
-        ) : slots.isError ? (
+        ) : slots.isError && !slots.data ? (
           <View testID="slots-error" style={styles.state}>
             <AppText variant="body" color="booking.subtitle">
               {strings.bookService.loadError}

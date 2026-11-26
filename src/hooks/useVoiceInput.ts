@@ -43,7 +43,9 @@ export type VoiceInput = {
  */
 export function useVoiceInput(onText: (text: string) => void, locale = 'en-IN'): VoiceInput {
   const voice = useRef(voiceModule());
-  const [supported, setSupported] = useState(false);
+  // Linked = offered. Not isAvailable() on mount: on iOS it triggers the speech-recognition permission
+  // prompt; the prompt belongs to the first tap on "Speak" (start()).
+  const supported = !!voice.current;
   const [status, setStatus] = useState<VoiceInputStatus>('idle');
   const handler = useRef(onText);
   handler.current = onText;
@@ -53,10 +55,6 @@ export function useVoiceInput(onText: (text: string) => void, locale = 'en-IN'):
     if (!v) {
       return;
     }
-    let alive = true;
-    v.isAvailable()
-      .then(a => alive && setSupported(!!a))
-      .catch(() => alive && setSupported(false));
     const take = (e: { value?: string[] }) => e.value?.[0] && handler.current(e.value[0]);
     v.onSpeechResults = take;
     v.onSpeechPartialResults = take;
@@ -66,7 +64,6 @@ export function useVoiceInput(onText: (text: string) => void, locale = 'en-IN'):
       setStatus('idle');
     };
     return () => {
-      alive = false;
       v.destroy()
         .then(() => v.removeAllListeners())
         .catch(() => undefined);

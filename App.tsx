@@ -1,6 +1,6 @@
 import 'react-native-url-polyfill/auto';
 import React, { useMemo } from 'react';
-import { StatusBar, StyleSheet } from 'react-native';
+import { LogBox, StatusBar, StyleSheet } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -29,6 +29,10 @@ const qaDocumentsScenario = qaDocuments?.getQaDocumentsScenarioName() ?? null;
 /** DEV only: `-qaScenario fields` shows the text inputs with descender text (src/dev/QaFields). */
 const qaFields = __DEV__ ? (require('@/dev/QaFields') as typeof import('@/dev/QaFields')) : null;
 const showQaFields = qaFields?.isQaFieldsScenario() ?? false;
+// QA screenshot launches: no dev warning banner over the screens.
+if (__DEV__ && (qaScenario || qaDashboardScenario || qaDocumentsScenario || showQaFields)) {
+  LogBox.ignoreAllLogs();
+}
 
 function ThemedNavigation() {
   const theme = useTheme();

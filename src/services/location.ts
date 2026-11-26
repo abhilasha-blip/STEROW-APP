@@ -73,3 +73,8 @@ function qaLocation(): LocationResult | null {
     return null;
   }
 }
+
+/** DEV ONLY: with `-qaLocation`, screens that offer "My Location" ask once on open (no taps on the QA machine). */
+export function qaAutoLocate(): boolean {
+  return qaLocation() !== null;
+}

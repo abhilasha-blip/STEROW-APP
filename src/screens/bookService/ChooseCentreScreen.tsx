@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import Pin from '@/assets/icons/book-service/pin.svg';
 import Search from '@/assets/icons/book-service/search.svg';
@@ -9,6 +9,7 @@ import { strings } from '@/constants/strings';
 import { useBookableVehicles, useBookingCentres } from '@/hooks/booking/useBookingData';
 import { useDeviceLocation } from '@/hooks/booking/useDeviceLocation';
 import type { BookServiceStackScreenProps } from '@/navigation/types';
+import { qaAutoLocate } from '@/services/location';
 import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { searchCentres, sortCentres, type CentreSort } from '@/utils/booking/centres';
@@ -50,6 +51,14 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
     }
     return coords;
   };
+
+  // DEV screenshots only (inert in release / without -qaLocation).
+  useEffect(() => {
+    if (__DEV__ && qaAutoLocate()) {
+      findMe().then(c => c && setSort('nearest'));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once
+  }, []);
 
   return (
     <BookingLayout
@@ -132,7 +141,7 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
 
         {centres.isLoading ? (
           <ActivityIndicator testID="centre-loading" color={colors.input.lightSpinner} style={styles.state} />
-        ) : centres.isError ? (
+        ) : centres.isError && !centres.data ? (
           <View testID="centre-error" style={styles.state}>
             <AppText variant="body" color="booking.subtitle">
               {strings.bookService.loadError}

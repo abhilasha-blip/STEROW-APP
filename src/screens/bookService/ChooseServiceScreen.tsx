@@ -113,7 +113,7 @@ export default function ChooseServiceScreen({ navigation }: BookServiceStackScre
           />
         ) : active.isLoading ? (
           <ActivityIndicator testID="catalog-loading" accessibilityLabel={t.servicesLoading} color={colors.input.lightSpinner} style={styles.loading} />
-        ) : active.isError ? (
+        ) : active.isError && !active.data ? (
           <View testID="catalog-error" style={styles.state}>
             <AppText variant="body" color="booking.subtitle">
               {strings.bookService.loadError}

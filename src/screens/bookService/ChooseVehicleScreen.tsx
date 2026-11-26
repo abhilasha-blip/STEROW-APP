@@ -44,9 +44,11 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
     }
   }, [selected, list, setVehicle]);
 
+  // A failed refetch keeps the last reading: use it whenever there is one.
+  const loaded = previous.data !== undefined;
   const prev = previous.data ?? null;
-  const error = selected && previous.isSuccess ? validateOdometer(odometer, prev) : null;
-  const canNext = canContinueVehicle({ vehicleId: selected?.id ?? null, odometer }, prev, previous.isSuccess);
+  const error = selected && loaded ? validateOdometer(odometer, prev) : null;
+  const canNext = canContinueVehicle({ vehicleId: selected?.id ?? null, odometer }, prev, loaded);
   const reveal = useRevealOnFocus();
   const odometerRef = useRef<React.ComponentRef<typeof TextField>>(null);
 
@@ -63,7 +65,7 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
       <View style={styles.list} accessibilityRole="radiogroup" accessibilityLabel={t.title}>
         {vehicles.isLoading ? (
           <ActivityIndicator testID="book-vehicle-loading" color={colors.input.lightSpinner} style={styles.state} />
-        ) : vehicles.isError ? (
+        ) : vehicles.isError && !vehicles.data ? (
           <View testID="book-vehicle-error" style={styles.state}>
             <AppText variant="body" color="booking.subtitle">
               {t.error}
@@ -136,7 +138,7 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
             error={showError && error ? error : undefined}
           />
           <AppText testID="book-odometer-previous" variant="hint" color="booking.subtitle" style={styles.previous}>
-            {previous.isSuccess ? t.previousReading(formatKm(prev ?? 0)) : t.previousLoading}
+            {loaded ? t.previousReading(formatKm(prev ?? 0)) : previous.isError ? t.error : t.previousLoading}
           </AppText>
           <AppText variant="hint" color="booking.subtitle" style={styles.previous}>
             {t.changeHint}
