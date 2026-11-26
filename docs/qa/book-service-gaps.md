@@ -1,0 +1,74 @@
+# Book a Service: gaps, unverified values and backend asks
+
+> 2026-11-26 · Branch `feat/book-service-api`. Behaviour source: `docs/api/web-booking-findings.md` (the
+> web capture). Look source: the Figma screens in `design/book-service`. Rule applied: where the two
+> differ, the **website's data / behaviour** wins and the **Figma's look** wins.
+
+## (a) Differences between the Figma and the website
+
+| # | Area | Figma | Website (what the app does now) |
+|---|---|---|---|
+| 1 | Step 2 request types | Two cards (Raise Your Concern, Custom Services); "Service Packages" removed | **Three**: Packages, Raise your concern, Custom service (stacked full-width cards in the Figma card style) |
+| 2 | Talk to Technician | A separate radio card at the top of step 2 | Part of "Raise your concern"; kept as the agreed design change: the radio sits **above** the concern box inside that panel |
+| 3 | Voice input | Voice card with mic halos, language picker (English / Hindi / Telugu), example prompts | A "Speak" button only; recognition in en-IN; no language picker, no examples (no backend data for them) |
+| 4 | Custom services | Fixed icon list (Headlight, Brake pads, …) with subtitles | Catalogue rows grouped by category, name + price (discounted + struck list price); no icons (the backend has none) |
+| 5 | Prices / summary | None in the Figma | Prices on packages and services, "Booking summary" with total and the estimate note |
+| 6 | Centre cards | Logo, Authorised / Certified / Multi brand badges, star rating, distance | No logos (none in the backend), "Head office" / "Multi brand", "No ratings yet", distance or "—", brand chips |
+| 7 | Centre filters | Filter sheet (distance, rating, type) + chips Best match / Nearest / Top rated | No filter sheet; sort Best Match / Nearest / Name + "My Location" (the web's options) |
+| 8 | Slots | 14 date chips, three 2-hour slots | Dates from the centre's schedule (7 days), 1-hour slots cut from its opening hours |
+| 9 | Pickup / Drop | Two checkboxes (Pickup, Drop) + saved-address sheet | The web's 4 logistics modes (radio); address = Places search + "Use my current location" + textarea + contact number; no saved addresses (`user_addresses` empty / unused by the web) |
+| 10 | Payment | Not in the Figma | "Pay online" / "Cash on delivery" (web) |
+| 11 | Success | Two buttons (kept) | Text from the web with the booking number and centre name; button label "Book another service" |
+| 12 | My Bookings | No Figma | Built with the theme (styles in one file, `src/screens/app/bookings/bookingsStyles.ts`) |
+| 13 | Entry | Dashboard tile disabled without a vehicle | Always opens step 1, which shows the web's empty state ("You have no vehicles yet." + "Add another vehicle") |
+
+## (b) UNVERIFIED values (all in `src/constants/bookingEnums.ts`, each with `TODO(backend)`)
+
+| Value | Verified | Best guess used (not in the live test) |
+|---|---|---|
+| `logistics_mode` | `both` | `self`, `pickup`, `drop` |
+| `payment_preference` | `cod` | `online` |
+| `booking_packages.item_type` | `package` | `service` (+ `service_id`, `package_id: null`) for custom services |
+| `input_method` | — | `text` / `voice` tracked locally; **not sent** (no column on `service_bookings`; the web sent no concern row) |
+| `status` | `requested` | the other 14 labels mapped by snake_case; anything else shown title-cased |
+| Booking horizon | — | `BOOKING_HORIZON_DAYS = 7` |
+| `day_of_week` | 1 = Mon, 2 = Tue | Sunday accepted as 0 or 7 |
+| Holidays shape | `[]` only | dates, or rows with `holiday_date` / `date` / `day` |
+| `booking_staff` shape | `[]` only | rows with `role` + `name` / `full_name` |
+| Countdown | client-side on the web | `ACCEPT_WINDOW_MINUTES = 10` |
+
+## (c) Backend asks (not worked around)
+
+1. **Cancel, reschedule, change drop address, send to another centre:** which table / RPC and payload?
+   Is the 10-minute window enforced on the server? (The app shows the buttons disabled, "Coming soon";
+   the cancel dialog exists UI-only.)
+2. **One RPC to create a booking:** the 3 inserts aren't atomic (an orphan booking remains when call 2 or
+   3 fails; the app retries once, then shows the booking number and retries only the failed call).
+   `price` is sent by the client: please validate it on the server.
+3. **Capacity / double booking:** rules and error messages per slot / day; the booking horizon; is there
+   a one-booking-per-vehicle rule (`my_bookable_vehicles` still returned a booked vehicle)?
+4. **Exact values** of `status`, `logistics_mode`, `payment_preference`, `booking_packages.item_type`,
+   `input_method` (table (b)).
+5. **Concern / voice / Talk to Technician:** where a concern and a voice note are stored (bucket?), what
+   `input_method` is for, and what "Talk to Technician" triggers.
+6. **Location:** centre `latitude` / `longitude` are null (distance shows "—"); should pickup coordinates
+   be saved (`booking_logistics` has no column; the app keeps them but sends none)? A public address
+   autocomplete endpoint (the web's is a `/_serverFn/`; the app uses Google Places with its own key).
+7. **Notifications** on booking events (triggers / push); `my_vehicle_access` returned 3 owner rows for
+   1 active vehicle.
+8. **Cleanup:** vehicle `TEST0001` and booking `BK-71390C91` (from the web capture), plus the app's live
+   test booking (see the final report).
+
+## (d) Skipped / changed, and why
+
+| Item | Why |
+|---|---|
+| Cancel / reschedule / change drop / re-route | Calls unknown (ask 1); disabled "Coming soon"; no guessed PATCH / RPC |
+| Estimates, invoices, payments, inspections, photos | Out of scope; placeholders "No estimate yet." / "No inspections yet." |
+| Voice language picker, voice notes upload | No backend for them (ask 5); Speak fills the textarea (en-IN) |
+| Reactotron | Not installed in this project; raw submit errors go to the dev-only logger instead |
+| Google Places | Works only with `GOOGLE_PLACES_API_KEY` (optional, not committed); without it the search box is hidden and the textarea + current location remain. No key was available, so Places was tested with msw only |
+| "Upload RC" in Add vehicle | Hidden while `OCR_ENABLED` is off (the add-vehicle flow has no RC tab today) |
+| Centres for another make | Kept, sorted last, with "May not service {make}" (the web doesn't filter) |
+| Permissions | `my_permissions` rows are joined to `menus` by path; if menus / permissions can't be read the entries stay visible (the app never locks a user out on a permissions hiccup) |
+| Android | Not built (geolocation / voice are autolinked; `android/app/build.gradle` untouched as asked) |
