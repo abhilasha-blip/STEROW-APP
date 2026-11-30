@@ -191,6 +191,9 @@ export const variants = {
   spotBody: v(fontFamily.regular, 12, 16),
   /** "Quick Links". */
   spotSection: v(fontFamily.bold, 18, 22),
+  /** Promo card label ("ADVANCED SERVICE") and headline. */
+  promoLabel: v(fontFamily.semiBold, 12, 16, 0.5),
+  promoHeadline: v(fontFamily.bold, 20, 26),
   /** Quick link labels. */
   spotLink: v(fontFamily.semiBold, 12, 15),
   /** Floating tab bar labels. */

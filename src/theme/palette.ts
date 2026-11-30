@@ -136,6 +136,16 @@ export const palette = {
   blue700: '#1F5FC7',
   rose100: '#FFE3E0',
 
+  // Dashboard promo carousel (2026-11-30).
+  blue600: '#2F5BE0',
+  navy700: '#1B2A8F',
+  violet700: '#3B1FC4',
+  indigo600: '#33399C',
+  /** Promo labels ("ADVANCED SERVICE"). */
+  periwinkle200: '#C9D4FF',
+  /** Promo progress-bar track. */
+  lavender150: '#E6E3F7',
+
   white,
   black,
   red400: '#FF6B6B',

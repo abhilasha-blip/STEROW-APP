@@ -140,6 +140,11 @@ export const strings = {
       driverCommunity: 'Driver\nCommunity',
     },
     logout: 'Logout',
+    promos: {
+      slideA11y: (label: string, headline: string) => `${label}. ${headline}`,
+      barA11y: (n: number, total: number) => `Show slide ${n} of ${total}`,
+      changedA11y: (n: number, total: number, label: string) => `Slide ${n} of ${total}: ${label}`,
+    },
   },
   /** Bottom tabs. */
   tabs: {

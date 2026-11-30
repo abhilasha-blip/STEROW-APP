@@ -241,6 +241,18 @@ export const colors = {
     ecg: palette.lime350,
     ecgTrack: alpha(palette.white, 0.12),
     /** Floating tab bar. */
+    /** Promo carousel: gradients (start / end), label, icon circle, progress bars. */
+    promoAdvancedStart: palette.blue600,
+    promoAdvancedEnd: palette.navy700,
+    promoReferStart: palette.violet500,
+    promoReferEnd: palette.violet700,
+    promoBasicStart: palette.indigo950,
+    promoBasicEnd: palette.indigo600,
+    promoLabel: palette.periwinkle200,
+    promoIconCircle: alpha(palette.white, 0.18),
+    promoRing: palette.white,
+    promoTrack: palette.lavender150,
+    promoFill: palette.violet500,
     tabBar: alpha(palette.white, 0.95),
     tabInactive: palette.dusk600,
     tabActive: palette.white,
