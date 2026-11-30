@@ -2,11 +2,11 @@
  * Minimal Reanimated mock for component tests: animations resolve to their target value instantly.
  * (The library's own mock boots its native CSS layer, which isn't available under Jest.)
  * Covers exactly the APIs used in src/: Animated.View, useSharedValue, useAnimatedStyle,
- * withTiming (incl. its completion callback), withSpring, withSequence, withRepeat, cancelAnimation,
- * Easing; plus what @react-navigation/drawer needs (useDerivedValue, useAnimatedProps, interpolate,
+ * withTiming (incl. its completion callback), withSpring, withDecay, withSequence, withRepeat, withDelay,
+ * cancelAnimation, useReducedMotion, Easing; plus what @react-navigation/drawer needs (useDerivedValue, useAnimatedProps, interpolate,
  * runOnJS).
  */
-import { useRef } from 'react';
+import React, { useRef } from 'react';
 import { View } from 'react-native';
 
 type Animatable = number;
@@ -23,8 +23,16 @@ export const withSpring = (to: Animatable, _config?: unknown, callback?: (finish
   callback?.(true);
   return to;
 };
+/** Ends where it is (no momentum under Jest). */
+export const withDecay = (_config?: unknown, callback?: (finished: boolean) => void) => {
+  callback?.(true);
+  return 0;
+};
 export const withSequence = (...steps: Animatable[]) => steps[steps.length - 1];
 export const withRepeat = (animation: Animatable) => animation;
+export const withDelay = (_delay: number, animation: Animatable) => animation;
+/** Motion on under Jest (the dashboard's loops resolve to their end values instantly). */
+export const useReducedMotion = () => false;
 export const cancelAnimation = () => undefined;
 // @react-navigation/drawer (react-native-drawer-layout).
 export const useDerivedValue = <T,>(factory: () => T) => ({ value: factory() });
@@ -52,7 +60,13 @@ export const Easing = {
   in: (fn: typeof ease) => fn,
   out: (fn: typeof ease) => fn,
   inOut: (fn: typeof ease) => fn,
+  quad: ease,
+  sin: ease,
+  bezier: () => ease,
 };
+
+/** Layout animations (entering / exiting) don't run under Jest: render the children as they are. */
+export const LayoutAnimationConfig = ({ children }: { children: React.ReactNode }) => children;
 
 // Gesture Handler wraps its detectors with Animated components at import time.
 export const createAnimatedComponent = <C,>(Component: C): C => Component;

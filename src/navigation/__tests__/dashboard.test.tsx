@@ -38,7 +38,7 @@ async function launch(skip: ('dl' | 'documents')[] = []) {
 }
 
 describe('Dashboard', () => {
-  it('complete: header, vehicle carousel, tile grid with real counts, health banner, quick links, tabs', async () => {
+  it('complete: hero with the vehicle pill, tile grid with real counts, health banner, quick links, tabs', async () => {
     setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 2 });
     resetMyVehicles([vehicleRow('v-1', 'TS09EV2345'), vehicleRow('v-2', 'TS09AB1234')]);
     setCounts({ vdocs_insurance: 3, service_bookings: 5, [SERVICE_HISTORY_COUNT]: 4 });
@@ -54,7 +54,10 @@ describe('Dashboard', () => {
     await launch();
     expect(await screen.findByText('Welcome Test!')).toBeTruthy();
     expect(screen.getByTestId('dashboard-email')).toHaveTextContent('test-user@sterow.test');
-    expect(await screen.findByTestId('vehicle-card-v-1')).toHaveTextContent('MG ZS EVTS09EV2345');
+    // Hero car: the first vehicle (name + number in its label); the pill steps to the next one.
+    expect((await screen.findByTestId('vehicle-card-v-1')).props.accessibilityLabel).toBe(t.vehicleA11y('MG ZS EV', 'TS09EV2345'));
+    expect(screen.getByTestId('vehicle-pill')).toHaveTextContent('MG ZS EV');
+    await fireEvent.press(screen.getByTestId('vehicle-pill'));
     expect(screen.getByTestId('vehicle-card-v-2')).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId('tile-vehicles')).toHaveTextContent(new RegExp(t.available('2'))));
     await waitFor(() => expect(screen.getByTestId('tile-documents')).toHaveTextContent(new RegExp(t.available('4')))); // 3 + DL
@@ -142,7 +145,7 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('onboarding-documents')).toBeTruthy();
   });
 
-  it('incomplete with a vehicle (variant 1): banner + carousel + grid; missing licence → 2/3', async () => {
+  it('incomplete with a vehicle (variant 1): banner + hero car + grid; missing licence → 2/3', async () => {
     setUserDetails({ avatar_url: 'uid/avatar.png' });
     setOnboardingBackend({ hasDrivingLicense: false, vehicleCount: 1 });
     resetMyVehicles([vehicleRow('v-1', 'TS09EV2345')]);

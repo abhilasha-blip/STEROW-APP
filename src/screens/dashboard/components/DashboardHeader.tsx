@@ -1,7 +1,9 @@
 import React, { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import LinearGradient from 'react-native-linear-gradient';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Defs, Ellipse, G, Image as SvgImage, LinearGradient, Mask, RadialGradient, Rect, Stop } from 'react-native-svg';
+import type { MyVehicle } from '@/api/services/vehicle.service';
 import Bell from '@/assets/icons/dashboard/bell.svg';
 import Menu from '@/assets/icons/dashboard/menu.svg';
 import Sos from '@/assets/icons/dashboard/sos.svg';
@@ -9,159 +11,230 @@ import LogoFull from '@/assets/icons/logo-full.svg';
 import AppText from '@/components/AppText';
 import { strings } from '@/constants/strings';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
+import { GAP, HEADER_ROW, HERO_ROW, MAX_FONT_SCALE, PROFILE_OVERLAP, carBlockWidth, sidePadding } from '../layout';
+import { EASE_OUT, STAGGER, useEntrance, useLoop } from '../motion';
+import Glow from './Glow';
+import HeroCar from './HeroCar';
 
-const CAR = require('@/assets/images/dashboard/header-car.jpg');
 const t = strings.dashboard;
+const BUTTON = 44;
+/** Space under the hero row (the profile bar overlaps the last PROFILE_OVERLAP of it). */
+const HERO_BOTTOM = PROFILE_OVERLAP + 16;
+export const HERO_RADIUS = 32;
 
-/** Height of the dark header down to where the light sheet starts (dashboard.svg: y 222). */
-export const HEADER_HEIGHT = 222;
-/** Figma frame's status-bar area (the header's y values are measured from the frame top). */
-const FRAME_SAFE_TOP = 54;
+/** Bell: a short swing at the start of every 6s cycle (pivot at the top). */
+const BellButton = memo(function BellButtonImpl({ unread, onPress }: { unread?: number; onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const swing = useLoop(6000, { delay: 1200 });
+  const ripple = useLoop(2000, { delay: 500, easing: EASE_OUT });
+  const swingStyle = useAnimatedStyle(() => {
+    const k = swing.value / 0.12;
+    const deg = k < 1 ? 14 * Math.sin(k * Math.PI * 4) * (1 - k) : 0;
+    return { transform: [{ rotate: `${deg}deg` }] };
+  });
+  const rippleStyle = useAnimatedStyle(() => ({
+    opacity: 0.7 * (1 - ripple.value),
+    transform: [{ scale: 1 + ripple.value * 1.6 }],
+  }));
+  const hasUnread = !!unread && unread > 0;
+  return (
+    <Pressable
+      testID="dashboard-notifications"
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={hasUnread ? t.notificationsUnreadA11y(unread) : t.notificationsA11y}
+      android_ripple={{ color: colors.spotlight.heroButtonBorder, borderless: true, radius: BUTTON / 2 }}
+      style={[styles.round, styles.bell]}
+    >
+      <Animated.View style={[styles.bellIcon, swingStyle]}>
+        <Bell width={20} height={20} color={colors.spotlight.onHero} />
+      </Animated.View>
+      {hasUnread && (
+        <View style={styles.unread} pointerEvents="none">
+          <Animated.View style={[styles.unreadDot, rippleStyle]} />
+          <View style={styles.unreadDot} />
+        </View>
+      )}
+    </Pressable>
+  );
+});
 
-/** dashboard.svg: the car photo's rect (the 4096×2731 fill stretched into it, no crop). */
-export const CAR_RECT = { x: 144, y: 20, width: 441, height: 294 } as const;
+/** SOS: orange button with a soft expanding pulse ring (1.8s). */
+const SosButton = memo(function SosButtonImpl({ onPress }: { onPress: () => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const pulse = useLoop(1800, { delay: 400, easing: EASE_OUT });
+  const ring = useAnimatedStyle(() => ({
+    opacity: 0.55 * (1 - pulse.value),
+    transform: [{ scale: 1 + pulse.value * 0.6 }],
+  }));
+  return (
+    <View style={styles.sosWrap}>
+      <Animated.View pointerEvents="none" style={[styles.sosRing, ring]} />
+      <Pressable
+        testID="dashboard-sos"
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={t.sosA11y}
+        android_ripple={{ color: colors.spotlight.heroButtonBorder, borderless: true, radius: BUTTON / 2 }}
+        style={[styles.round, styles.sos]}
+      >
+        <Sos width={20} height={20} color={colors.spotlight.onSos} />
+      </Pressable>
+    </View>
+  );
+});
+
 /**
- * The photo is an opaque JPEG on a near-black background and the Figma export draws it as a plain rect
- * (no mask / blend), which leaves a hard black block from x 144 and y 20. Its left and top edges fade
- * out over these widths instead, so the base + glow show through; the car itself (from x ≈ 265) is
- * untouched.
- */
-export const CAR_FADE = { left: 120, top: 70 } as const;
-
-/**
- * The Figma glow: ellipse 138×140.5 at (32, 37.5), violetGlow @ 0.8, Gaussian blur σ 177. Blurred that much
- * it is a soft Gaussian (peak ≈ 0.21 alpha, σ_eff ≈ 190): sampled here as radial stops out to r 500.
- * Opacities are relative to colors.dashboard.headerGlow (already 0.8 alpha).
- */
-const GLOW_R = 500;
-export const GLOW_STOPS = [0, 0.2, 0.4, 0.6, 0.8, 1].map(offset => ({
-  offset,
-  opacity: offset === 1 ? 0 : (0.21 / 0.8) * Math.exp(-((offset * GLOW_R) ** 2) / (2 * 190 ** 2)),
-}));
-
-/**
- * dashboard.svg header: indigo base, the blurred violet glow top-left, the car photo on the right
- * (441×294 at x 144, y 20; edges faded, see CAR_FADE), menu, STEROW logo, bell, SOS,
- * "Welcome <first name>!" and the email.
+ * Dashboard "P · Spotlight v2" hero: dark gradient under the status bar (bottom corners r32), two drifting
+ * glows clipped to it, menu + STEROW, bell + SOS, then "Welcome {name}!" / email on the left and the car
+ * block (min(140, 36% width) × 112) on the right. The text column is `flex: 1, minWidth: 0` beside a
+ * fixed-width car column, so long names / emails ellipsise and can never overlap the car.
  */
 function DashboardHeader({
   firstName,
   email,
+  vehicles = [],
+  unread,
   onMenu,
   onBell,
   onSos,
+  onOpenVehicle,
 }: {
   firstName: string;
   email: string;
+  vehicles?: MyVehicle[];
+  /** Unread notifications (no API yet: no dot). */
+  unread?: number;
   onMenu: () => void;
   onBell: () => void;
   onSos: () => void;
+  onOpenVehicle?: (v: MyVehicle) => void;
 }) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  // Shift the frame's absolute y values by the device's real safe area.
-  const dy = insets.top - FRAME_SAFE_TOP;
-  const carX = CAR_RECT.x;
-  const carY = CAR_RECT.y + dy;
+  const side = sidePadding(width);
+  const carW = carBlockWidth(width);
+  const headerIn = useEntrance(STAGGER.header);
+  const welcomeIn = useEntrance(STAGGER.welcome);
+  const carIn = useEntrance(STAGGER.car);
+  const c = colors.spotlight;
   return (
-    <View style={[styles.root, { height: HEADER_HEIGHT + dy + 24 }]}>
-      <Svg testID="dashboard-header-art" style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Defs>
-          <RadialGradient id="glow" cx="32" cy="37.5" rx={GLOW_R} ry={GLOW_R} gradientUnits="userSpaceOnUse">
-            {GLOW_STOPS.map(stop => (
-              <Stop key={stop.offset} offset={stop.offset} stopColor={colors.dashboard.headerGlow} stopOpacity={stop.opacity} />
-            ))}
-          </RadialGradient>
-          <LinearGradient id="carFadeLeft" x1={carX} y1="0" x2={carX + CAR_FADE.left} y2="0" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="white" stopOpacity={0} />
-            <Stop offset="1" stopColor="white" stopOpacity={1} />
-          </LinearGradient>
-          <LinearGradient id="carFadeTop" x1="0" y1={carY} x2="0" y2={carY + CAR_FADE.top} gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor="white" stopOpacity={0} />
-            <Stop offset="1" stopColor="white" stopOpacity={1} />
-          </LinearGradient>
-          <Mask id="carMaskLeft" maskUnits="userSpaceOnUse" x={carX} y={carY} width={CAR_RECT.width} height={CAR_RECT.height}>
-            <Rect x={carX} y={carY} width={CAR_RECT.width} height={CAR_RECT.height} fill="url(#carFadeLeft)" />
-          </Mask>
-          <Mask id="carMaskTop" maskUnits="userSpaceOnUse" x={carX} y={carY} width={CAR_RECT.width} height={CAR_RECT.height}>
-            <Rect x={carX} y={carY} width={CAR_RECT.width} height={CAR_RECT.height} fill="url(#carFadeTop)" />
-          </Mask>
-        </Defs>
-        <Ellipse cx="32" cy="37.5" rx={GLOW_R} ry={GLOW_R} fill="url(#glow)" />
-        <G mask="url(#carMaskTop)">
-          <SvgImage
-            testID="dashboard-header-car"
-            href={CAR}
-            x={carX}
-            y={carY}
-            width={CAR_RECT.width}
-            height={CAR_RECT.height}
-            preserveAspectRatio="none"
-            mask="url(#carMaskLeft)"
-          />
-        </G>
-      </Svg>
-      <View style={[styles.topRow, { marginTop: 60 + dy }]}>
+    <View testID="dashboard-hero" style={[styles.root, { paddingTop: insets.top, paddingHorizontal: side }]}>
+      <LinearGradient
+        testID="dashboard-hero-gradient"
+        colors={[c.heroStart, c.heroMid, c.heroEnd]}
+        locations={[0, 0.5, 1]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0.6, y: 1 }}
+        style={StyleSheet.absoluteFill}
+      />
+      <Glow id="heroGlowViolet" color={c.heroGlowViolet} size={260} opacity={0.55} style={styles.glowViolet} />
+      <Glow id="heroGlowBlue" color={c.heroGlowBlue} size={220} opacity={0.4} delay={2000} style={styles.glowBlue} />
+
+      <Animated.View style={[styles.topRow, headerIn]}>
         <Pressable
           testID="dashboard-menu"
           onPress={onMenu}
-          hitSlop={10}
           accessibilityRole="button"
           accessibilityLabel={t.menuA11y}
           style={styles.menu}
         >
-          <Menu width={24} height={24} color={colors.dashboard.onImage} />
+          <Menu width={24} height={24} color={c.onHero} />
         </Pressable>
         <View accessible accessibilityRole="image" accessibilityLabel="STEROW" style={styles.logo}>
-          <LogoFull width={109} height={33} color={colors.dashboard.onImage} />
+          <LogoFull width={96} height={29} color={c.onHero} />
         </View>
         <View style={styles.flex} />
-        <Pressable
-          testID="dashboard-notifications"
-          onPress={onBell}
-          accessibilityRole="button"
-          accessibilityLabel={t.notificationsA11y}
-          style={[styles.round, styles.bell]}
-        >
-          <Bell width={20} height={20} color={colors.dashboard.headerIcon} />
-        </Pressable>
-        <Pressable
-          testID="dashboard-sos"
-          onPress={onSos}
-          accessibilityRole="button"
-          accessibilityLabel={t.sosA11y}
-          style={[styles.round, styles.sos]}
-        >
-          <Sos width={20} height={20} color={colors.dashboard.sosIcon} />
-        </Pressable>
-      </View>
+        <BellButton unread={unread} onPress={onBell} />
+        <SosButton onPress={onSos} />
+      </Animated.View>
 
-      <AppText testID="dashboard-welcome" variant="welcome" color="dashboard.onImage" style={styles.welcome} accessibilityRole="header">
-        {t.welcome(firstName)}
-      </AppText>
-      {!!email && (
-        <AppText testID="dashboard-email" variant="welcomeEmail" color="dashboard.muted" style={styles.email}>
-          {email}
-        </AppText>
-      )}
+      <View style={styles.row}>
+        <Animated.View testID="dashboard-hero-text" style={[styles.textCol, welcomeIn]}>
+          <AppText
+            testID="dashboard-welcome"
+            variant="heroWelcome"
+            color="spotlight.onHero"
+            accessibilityRole="header"
+            numberOfLines={2}
+            ellipsizeMode="tail"
+            maxFontSizeMultiplier={MAX_FONT_SCALE}
+          >
+            {t.welcome(firstName)}
+          </AppText>
+          {!!email && (
+            <AppText
+              testID="dashboard-email"
+              variant="heroEmail"
+              color="spotlight.heroMuted"
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              maxFontSizeMultiplier={MAX_FONT_SCALE}
+              style={styles.email}
+            >
+              {email}
+            </AppText>
+          )}
+        </Animated.View>
+        <Animated.View style={[{ width: carW }, carIn]}>
+          <HeroCar width={carW} vehicles={vehicles} onOpen={onOpenVehicle ?? noop} />
+        </Animated.View>
+      </View>
     </View>
   );
 }
+
+const noop = () => {};
 
 export default memo(DashboardHeader);
 
 const makeStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    root: { backgroundColor: colors.dashboard.headerBase, overflow: 'hidden' },
-    topRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 30, paddingRight: 24, height: 36 },
-    menu: { width: 24, height: 24 },
-    // The logo's glyphs start 8.7pt into the 109pt frame: lands at x 68 like the design.
-    logo: { marginLeft: 6 },
+    root: {
+      overflow: 'hidden',
+      paddingBottom: HERO_BOTTOM,
+      borderBottomLeftRadius: HERO_RADIUS,
+      borderBottomRightRadius: HERO_RADIUS,
+      backgroundColor: colors.spotlight.heroStart,
+    },
+    glowViolet: { left: -90, bottom: -110 },
+    glowBlue: { right: -80, top: -70 },
+    topRow: { flexDirection: 'row', alignItems: 'center', height: HEADER_ROW, gap: 8 },
+    menu: { width: BUTTON, height: BUTTON, marginLeft: -10, alignItems: 'center', justifyContent: 'center' },
+    logo: { marginLeft: -4 },
     flex: { flex: 1 },
-    round: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-    bell: { backgroundColor: colors.dashboard.headerIconButton, borderColor: colors.dashboard.headerIconButtonBorder },
-    sos: { marginLeft: 8, backgroundColor: colors.dashboard.sos, borderColor: colors.dashboard.sos },
-    welcome: { marginTop: 29, marginLeft: 24 },
-    email: { marginTop: 4, marginLeft: 24 },
+    round: {
+      width: BUTTON,
+      height: BUTTON,
+      borderRadius: BUTTON / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+    },
+    bell: { backgroundColor: colors.spotlight.heroButton, borderColor: colors.spotlight.heroButtonBorder },
+    bellIcon: { transformOrigin: 'top' },
+    unread: { position: 'absolute', top: 10, right: 11, width: 8, height: 8 },
+    unreadDot: {
+      position: 'absolute',
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.spotlight.lime,
+    },
+    sosWrap: { width: BUTTON, height: BUTTON },
+    sosRing: {
+      position: 'absolute',
+      width: BUTTON,
+      height: BUTTON,
+      borderRadius: BUTTON / 2,
+      backgroundColor: colors.spotlight.sos,
+    },
+    sos: { backgroundColor: colors.spotlight.sos, borderColor: colors.spotlight.sos },
+    row: { flexDirection: 'row', alignItems: 'center', minHeight: HERO_ROW, marginTop: GAP, gap: GAP },
+    textCol: { flex: 1, minWidth: 0, justifyContent: 'center' },
+    email: { marginTop: 4 },
   });

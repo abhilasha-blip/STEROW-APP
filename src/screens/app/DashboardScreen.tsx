@@ -1,6 +1,8 @@
 import React from 'react';
-import { RefreshControl, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
-import { DrawerActions, useFocusEffect } from '@react-navigation/native';
+import { RefreshControl, ScrollView, StatusBar, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { DrawerActions, useFocusEffect, useIsFocused } from '@react-navigation/native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import type { MyVehicle } from '@/api/services/vehicle.service';
 import BookService from '@/assets/icons/dashboard/book-service.svg';
 import Car from '@/assets/icons/dashboard/car.svg';
 import Driver from '@/assets/icons/dashboard/driver.svg';
@@ -13,15 +15,17 @@ import { useDashboard } from '@/hooks/api/useDashboard';
 import { useBookingAccess } from '@/hooks/booking/useBookingData';
 import { useRefetchProfileCompletionOnFocus } from '@/hooks/api/useProfileCompletionRefresh';
 import type { HomeStackScreenProps } from '@/navigation/types';
-import { useThemedStyles, type Theme } from '@/theme';
-import DashboardHeader, { HEADER_HEIGHT } from '../dashboard/components/DashboardHeader';
+import { useTheme, useThemedStyles, type Theme } from '@/theme';
+import DashboardHeader from '../dashboard/components/DashboardHeader';
 import DashboardTile from '../dashboard/components/DashboardTile';
 import HealthBanner from '../dashboard/components/HealthBanner';
 import ProfilePendingBanner from '../dashboard/components/ProfilePendingBanner';
 import QuickLinks from '../dashboard/components/QuickLinks';
 import TaskRow from '../dashboard/components/TaskRow';
 import VehicleCard from '../dashboard/components/VehicleCard';
-import VehicleCarousel from '../dashboard/components/VehicleCarousel';
+import PageGlows from '../dashboard/components/PageGlows';
+import { GAP, PROFILE_OVERLAP, sidePadding } from '../dashboard/layout';
+import { MotionProvider } from '../dashboard/motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/auth.store';
 
@@ -43,6 +47,10 @@ const fmt = (n: number | null) => (n === null ? t.unknownCount : String(n));
  */
 export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Home'>) {
   const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
   const data = useDashboard();
   const access = useBookingAccess();
   const queryClient = useQueryClient();
@@ -53,37 +61,53 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
   // Light status bar text over the dark header (light screens switch it to dark while focused).
   useFocusEffect(React.useCallback(() => StatusBar.setBarStyle('light-content', true), []));
   const hasVehicle = data.vehicles.length > 0;
-  const comingSoon = (title: string) => navigation.navigate('ComingSoon', { title });
+  const comingSoon = React.useCallback((title: string) => navigation.navigate('ComingSoon', { title }), [navigation]);
   const showBanner = !data.loading && data.completion.percent < 100;
   const vehicleCount = fmt(data.loading ? null : data.vehicles.length);
+  const side = sidePadding(width);
+
+  // Stable handlers so the memoised hero / cards don't re-render with every data change.
+  const onMenu = React.useCallback(() => navigation.dispatch(DrawerActions.openDrawer()), [navigation]);
+  const onBell = React.useCallback(() => comingSoon(strings.dashboard.notificationsA11y), [comingSoon]);
+  const onSos = React.useCallback(() => comingSoon(strings.dashboard.sosA11y), [comingSoon]);
+  const onOpenVehicle = React.useCallback((_: MyVehicle) => navigation.navigate('MyVehicles'), [navigation]);
+  const onRefresh = React.useCallback(async () => {
+    setRefreshing(true);
+    await queryClient.invalidateQueries({ predicate: q => q.queryKey.includes(uid ?? '') });
+    setRefreshing(false);
+  }, [queryClient, uid]);
 
   return (
-    <View testID="dashboard" style={styles.root}>
-      <ScrollView
-        style={styles.flex}
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={async () => {
-              setRefreshing(true);
-              await queryClient.invalidateQueries({ predicate: q => q.queryKey.includes(uid ?? '') });
-              setRefreshing(false);
-            }}
+    <MotionProvider focused={focused}>
+      <View testID="dashboard" style={styles.root}>
+        {/* Dark behind the hero only: shows when pulling to refresh (shorter than the hero, so the
+            hero's rounded bottom corners stay on the light page). */}
+        <View pointerEvents="none" style={[styles.backdrop, { height: insets.top + 120 }]} />
+        <PageGlows />
+        <ScrollView
+          style={styles.flex}
+          contentContainerStyle={styles.scroll}
+          showsVerticalScrollIndicator={false}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={onRefresh}
+              tintColor={colors.spotlight.onHero}
+              progressViewOffset={insets.top}
+            />
+          }
+        >
+          <DashboardHeader
+            firstName={data.firstName}
+            email={data.email}
+            vehicles={data.vehicles}
+            onMenu={onMenu}
+            onBell={onBell}
+            onSos={onSos}
+            onOpenVehicle={onOpenVehicle}
           />
-        }
-      >
-        <DashboardHeader
-          firstName={data.firstName}
-          email={data.email}
-          onMenu={() => navigation.dispatch(DrawerActions.openDrawer())}
-          onBell={() => comingSoon(strings.dashboard.notificationsA11y)}
-          onSos={() => comingSoon(strings.dashboard.sosA11y)}
-        />
-        <View style={styles.sheet}>
-          {showBanner && (
-            <View style={styles.inset}>
+          <View style={[styles.content, { paddingHorizontal: side }, !showBanner && styles.noOverlap]}>
+            {showBanner && (
               <ProfilePendingBanner
                 percent={data.completion.percent}
                 onPress={() =>
@@ -91,139 +115,126 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
                   navigation.navigate('Onboarding', { screen: data.completion.nextStep })
                 }
               />
-            </View>
-          )}
+            )}
 
-          {hasVehicle ? (
-            <View style={showBanner ? styles.afterBanner : undefined}>
-              <VehicleCarousel vehicles={data.vehicles} onOpen={() => navigation.navigate('MyVehicles')} />
-            </View>
-          ) : (
-            <VehicleCard
-              testID="vehicle-placeholder"
-              style={[styles.inset, showBanner && styles.afterBanner]}
-              placeholder
-              title={t.noVehicleTitle}
-              subtitle={t.noVehicleSubtitle}
-              onPress={() => navigation.navigate('AddVehicle')}
-            />
-          )}
+            {!hasVehicle && (
+              <VehicleCard
+                testID="vehicle-placeholder"
+                style={styles.block}
+                placeholder
+                title={t.noVehicleTitle}
+                subtitle={t.noVehicleSubtitle}
+                onPress={() => navigation.navigate('AddVehicle')}
+              />
+            )}
 
-          {hasVehicle || data.loading ? (
-            <View testID="dashboard-tiles" style={[styles.inset, styles.grid]}>
-              <View style={styles.gridRow}>
-                <DashboardTile
-                  testID="tile-vehicles"
-                  icon={Car}
-                  title={t.tiles.vehicles}
-                  count={t.available(vehicleCount)}
-                  onPress={() => navigation.navigate('MyVehicles')}
+            {hasVehicle || data.loading ? (
+              <View testID="dashboard-tiles" style={styles.grid}>
+                <View style={styles.gridRow}>
+                  <DashboardTile
+                    testID="tile-vehicles"
+                    icon={Car}
+                    title={t.tiles.vehicles}
+                    count={t.available(vehicleCount)}
+                    onPress={() => navigation.navigate('MyVehicles')}
+                  />
+                  <DashboardTile
+                    testID="tile-share-access"
+                    icon={ShareAccess}
+                    title={t.tiles.shareAccess}
+                    count={t.available(fmt(data.counts.shares))}
+                    onPress={() => navigation.navigate('ShareAccess')}
+                  />
+                </View>
+                <View style={styles.gridRow}>
+                  {access.canBook && (
+                    <DashboardTile
+                      testID="tile-book-service"
+                      icon={BookService}
+                      title={t.tiles.bookService}
+                      count={t.records(fmt(data.counts.bookings))}
+                      onPress={() => navigation.navigate('BookService')}
+                    />
+                  )}
+                  <DashboardTile
+                    testID="tile-service-history"
+                    icon={Wrench}
+                    title={t.tiles.serviceHistory}
+                    count={t.records(fmt(data.counts.serviceHistory))}
+                    onPress={() => comingSoon(t.tiles.serviceHistory)}
+                  />
+                </View>
+                <View style={styles.gridRow}>
+                  <DashboardTile
+                    testID="tile-documents"
+                    icon={Folder}
+                    title={t.tiles.documents}
+                    count={t.available(fmt(data.counts.documents))}
+                    onPress={() => navigation.navigate('MyDocuments')}
+                  />
+                  <DashboardTile
+                    testID="tile-challans"
+                    icon={File}
+                    title={t.tiles.challans}
+                    count={t.pending(String(CHALLANS_PENDING))}
+                    onPress={() => comingSoon(t.tiles.challans)}
+                  />
+                </View>
+              </View>
+            ) : (
+              <View testID="dashboard-tasks" style={styles.tasks}>
+                <TaskRow
+                  testID="task-service-history"
+                  icon={Wrench}
+                  title={t.tasks.serviceHistory}
+                  subtitle={t.tasks.serviceHistorySubtitle}
+                  onPress={() => comingSoon(t.tasks.serviceHistory)}
                 />
-                <DashboardTile
-                  testID="tile-share-access"
-                  icon={ShareAccess}
-                  title={t.tiles.shareAccess}
-                  count={t.available(fmt(data.counts.shares))}
+                <TaskRow
+                  testID="task-documents"
+                  icon={Folder}
+                  title={t.tasks.documents}
+                  subtitle={t.tasks.documentsSubtitle}
+                  onPress={() => navigation.navigate('MyDocuments')}
+                />
+                <TaskRow
+                  testID="task-drivers"
+                  icon={Driver}
+                  title={t.tasks.drivers}
+                  subtitle={t.tasks.driversSubtitle}
                   onPress={() => navigation.navigate('ShareAccess')}
                 />
               </View>
-              <View style={styles.gridRow}>
-                {access.canBook && (
-                  <DashboardTile
-                    testID="tile-book-service"
-                    icon={BookService}
-                    title={t.tiles.bookService}
-                    count={t.records(fmt(data.counts.bookings))}
-                    onPress={() => navigation.navigate('BookService')}
-                  />
-                )}
-                <DashboardTile
-                  testID="tile-service-history"
-                  icon={Wrench}
-                  title={t.tiles.serviceHistory}
-                  count={t.records(fmt(data.counts.serviceHistory))}
-                  onPress={() => comingSoon(t.tiles.serviceHistory)}
-                />
-              </View>
-              <View style={styles.gridRow}>
-                <DashboardTile
-                  testID="tile-documents"
-                  icon={Folder}
-                  title={t.tiles.documents}
-                  count={t.available(fmt(data.counts.documents))}
-                  onPress={() => navigation.navigate('MyDocuments')}
-                />
-                <DashboardTile
-                  testID="tile-challans"
-                  icon={File}
-                  title={t.tiles.challans}
-                  count={t.pending(String(CHALLANS_PENDING))}
-                  onPress={() => comingSoon(t.tiles.challans)}
-                />
-              </View>
-            </View>
-          ) : (
-            <View testID="dashboard-tasks" style={[styles.inset, styles.tasks]}>
-              <TaskRow
-                testID="task-service-history"
-                icon={Wrench}
-                title={t.tasks.serviceHistory}
-                subtitle={t.tasks.serviceHistorySubtitle}
-                onPress={() => comingSoon(t.tasks.serviceHistory)}
-              />
-              <TaskRow
-                testID="task-documents"
-                icon={Folder}
-                title={t.tasks.documents}
-                subtitle={t.tasks.documentsSubtitle}
-                onPress={() => navigation.navigate('MyDocuments')}
-              />
-              <TaskRow
-                testID="task-drivers"
-                icon={Driver}
-                title={t.tasks.drivers}
-                subtitle={t.tasks.driversSubtitle}
-                onPress={() => navigation.navigate('ShareAccess')}
-              />
-            </View>
-          )}
+            )}
 
-          <View style={[styles.inset, styles.health]}>
-            <HealthBanner onPress={() => comingSoon(t.health.title.replace('\n', ' '))} />
+            <View style={styles.block}>
+              <HealthBanner onPress={() => comingSoon(t.health.title.replace('\n', ' '))} />
+            </View>
+            <View style={styles.block}>
+              <QuickLinks
+                onOpen={key => comingSoon(t.quickLinks[key].replace('\n', ' '))}
+                onViewAll={() => comingSoon(t.quickLinks.title)}
+              />
+            </View>
           </View>
-          <View style={[styles.inset, styles.quick]}>
-            <QuickLinks
-              onOpen={key => comingSoon(t.quickLinks[key].replace('\n', ' '))}
-              onViewAll={() => comingSoon(t.quickLinks.title)}
-            />
-          </View>
+        </ScrollView>
         </View>
-      </ScrollView>
-    </View>
-  );
-}
+      </MotionProvider>
+    );
+  }
 
-/* dashboard.svg: the light sheet starts at y 222 (r20), content at 24pt sides, blocks 16–24pt apart. */
-const makeStyles = ({ colors, radius }: Theme) =>
+/* Spotlight v2: 20pt sides (16 under 360pt), 12pt gaps; the profile bar overlaps the hero by 20pt. */
+const makeStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    root: { flex: 1, backgroundColor: colors.dashboard.background },
+    root: { flex: 1, backgroundColor: colors.spotlight.bg },
+    backdrop: { position: 'absolute', top: 0, left: 0, right: 0, backgroundColor: colors.spotlight.heroStart },
     flex: { flex: 1 },
-    scroll: { backgroundColor: colors.dashboard.headerBase, flexGrow: 1 },
-    sheet: {
-      flexGrow: 1,
-      marginTop: -24,
-      paddingTop: 24,
-      paddingBottom: 24,
-      borderTopLeftRadius: radius.sheet,
-      borderTopRightRadius: radius.sheet,
-      backgroundColor: colors.dashboard.background,
-      minHeight: HEADER_HEIGHT,
-    },
-    inset: { marginHorizontal: 24 },
-    afterBanner: { marginTop: 24 },
-    grid: { marginTop: 24, gap: 16 },
-    gridRow: { flexDirection: 'row', gap: 16 },
-    tasks: { marginTop: 24, gap: 16 },
-    health: { marginTop: 24 },
-    quick: { marginTop: 30 },
+    // The tab bar is laid out below the screen (not over it): no tab-bar padding needed, just air.
+    scroll: { flexGrow: 1, paddingBottom: 24 },
+    content: { marginTop: -PROFILE_OVERLAP },
+    noOverlap: { marginTop: GAP - 4 },
+    block: { marginTop: GAP },
+    grid: { marginTop: GAP, gap: GAP },
+    gridRow: { flexDirection: 'row', gap: GAP },
+    tasks: { marginTop: GAP, gap: GAP },
   });

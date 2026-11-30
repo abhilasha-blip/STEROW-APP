@@ -1,40 +1,97 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import type { MyVehicle } from '@/api/services/vehicle.service';
+import { strings } from '@/constants/strings';
 import { Providers } from '../../../../../test/render';
-import DashboardHeader, { CAR_FADE, CAR_RECT, GLOW_STOPS } from '../DashboardHeader';
+import DashboardHeader from '../DashboardHeader';
+import { carBlockWidth, sidePadding, tileWidth } from '../../layout';
 
+const t = strings.dashboard;
 const noop = () => {};
 
-describe('DashboardHeader art (dashboard.svg)', () => {
-  it('draws the car photo at the Figma rect, masked so its black edges fade (no hard black block)', async () => {
-    await render(
-      <Providers>
-        <DashboardHeader firstName="John" email="john@example.com" onMenu={noop} onBell={noop} onSos={noop} />
-      </Providers>,
-    );
-    // Inside the SVG (an RNSVGImage, not a plain RN <Image> rectangle), at the Figma rect, stretched
-    // like the Figma fill (preserveAspectRatio "none" → align "none").
-    const car = screen.getByTestId('dashboard-header-car');
-    expect(car.type).toBe('RNSVGImage');
-    expect(car.props).toMatchObject({ x: CAR_RECT.x, width: CAR_RECT.width, height: CAR_RECT.height, align: 'none' });
-    // Left edge faded by its own mask, the top edge by the enclosing group's.
-    expect(car.props.mask).toBe('carMaskLeft');
-    expect(car.parent?.type).toBe('RNSVGGroup');
-    expect(car.parent?.props.mask).toBe('carMaskTop');
-    expect(screen.getByText('Welcome John!')).toBeTruthy();
+const vehicle = (id: string, makeName: string, modelName: string, vehicleNumber: string): MyVehicle =>
+  ({ id, makeName, modelName, vehicleNumber, variantName: '', fuelType: null, transmissionType: null, colour: null }) as MyVehicle;
+
+const LONG_NAME = 'Venkata Subramanya Lakshminarasimha'; // 35 chars
+const LONG_EMAIL = 'venkata.subramanya.lakshminarasimha@example-company.co.in'; // 57 chars
+
+function renderHero(props: Partial<React.ComponentProps<typeof DashboardHeader>> = {}) {
+  return render(
+    <Providers>
+      <DashboardHeader firstName="John" email="john@example.com" onMenu={noop} onBell={noop} onSos={noop} {...props} />
+    </Providers>,
+  );
+}
+
+describe('DashboardHeader (Spotlight v2 hero)', () => {
+  it('long name / email: ellipsised in a flex text column beside a fixed-width car column (no overlap)', async () => {
+    await renderHero({ firstName: LONG_NAME, email: LONG_EMAIL });
+    const welcome = screen.getByTestId('dashboard-welcome');
+    expect(welcome).toHaveTextContent(`Welcome ${LONG_NAME}!`);
+    expect(welcome.props).toMatchObject({ numberOfLines: 2, ellipsizeMode: 'tail', maxFontSizeMultiplier: 1.2 });
+    expect(screen.getByTestId('dashboard-email').props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
+    // Text column: flex 1 + minWidth 0 (shrinks below its content); the car column has a fixed width.
+    const textCol = StyleSheet.flatten(screen.getByTestId('dashboard-hero-text').props.style);
+    expect(textCol).toMatchObject({ flex: 1, minWidth: 0 });
+    expect(StyleSheet.flatten(screen.getByTestId('hero-car').props.style).width).toBe(carBlockWidth(Dimensions.get('window').width));
   });
 
-  it('the left fade ends before the car body (x ≈ 265) so only the black background fades', () => {
-    expect(CAR_RECT.x + CAR_FADE.left).toBeLessThanOrEqual(265);
-    expect(CAR_FADE.top).toBeGreaterThan(0);
+  it('bell / SOS are 44pt buttons with labels; no unread dot without notification data', async () => {
+    await renderHero();
+    const bell = screen.getByTestId('dashboard-notifications');
+    expect(bell.props.accessibilityLabel).toBe(t.notificationsA11y);
+    expect(StyleSheet.flatten(bell.props.style)).toMatchObject({ width: 44, height: 44 });
+    expect(StyleSheet.flatten(screen.getByTestId('dashboard-sos').props.style)).toMatchObject({ width: 44, height: 44 });
   });
 
-  it('glow ≈ the Figma blur (ellipse 138 @ 0.8, σ 177): soft Gaussian, peak ≈ 0.21 alpha, fades to 0', () => {
-    const peak = GLOW_STOPS[0].opacity * 0.8; // headerGlow carries the 0.8
-    expect(peak).toBeCloseTo(0.21, 2);
-    for (let i = 1; i < GLOW_STOPS.length; i++) {
-      expect(GLOW_STOPS[i].opacity).toBeLessThan(GLOW_STOPS[i - 1].opacity);
-    }
-    expect(GLOW_STOPS[GLOW_STOPS.length - 1].opacity).toBe(0);
+  it('unread count → "Notifications, N new"', async () => {
+    await renderHero({ unread: 3 });
+    expect(screen.getByTestId('dashboard-notifications').props.accessibilityLabel).toBe(t.notificationsUnreadA11y(3));
+  });
+
+  it('one vehicle: the car opens it, no pill', async () => {
+    const onOpen = jest.fn();
+    const v = vehicle('v-1', 'MG', 'ZS EV', 'TS09EV2345');
+    await renderHero({ vehicles: [v], onOpenVehicle: onOpen });
+    expect(screen.queryByTestId('vehicle-pill')).toBeNull();
+    const car = screen.getByTestId('vehicle-card-v-1');
+    expect(car.props.accessibilityLabel).toBe(t.vehicleA11y('MG ZS EV', 'TS09EV2345'));
+    await fireEvent.press(car);
+    expect(onOpen).toHaveBeenCalledWith(v);
+  });
+
+  it('several vehicles: the pill shows the current name and steps through them (wrapping)', async () => {
+    const vs = [
+      vehicle('v-1', 'Mercedes-Benz', 'GLE 450 4MATIC Coupé AMG Line', 'TS09EV2345'),
+      vehicle('v-2', 'Mahindra', 'Scorpio-N Z8L Diesel Automatic 4x4', 'TS09AB1234'),
+      vehicle('v-3', 'Volkswagen', 'Taigun 1.5 TSI GT Plus Sport DSG', 'TS09CD5678'),
+    ];
+    await renderHero({ vehicles: vs });
+    const pill = screen.getByTestId('vehicle-pill');
+    expect(StyleSheet.flatten(pill.props.style).height).toBe(44); // touch target
+    expect(screen.getByTestId('vehicle-pill-name').props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
+    expect(within(pill).getByText('Mercedes-Benz GLE 450 4MATIC Coupé AMG Line')).toBeTruthy();
+    await fireEvent.press(pill);
+    expect(screen.getByTestId('vehicle-card-v-2')).toBeTruthy();
+    expect(pill.props.accessibilityLabel).toBe(t.vehiclePillA11y('Mahindra Scorpio-N Z8L Diesel Automatic 4x4', 2, 3));
+    await fireEvent.press(pill);
+    await fireEvent.press(pill);
+    expect(screen.getByTestId('vehicle-card-v-1')).toBeTruthy();
+  });
+});
+
+describe('dashboard layout maths', () => {
+  // iPhone SE, small Android, iPhone 15, Pixel, Pro Max, a foldable's inner screen.
+  it.each([375, 360, 393, 412, 430, 673])('%ipt wide: two tiles + gap fill the row, car block ≤ min(140, 36%%)', w => {
+    const side = sidePadding(w);
+    expect(side).toBe(w < 360 ? 16 : 20);
+    expect(2 * tileWidth(w) + 12 + 2 * side).toBeLessThanOrEqual(w);
+    expect(2 * tileWidth(w) + 12 + 2 * side).toBeGreaterThan(w - 2);
+    expect(carBlockWidth(w)).toBeLessThanOrEqual(Math.min(140, w * 0.36 + 0.5));
+  });
+
+  it('narrow phones (< 360pt) use 16pt sides', () => {
+    expect(sidePadding(320)).toBe(16);
   });
 });
