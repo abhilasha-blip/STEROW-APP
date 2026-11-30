@@ -60,14 +60,22 @@ export function uploadDrivingLicenseFile(uid: string, file: LocalFile, now: numb
 }
 
 /**
- * Upsert on user_id (one DL per user):
- * `{ user_id, dl_number (trimmed, upper-case), document_path, issued_on, valid_upto }`.
- * Number and document are required (as on the web); empty dates are sent as null (as the web does).
+ * Saves the user's licence (one per user): `{ user_id, dl_number (trimmed, upper-case), document_path,
+ * issued_on, valid_upto }`. Number and document are required (as on the web); empty dates are sent as null.
+ *
+ * Update-or-insert, NOT `upsert(on_conflict=user_id)`: the backend no longer has a unique constraint on
+ * `user_id` (most likely replaced by a partial unique index for soft-deleted rows), and PostgREST then
+ * refuses every such upsert with 400 `42P10` "there is no unique or exclusion constraint matching the ON
+ * CONFLICT specification" (reproduced 2026-11-30 against demo with the test login). So: read the user's
+ * visible row; update it by id, else insert. An insert that loses a race (23505) is retried as an update.
  */
 export async function saveDrivingLicense(
   uid: string,
   input: { dlNumber: string; documentPath: string | null; issuedOn?: string | null; validUpto?: string | null },
 ): Promise<DrivingLicense> {
+  if (!uid) {
+    throw new ApiError({ kind: 'validation', code: 'SESSION_MISSING', message: 'No signed-in user' });
+  }
   const dlNumber = normaliseDlNumber(input.dlNumber);
   if (!dlNumber) {
     throw new ApiError({ kind: 'validation', code: 'DL_NUMBER_REQUIRED', message: 'Enter the licence number' });
@@ -75,23 +83,31 @@ export async function saveDrivingLicense(
   if (!input.documentPath) {
     throw new ApiError({ kind: 'validation', code: 'DL_FILE_REQUIRED', message: 'Upload a photo or PDF of your licence' });
   }
-  const res = unwrap(
-    await getSupabase()
-      .from(REST.USER_DRIVING_LICENSES)
-      .upsert(
-        {
-          user_id: uid,
-          dl_number: dlNumber,
-          document_path: input.documentPath,
-          issued_on: input.issuedOn || null,
-          valid_upto: input.validUpto || null,
-        },
-        { onConflict: 'user_id' },
-      )
-      .select('*')
-      .single(),
-  );
-  return toModel(parseOrThrow(DrivingLicenseRow, res.data, 'user_driving_licenses upsert'));
+  const fields = {
+    dl_number: dlNumber,
+    document_path: input.documentPath,
+    issued_on: input.issuedOn || null,
+    valid_upto: input.validUpto || null,
+  };
+  const table = () => getSupabase().from(REST.USER_DRIVING_LICENSES);
+  const update = async (id: string) => unwrap(await table().update(fields).eq('id', id).select('*').single());
+  const existing = unwrap(await table().select('id').eq('user_id', uid).maybeSingle()).data as { id: string } | null;
+  let res;
+  if (existing) {
+    res = await update(existing.id);
+  } else {
+    try {
+      res = unwrap(await table().insert({ user_id: uid, ...fields }).select('*').single());
+    } catch (e) {
+      // Saved meanwhile (another device / double tap): update that row instead.
+      const again = (e as ApiError).code === '23505' ? unwrap(await table().select('id').eq('user_id', uid).maybeSingle()).data : null;
+      if (!again) {
+        throw e;
+      }
+      res = await update((again as { id: string }).id);
+    }
+  }
+  return toModel(parseOrThrow(DrivingLicenseRow, res.data, 'user_driving_licenses save'));
 }
 
 export const drivingLicenseUrl = (path: string) => getSignedUrl(STORAGE.DRIVING_LICENSES, path);

@@ -118,11 +118,24 @@ export const handlers = [
     await log(request);
     return HttpResponse.json(onboardingBackend.hasDrivingLicense ? [{ ...drivingLicenseRow, ...drivingLicenseOverrides }] : []);
   }),
-  // Upsert on_conflict=user_id (.select().single() → one object).
+  // Insert (.select().single() → one object). As on demo (2026-11-30): `user_id` has no unique constraint,
+  // so an upsert with on_conflict=user_id is refused with 42P10.
   http.post(urls.drivingLicenses, async ({ request }) => {
     await log(request);
+    if (new URL(request.url).searchParams.has('on_conflict')) {
+      return HttpResponse.json(
+        { code: '42P10', details: null, hint: null, message: 'there is no unique or exclusion constraint matching the ON CONFLICT specification' },
+        { status: 400 },
+      );
+    }
     const body = (await request.clone().json()) as Record<string, unknown>;
     return HttpResponse.json({ ...drivingLicenseRow, ...body }, { status: 201 });
+  }),
+  // Update by id (.select().single() → one object).
+  http.patch(urls.drivingLicenses, async ({ request }) => {
+    await log(request);
+    const body = (await request.clone().json()) as Record<string, unknown>;
+    return HttpResponse.json({ ...drivingLicenseRow, ...drivingLicenseOverrides, ...body });
   }),
   // Storage: upload → { Key, Id }; sign → { signedURL } (relative, storage-js prefixes the base).
   http.post(`${urls.storageRoot}/object/sign/*`, async ({ request, params }) => {

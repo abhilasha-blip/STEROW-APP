@@ -1,4 +1,7 @@
-import { ApiError } from '../errors';
+import { logger } from '@/utils/logger';
+import { strings } from '@/constants/strings';
+import { toUserError } from '../errorMessages';
+import { ApiError, normalizeError } from '../errors';
 import {
   drivingLicenseUrl,
   fetchDrivingLicense,
@@ -56,13 +59,35 @@ export async function saveDrivingLicenceStep(
   let documentPath = input.existingDlPath;
   if (input.dlFile) {
     const done = progress.dl?.uri === input.dlFile.uri ? progress.dl.path : undefined;
-    documentPath = done ?? (await uploadDrivingLicenseFile(uid, input.dlFile, now()));
+    try {
+      documentPath = done ?? (await uploadDrivingLicenseFile(uid, input.dlFile, now()));
+    } catch (e) {
+      throw failed('upload', e, 'DL_UPLOAD_FAILED', { mimeType: input.dlFile.mimeType });
+    }
     progress.dl = { uri: input.dlFile.uri, path: documentPath };
   }
-  await saveDrivingLicense(uid, {
-    dlNumber: input.dlNumber,
-    documentPath,
-    issuedOn: input.issuedOn,
-    validUpto: input.validUpto,
-  });
+  try {
+    await saveDrivingLicense(uid, {
+      dlNumber: input.dlNumber,
+      documentPath,
+      issuedOn: input.issuedOn,
+      validUpto: input.validUpto,
+    });
+  } catch (e) {
+    throw failed('save', e, 'DL_SAVE_FAILED');
+  }
+}
+
+/**
+ * A failed licence upload / save: the real error is logged (dev-only logger, redacted: stage, HTTP
+ * status, Postgres / PostgREST / Storage code and message; never tokens or the file), and an error with no
+ * specific message of its own gets the stage's code, so the user sees "couldn't upload" / "couldn't save"
+ * instead of the generic message (which stays the last fallback in toUserError).
+ */
+function failed(stage: 'upload' | 'save', e: unknown, fallbackCode: string, extra: Record<string, unknown> = {}): ApiError {
+  const err = normalizeError(e);
+  logger.warn(`driving licence ${stage} failed`, { stage, kind: err.kind, status: err.status, code: err.code, message: err.message, ...extra });
+  return toUserError(err, 'dlSave').userMessage !== strings.errors.generic
+    ? err
+    : new ApiError({ kind: err.kind, status: err.status, code: fallbackCode, message: err.message, raw: err.raw });
 }

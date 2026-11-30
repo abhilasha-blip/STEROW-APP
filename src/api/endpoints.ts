@@ -28,7 +28,7 @@ export const ENDPOINTS = {
     REST: {
       USER_DETAILS: 'user_details',
       USER_ROLES: 'user_roles',
-      /** One row per user (unique `user_id`): upsert on_conflict=user_id. */
+      /** One row per user: update by id, else insert (no upsert: `user_id` has no unique constraint, 42P10). */
       USER_DRIVING_LICENSES: 'user_driving_licenses',
       /** Vehicles owned by or shared with the user (RLS). */
       USER_VEHICLES: 'user_vehicles',

@@ -58,30 +58,63 @@ describe('drivingLicense.service (C2)', () => {
     expect(toUserError(error).userMessage).toBe(strings.errors.unsupportedFile);
   });
 
-  it('save: upsert on_conflict=user_id with the trimmed, upper-cased number and the path', async () => {
+  it('save, licence row exists: PATCH by id with the trimmed, upper-cased number and the path (never an upsert)', async () => {
     const saved = await saveDrivingLicense(UID, { dlNumber: '  ts0120110012345 ', documentPath: `${UID}/1-dl.jpg` });
     expect(saved).toMatchObject({ dlNumber: 'TS0120110012345', documentPath: `${UID}/1-dl.jpg` });
-    const [req] = calls('POST', urls.drivingLicenses);
-    expect(req.url).toContain('on_conflict=user_id');
-    expect(req.headers.get('prefer')).toContain('resolution=merge-duplicates');
-    expect(req.body).toEqual({
-      user_id: UID,
-      dl_number: 'TS0120110012345',
-      document_path: `${UID}/1-dl.jpg`,
-      issued_on: null,
-      valid_upto: null,
-    });
+    expect(calls('GET', urls.drivingLicenses)[0].url).toContain(`user_id=eq.${UID}`);
+    const [req] = calls('PATCH', urls.drivingLicenses);
+    expect(req.url).toContain(`id=eq.${drivingLicenseRow.id}`);
+    expect(req.body).toEqual({ dl_number: 'TS0120110012345', document_path: `${UID}/1-dl.jpg`, issued_on: null, valid_upto: null });
+    expect(calls('POST', urls.drivingLicenses)).toHaveLength(0);
   });
 
-  it('save: Issued on / Valid up to as YYYY-MM-DD; read back on the model', async () => {
-    const saved = await saveDrivingLicense(UID, {
-      dlNumber: 'TS0120110012345',
-      documentPath: 'p',
-      issuedOn: '2020-01-15',
-      validUpto: '2040-01-14',
-    });
-    expect(calls('POST', urls.drivingLicenses)[0].body).toMatchObject({ issued_on: '2020-01-15', valid_upto: '2040-01-14' });
-    expect(saved).toMatchObject({ issuedOn: '2020-01-15', validUpto: '2040-01-14' });
+  it('save, no licence yet: INSERT without on_conflict (the backend has no unique user_id: 42P10)', async () => {
+    setOnboardingBackend({ hasDrivingLicense: false });
+    await saveDrivingLicense(UID, { dlNumber: 'TS0120110012345', documentPath: 'p', issuedOn: '2020-01-15', validUpto: '2040-01-14' });
+    const [req] = calls('POST', urls.drivingLicenses);
+    expect(req.url).not.toContain('on_conflict');
+    expect(req.headers.get('prefer') ?? '').not.toContain('merge-duplicates');
+    expect(req.body).toEqual({ user_id: UID, dl_number: 'TS0120110012345', document_path: 'p', issued_on: '2020-01-15', valid_upto: '2040-01-14' });
+  });
+
+  it('the old upsert, replayed: 42P10 → a specific "problem on our side" message, not the generic one', async () => {
+    const res = await getSupabase()
+      .from('user_driving_licenses')
+      .upsert({ user_id: UID, dl_number: 'X', document_path: 'p' }, { onConflict: 'user_id' })
+      .select('*')
+      .single();
+    expect(res.error).toMatchObject({ code: '42P10' });
+    const { restError } = require('@/api/rest');
+    expect(toUserError(restError(res), 'dlSave').userMessage).toBe(strings.errors.dlSaveServer);
+  });
+
+  it('insert loses a race (23505) → updates the row saved meanwhile', async () => {
+    setOnboardingBackend({ hasDrivingLicense: false });
+    server.use(
+      http.post(urls.drivingLicenses, () => {
+        setOnboardingBackend({ hasDrivingLicense: true });
+        return HttpResponse.json({ code: '23505', message: 'duplicate key value violates unique constraint "user_driving_licenses_user_id_key"' }, { status: 409 });
+      }, { once: true }),
+    );
+    await expect(saveDrivingLicense(UID, { dlNumber: 'TS0120110012345', documentPath: 'p' })).resolves.toMatchObject({ dlNumber: 'TS0120110012345' });
+    expect(calls('PATCH', urls.drivingLicenses)).toHaveLength(1);
+  });
+
+  it('the hidden soft-deleted row (23505, nothing visible) still shows the "contact support" card', async () => {
+    setOnboardingBackend({ hasDrivingLicense: false });
+    server.use(
+      http.post(urls.drivingLicenses, () =>
+        HttpResponse.json({ code: '23505', message: 'duplicate key value violates unique constraint "user_driving_licenses_user_id_key"' }, { status: 409 }),
+      ),
+    );
+    const error = await saveDrivingLicense(UID, { dlNumber: 'TS0120110012345', documentPath: 'p' }).catch(e => e);
+    expect(toUserError(error, 'dlSave')).toMatchObject({ action: 'DL_DELETED_BLOCKED' });
+  });
+
+  it('no signed-in user → "session expired", nothing sent', async () => {
+    const error = await saveDrivingLicense('', { dlNumber: 'TS01', documentPath: 'p' }).catch(e => e);
+    expect(toUserError(error)).toMatchObject({ userMessage: strings.errors.sessionExpired, action: 'GO_SIGN_IN' });
+    expect(requestLog).toHaveLength(0);
   });
 
   it('save: the number and a document are both required (web wording)', async () => {
@@ -90,6 +123,7 @@ describe('drivingLicense.service (C2)', () => {
     const noFile = await saveDrivingLicense(UID, { dlNumber: 'TS01', documentPath: null }).catch(e => e);
     expect(toUserError(noFile)).toMatchObject({ userMessage: 'Upload a photo or PDF of your licence', field: 'dlFile' });
     expect(calls('POST', urls.drivingLicenses)).toHaveLength(0);
+    expect(calls('PATCH', urls.drivingLicenses)).toHaveLength(0);
   });
 });
 
@@ -166,7 +200,7 @@ describe('drivingLicenceStep.service (2/3 load + Next)', () => {
     await expect(loadDrivingLicenceStep(UID)).resolves.toMatchObject({ previewUrl: null });
   });
 
-  it('Next: DL upload → upsert with number, path and dates', async () => {
+  it('Next: DL upload → save with number, path and dates', async () => {
     await saveDrivingLicenceStep(
       UID,
       { dlNumber: 'ts0120110012345', dlFile: JPG, existingDlPath: null, issuedOn: '2020-01-15', validUpto: null },
@@ -174,8 +208,7 @@ describe('drivingLicenceStep.service (2/3 load + Next)', () => {
       () => NOW,
     );
     expect(uploads()).toEqual([`driving-licenses/${UID}/${NOW}-My_Licence__1_.jpg`]);
-    expect(calls('POST', urls.drivingLicenses)[0].body).toEqual({
-      user_id: UID,
+    expect(calls('PATCH', urls.drivingLicenses)[0].body).toEqual({
       dl_number: 'TS0120110012345',
       document_path: `${UID}/${NOW}-My_Licence__1_.jpg`,
       issued_on: '2020-01-15',
@@ -191,7 +224,7 @@ describe('drivingLicenceStep.service (2/3 load + Next)', () => {
       validUpto: null,
     });
     expect(uploads()).toEqual([]);
-    expect(calls('POST', urls.drivingLicenses)[0].body).toMatchObject({ document_path: `${UID}/old.jpg` });
+    expect(calls('PATCH', urls.drivingLicenses)[0].body).toMatchObject({ document_path: `${UID}/old.jpg` });
   });
 
   it('invalid input fails before anything is uploaded', async () => {
@@ -203,14 +236,42 @@ describe('drivingLicenceStep.service (2/3 load + Next)', () => {
     expect(requestLog).toHaveLength(0);
   });
 
-  it('retry after a failed upsert does not upload the file again', async () => {
+  it('retry after a failed save does not upload the file again', async () => {
     const progress: DrivingLicenceStepProgress = {};
-    server.use(http.post(urls.drivingLicenses, () => HttpResponse.json({ message: 'boom' }, { status: 500 }), { once: true }));
+    server.use(http.patch(urls.drivingLicenses, () => HttpResponse.json({ message: 'boom' }, { status: 500 }), { once: true }));
     const input = { dlNumber: 'TS0120110012345', dlFile: JPG, existingDlPath: null, issuedOn: null, validUpto: null };
-    await expect(saveDrivingLicenceStep(UID, input, progress, () => NOW)).rejects.toMatchObject({ status: 500 });
+    const error = await saveDrivingLicenceStep(UID, input, progress, () => NOW).catch(e => e);
+    expect(error).toMatchObject({ status: 500, code: 'DL_SAVE_FAILED' });
+    expect(toUserError(error, 'dlSave').userMessage).toBe(strings.errors.dlSaveFailed);
     await saveDrivingLicenceStep(UID, input, progress, () => NOW + 1);
     expect(uploads()).toHaveLength(1);
-    // (the failing override doesn't log; the logged upsert is the successful retry)
-    expect(calls('POST', urls.drivingLicenses)[0].body).toMatchObject({ document_path: `${UID}/${NOW}-My_Licence__1_.jpg` });
+    // (the failing override doesn't log; the logged update is the successful retry)
+    expect(calls('PATCH', urls.drivingLicenses)[0].body).toMatchObject({ document_path: `${UID}/${NOW}-My_Licence__1_.jpg` });
+  });
+
+  it('failures are logged with their stage and real cause, and get a specific message', async () => {
+    const { logger } = require('@/utils/logger');
+    const warn = jest.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const input = { dlNumber: 'TS0120110012345', dlFile: JPG, existingDlPath: null, issuedOn: null, validUpto: null };
+    // Upload refused by a storage policy → the specific "not allowed", logged as the upload stage.
+    server.use(
+      http.post(`${urls.storageRoot}/object/*`, () =>
+        HttpResponse.json({ statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }, { status: 403 }),
+        { once: true },
+      ),
+    );
+    const denied = await saveDrivingLicenceStep(UID, input, {}, () => NOW).catch(e => e);
+    expect(toUserError(denied, 'dlSave').userMessage).toBe(strings.errors.notAllowed);
+    expect(warn).toHaveBeenLastCalledWith('driving licence upload failed', expect.objectContaining({ stage: 'upload', status: 403, message: 'new row violates row-level security policy' }));
+    // Upload failing for an unknown reason → "couldn't upload" (not the generic message).
+    server.use(http.post(`${urls.storageRoot}/object/*`, () => HttpResponse.json({ message: 'boom' }, { status: 500 }), { once: true }));
+    const upload = await saveDrivingLicenceStep(UID, input, {}, () => NOW).catch(e => e);
+    expect(toUserError(upload, 'dlSave').userMessage).toBe(strings.errors.dlUploadFailed);
+    // A value the table refuses (NOT NULL) → "some details weren't accepted", logged as the save stage.
+    server.use(http.patch(urls.drivingLicenses, () => HttpResponse.json({ code: '23502', message: 'null value in column "x"' }, { status: 400 }), { once: true }));
+    const invalid = await saveDrivingLicenceStep(UID, input, {}, () => NOW).catch(e => e);
+    expect(toUserError(invalid, 'dlSave').userMessage).toBe(strings.errors.dlInvalidData);
+    expect(warn).toHaveBeenLastCalledWith('driving licence save failed', expect.objectContaining({ stage: 'save', code: '23502', status: 400 }));
+    warn.mockRestore();
   });
 });

@@ -771,6 +771,10 @@ export const strings = {
     notAllowed: "You don't have permission to do this.",
     /** Backend soft-delete bug: a deleted DL row blocks every new save (see API_PLAN §9.6 O6). */
     dlDeletedBlocked: "Your earlier licence was removed and can't be replaced yet. Please contact support.",
+    dlUploadFailed: "We couldn't upload your licence file. Please try again.",
+    dlSaveFailed: "We couldn't save your licence details. Please try again.",
+    dlSaveServer: "We can't save licences right now because of a problem on our side. Please try again later or skip this step.",
+    dlInvalidData: "Some licence details weren't accepted. Check the number and dates, then try again.",
     /** Book a Service insert refused by a constraint (PostgREST 23xxx). */
     bookingInvalid: "Something in your booking isn't valid. Please check and try again.",
     vehicleNumberTaken: 'This vehicle number is already registered.',

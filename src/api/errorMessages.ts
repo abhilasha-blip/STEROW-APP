@@ -90,6 +90,10 @@ const serverText = (message: string): string | undefined => {
 const CODES: Readonly<Record<string, Omit<UserError, 'kind'>>> = {
   DL_NUMBER_REQUIRED: { userMessage: e.dlNumberRequired, field: 'dlNumber' },
   DL_FILE_REQUIRED: { userMessage: e.dlFileRequired, field: 'dlFile' },
+  /** Licence upload / save failures with no more specific cause (drivingLicenceStep.service `failed`). */
+  DL_UPLOAD_FAILED: { userMessage: e.dlUploadFailed },
+  DL_SAVE_FAILED: { userMessage: e.dlSaveFailed },
+  SESSION_MISSING: { userMessage: e.sessionExpired, action: 'GO_SIGN_IN' },
   UNSUPPORTED_FILE: { userMessage: e.unsupportedFile },
   FILE_UNREADABLE: { userMessage: e.fileUnreadable },
   NOT_UPDATED: { userMessage: e.notAllowed },
@@ -144,6 +148,21 @@ export function toUserError(error: unknown, context?: ErrorContext): UserError {
   // their own licence otherwise), even when the message is generic.
   if (context === 'dlSave' && apiError.code === '42501') {
     return { userMessage: e.dlDeletedBlocked, action: 'DL_DELETED_BLOCKED', kind: apiError.kind };
+  }
+  if (context === 'dlSave' && apiError.code) {
+    // The table / constraint the save relies on isn't what the app expects (42P10 no ON CONFLICT target,
+    // 42703 / 42P01 unknown column / table, PGRST2xx schema cache): a server-side problem.
+    if (/^(42P10|42703|42P01|PGRST2\d\d)$/.test(apiError.code)) {
+      return { userMessage: e.dlSaveServer, kind: apiError.kind };
+    }
+    // The row came back empty after the write: the server hid it from us (RLS).
+    if (apiError.code === 'PGRST116') {
+      return { userMessage: e.notAllowed, kind: apiError.kind };
+    }
+    // A value the table refused: NOT NULL / check (23502 / 23514) or a bad date / format (22xxx).
+    if (/^(23502|23514|22\w{3})$/.test(apiError.code)) {
+      return { userMessage: e.dlInvalidData, kind: apiError.kind };
+    }
   }
   // Book a Service inserts (PostgREST): RLS refusal, and any integrity violation (23xxx: NOT NULL,
   // check, foreign / unique key) means the booking itself isn't acceptable.

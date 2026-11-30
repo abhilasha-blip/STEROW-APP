@@ -111,7 +111,7 @@ describe('2/3 Driving Licence with the API', () => {
     requestLog.length = 0;
   }
 
-  it('Next uploads the file, upserts number, path, Issued on, Valid up to → "Driving licence saved" → 3/3', async () => {
+  it('Next uploads the file, inserts (no upsert) number, path, Issued on, Valid up to → "Driving licence saved" → 3/3', async () => {
     await onStep2();
     await fillDl();
     await fireEvent.press(screen.getByTestId('dl-next'));
@@ -121,7 +121,9 @@ describe('2/3 Driving Licence with the API', () => {
       expect.stringMatching(new RegExp(`^POST storage/object/driving-licenses/${UID}/\\d+-dl\\.jpg$`)),
       'POST /rest/v1/user_driving_licenses',
     ]);
-    expect(requestLog[1].body).toEqual({
+    const insert = requestLog.find(r => r.method === 'POST' && r.url.includes('/rest/v1/user_driving_licenses'))!;
+    expect(insert.url).not.toContain('on_conflict');
+    expect(insert.body).toEqual({
       user_id: UID,
       dl_number: 'TS0120110012345',
       document_path: expect.stringMatching(/-dl\.jpg$/),
@@ -130,7 +132,7 @@ describe('2/3 Driving Licence with the API', () => {
     });
   });
 
-  it('a failed upsert shows the mapped error, stays on 2/3; the retry does not re-upload', async () => {
+  it('a failed save shows the mapped error, stays on 2/3; the retry does not re-upload', async () => {
     await onStep2();
     await fillDl();
     server.use(
