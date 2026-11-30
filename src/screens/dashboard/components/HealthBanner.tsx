@@ -81,7 +81,7 @@ function HealthBanner({ percent = null, onPress }: { percent?: number | null; on
             {t.body}
           </AppText>
           <View style={styles.cta}>
-            <Shine id="healthShine" travel={130} color={c.shineOnButton} duration={2800} delay={1400} band={30} />
+            <Shine id="healthShine" travel={130} color={c.shineOnButton} opacity={0.45} duration={2800} delay={1400} band={30} />
             <AppText variant="spotButton" color="spotlight.onLime" maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.ctaLabel}>
               {t.cta}
             </AppText>

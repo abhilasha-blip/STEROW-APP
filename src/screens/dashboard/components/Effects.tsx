@@ -6,12 +6,14 @@ import { EASE_IN_OUT, EASE_OUT, useEntrance, useLoop } from '../motion';
 
 /**
  * A soft shine band sweeping left → right across its (overflow-hidden) parent, then resting until the
- * next cycle. Transform only; the gradient is a static SVG (no transparent-black banding).
+ * next cycle. Transform only; the gradient is a static SVG (no transparent-black banding). `color` must be
+ * solid: SVG stops take their alpha from `opacity` (an rgba stopColor's alpha isn't reliably applied).
  */
 export const Shine = memo(function ShineImpl({
   id,
   travel,
   color,
+  opacity,
   duration,
   delay = 0,
   band = 36,
@@ -19,7 +21,10 @@ export const Shine = memo(function ShineImpl({
   id: string;
   /** Parent width (the band ends past it). */
   travel: number;
+  /** Solid colour. */
   color: string;
+  /** Peak opacity at the band's centre. */
+  opacity: number;
   duration: number;
   delay?: number;
   band?: number;
@@ -37,7 +42,7 @@ export const Shine = memo(function ShineImpl({
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="0">
             <Stop offset="0" stopColor={color} stopOpacity={0} />
-            <Stop offset="0.5" stopColor={color} stopOpacity={1} />
+            <Stop offset="0.5" stopColor={color} stopOpacity={opacity} />
             <Stop offset="1" stopColor={color} stopOpacity={0} />
           </LinearGradient>
         </Defs>

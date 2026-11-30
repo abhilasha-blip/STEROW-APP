@@ -51,7 +51,7 @@ function ProfilePendingBanner({ percent, onPress }: { percent: number; onPress: 
           </AppText>
         </View>
         <View style={styles.cta}>
-          <Shine id="profileShine" travel={CTA_TRAVEL} color={c.shineOnButton} duration={2800} delay={900} band={28} />
+          <Shine id="profileShine" travel={CTA_TRAVEL} color={c.shineOnButton} opacity={0.45} duration={2800} delay={900} band={28} />
           <AppText variant="spotButton" color="spotlight.onAccent" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {t.complete}
           </AppText>

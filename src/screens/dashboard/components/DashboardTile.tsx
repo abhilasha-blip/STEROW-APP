@@ -94,7 +94,7 @@ function DashboardTile({
           android_ripple={{ color: c.ripple }}
           style={styles.card}
         >
-          <Shine id={`tileShine${index}`} travel={width} color={c.shineOnCard} duration={3600} delay={index * 450} band={56} />
+          <Shine id={`tileShine${index}`} travel={width} color={c.shineOnCard} opacity={0.8} duration={3600} delay={index * 450} band={56} />
           <Animated.View style={[styles.bubble, { backgroundColor: disabled ? c.accentSoft : c[bgKey] }, bubbleStyle]}>
             <Icon width={20} height={20} color={disabled ? c.tileDisabled : c[iconKey]} />
           </Animated.View>

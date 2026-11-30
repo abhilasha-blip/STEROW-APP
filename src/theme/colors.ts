@@ -219,9 +219,9 @@ export const colors = {
     /** Profile bar. */
     amberSoft: palette.amber100,
     amber: palette.amber700,
-    /** Shine sweeps (on white cards, on the accent and lime buttons). */
-    shineOnCard: alpha(palette.violet500, 0.07),
-    shineOnButton: alpha(palette.white, 0.45),
+    /** Shine sweeps (solid: the Shine band applies its own opacity). Cards: a light lavender glint. */
+    shineOnCard: palette.violet100,
+    shineOnButton: palette.white,
     /** Tile icon bubbles: tint / icon, in grid order. */
     tileVehiclesBg: palette.periwinkle100,
     tileVehiclesIcon: palette.periwinkle700,
