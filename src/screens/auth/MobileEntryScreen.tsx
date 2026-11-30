@@ -278,6 +278,8 @@ export default function MobileEntryScreen({ navigation, route }: AuthStackScreen
         maxLength={phoneLength + (stripTrunkZero ? 1 : 0)}
         textContentType="telephoneNumber"
         autoComplete="tel"
+        autoCorrect={false}
+        spellCheck={false}
         returnKeyType={isSignup ? 'next' : 'done'}
         onSubmitEditing={isSignup ? focusReferral : onSubmit}
         error={errors.phone}
