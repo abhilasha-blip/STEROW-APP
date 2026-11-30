@@ -175,6 +175,34 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('tab-HomeTab').props.accessibilityState).toMatchObject({ selected: true });
   });
 
+  describe('promo carousel (last section)', () => {
+    it('with a vehicle: three slides; service slides open Book Service, Refer & Earn opens the drawer\'s Refer a Friend', async () => {
+      setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
+      resetMyVehicles([vehicleRow('v-1', 'TS09EV2345')]);
+      await launch();
+      await screen.findByTestId('promo-carousel');
+      expect(screen.getByTestId('promo-advanced-service')).toBeTruthy();
+      expect(screen.getByTestId('promo-basic-service')).toBeTruthy();
+      expect(screen.getByTestId('promo-bar-2')).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('promo-refer-earn'));
+      const soon = await screen.findByTestId('coming-soon');
+      expect(within(soon).getByText(strings.drawer.referFriend)).toBeTruthy();
+      await fireEvent.press(screen.getByTestId('light-screen-back'));
+      await fireEvent.press(await screen.findByTestId('promo-advanced-service'));
+      expect(await screen.findByTestId('book-vehicle')).toBeTruthy();
+    });
+
+    it('no vehicle: only Refer & Earn, shown alone without progress bars', async () => {
+      setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 0 });
+      await launch(['documents']);
+      await screen.findByTestId('vehicle-placeholder');
+      expect(await screen.findByTestId('promo-refer-earn')).toBeTruthy();
+      expect(screen.queryByTestId('promo-advanced-service')).toBeNull();
+      expect(screen.queryByTestId('promo-basic-service')).toBeNull();
+      expect(screen.queryByTestId('promo-bar-0')).toBeNull();
+    });
+  });
+
   describe('profile completion (badge, ring, Complete Now)', () => {
     const setupVehicle = () => {
       setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
