@@ -71,6 +71,12 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
   const onBell = React.useCallback(() => comingSoon(strings.dashboard.notificationsA11y), [comingSoon]);
   const onSos = React.useCallback(() => comingSoon(strings.dashboard.sosA11y), [comingSoon]);
   const onOpenVehicle = React.useCallback((_: MyVehicle) => navigation.navigate('MyVehicles'), [navigation]);
+  const nextStep = data.completion.nextStep;
+  const onCompleteProfile = React.useCallback(() => {
+    if (nextStep) {
+      navigation.navigate('Onboarding', { screen: nextStep });
+    }
+  }, [navigation, nextStep]);
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     await queryClient.invalidateQueries({ predicate: q => q.queryKey.includes(uid ?? '') });
@@ -108,13 +114,7 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
           />
           <View style={[styles.content, { paddingHorizontal: side }, !showBanner && styles.noOverlap]}>
             {showBanner && (
-              <ProfilePendingBanner
-                percent={data.completion.percent}
-                onPress={() =>
-                  data.completion.nextStep &&
-                  navigation.navigate('Onboarding', { screen: data.completion.nextStep })
-                }
-              />
+              <ProfilePendingBanner percent={data.completion.percent} onPress={onCompleteProfile} />
             )}
 
             {!hasVehicle && (
