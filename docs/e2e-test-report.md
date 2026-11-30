@@ -1,0 +1,603 @@
+# End-to-end test report: Book a Service, Add Vehicle, Upload Document, Profile %
+
+> 2026-11-30 · branch `fix/phone-input-lag-and-e2e` · iOS simulator iPhone 18 Pro (iOS 27.2, Debug build + Metro)
+> Network: **mocked (MSW)** for every automated case. **No create / update / delete / upload request was
+> sent to the demo backend.** Tokens, phone numbers, signed URLs and personal data are fake or redacted.
+
+## How to read this report
+
+**How verified** (every finding carries one):
+
+| Label | Meaning |
+|---|---|
+| **verified on simulator** | Seen on the iOS simulator (seeded `-qaScenario` screens, screenshots) |
+| **verified by tests only** | Reproduced by an automated Jest test on the real component tree / real code with the network mocked. Not seen on a device. |
+| **inferred from code** | Read from the code (file:line given); no test or device run reproduces it. Not presented as confirmed. |
+
+**Result** column: **Pass** = behaviour is correct · **Fail** = a bug (the automated test is green because it
+*pins* the current, wrong behaviour; when the bug is fixed the test must be flipped) · **Gap** = works as
+coded, but a rule / state / message is missing · **Blocked** = could not run here (device, permission, backend)
+· **Not run** = left to the manual checklist.
+
+Test files added (all in the project's Jest + RNTL + MSW style):
+
+| File | IDs |
+|---|---|
+| `src/screens/auth/__tests__/MobileEntryScreen.fastTyping.test.tsx` (Part 1 commit) | P1-01..04 |
+| `src/navigation/__tests__/dlGenericError.test.tsx` | UD-DL-01..03, UD-DL-C1/C2 |
+| `src/utils/booking/__tests__/e2eEdges.test.ts` | BS-ODO, BS-CON, BS-CS, BS-SL, BS-PD |
+| `src/navigation/__tests__/bookService.e2eEdges.test.tsx` | BS-V, BS-C, BS-SL-07, BS-SUB, BS-NAV |
+| `src/navigation/__tests__/addVehicle.e2eEdges.test.tsx` | AV-* |
+| `src/utils/__tests__/uploadDocument.e2eEdges.test.ts` | UD-DLN, UD-F, UD-P, UD-SEC |
+| `src/navigation/__tests__/uploadDocuments.e2eEdges.test.tsx` | UD-UP-* |
+| `src/navigation/__tests__/profileCompletion.e2eEdges.test.tsx` | PP-* |
+
+---
+
+## 1. Summary
+
+### New test cases (this work)
+
+| Area | Run | Pass | Fail (bug) | Gap | Blocked | Not run | Why not run / blocked |
+|---|---|---|---|---|---|---|---|
+| Part 1 phone input | 4 | 4 | 0 | 0 | 1 | — | P1-05: headless simulator, no tap tool → M-P1 |
+| A. Book a Service | 41 | 28 | 5 | 8 | 0 | M-A (8 steps) | real bookings, location, mic, kill/background |
+| C. Add Vehicle | 27 | 22 | 3 | 2 | 0 | M-C (5 steps) | cross-user plate, kill during save, Android keyboard |
+| D. Upload Document + DL | 31 | 19 | 7 | 5 | 0 | M-D (10 steps) | camera, Photos/Files pickers, permissions, real files, real DL error |
+| B. Profile % | 9 | 7 | 0 | 2 | 0 | M-B (4 steps) | multi-account / web edits |
+| **Automated total** | **112** | **80** | **15** | **17** | **1** | | all 112 tests are green; "Fail"/"Gap" tests pin the current behaviour |
+| Simulator (SIM-01..11) | 10 | 5 | 3 | 2 | 1 | | SIM-11 typing: no tap automation |
+| Inferred from code only | 4 | 4 | — | — | — | | X-01, X-05, X-07, PP-RST |
+| Cross-cutting manual | — | — | — | — | — | M-X (9 steps) | small screens, Android, VoiceOver/TalkBack, system UI in dark mode, network shaping, memory warning |
+
+### Whole Jest suite (existing + new)
+
+| Run | Suites | Tests | Passed | Failed |
+|---|---|---|---|---|
+| Full run 1 | 79 | 829 | 827 | 2 (`documentAutofill`, `bookService.flow`) |
+| Full run 2 | 79 | 829 | 827 | 2 (`documentAutofill`: "Reading your document…" / `dl-upload-busy` spinners not found in time) |
+| Those two suites alone | 2 | 41 | 41 | 0 |
+
+The two failing suites are **pre-existing and unchanged by this work**. They wait for a short-lived "Reading…"
+spinner and miss it when the machine is under memory pressure (8 GB Mac, swap nearly full). They are listed
+as a test-stability gap (G-16), not as product bugs.
+
+### Issues found: 17 (ISS-01..17)
+
+| Severity | Count | IDs |
+|---|---|---|
+| Blocker | 0 | — |
+| High | 2 | ISS-01 (DL success shown as failure), ISS-02 (duplicate booking on lost response) |
+| Medium | 8 | ISS-03, 04, 05, 06, 07, 08, 09, 15 |
+| Low | 7 | ISS-10, 11, 12, 13, 14, 16, 17 |
+
+---
+
+## 2. Part 1: phone input lag (recap)
+
+| | |
+|---|---|
+| Root cause | **Not in the app code** (verified by tests only). Typing 10 digits, in a burst or one at a time, re-renders nothing outside the phone field (screen, SVG background, logo, button, country sheet: 0 renders; the field itself: 0). No per-keystroke validation, store write, network call, analytics or logging. The field is uncontrolled (`BufferedTextField`), fixed twice before (`ac6bf3d`, `2c81d27`). |
+| Evidence pointing at the environment (measured, not proven causal) | Host Mac: 7.26 GB of 8 GB swap used, 60,773 page-outs, ~84 MB free RAM; Chrome / Cursor / Figma 0.3–0.8 GB each. App: **Debug** build (`Sterow.debug.dylib`, no embedded bundle) on Metro, ~500 MB RSS. No DevTools frontend attached; no JS log flood (≈640 log lines / 30 min, none from JS). |
+| Change (commit `8bba419`) | `autoCorrect={false}` + `spellCheck={false}` on the phone field (hygiene, not the root cause) + `MobileEntryScreen.fastTyping.test.tsx`. |
+| Simulator / dev-only | Couldn't type on the simulator (headless, no `idb`/Maestro). Release comparison: **pending your check** (manual checklist M-P1). |
+
+---
+
+## 3. Full test-case table
+
+Steps are abbreviated; the test file holds the exact steps. "Integration" = the real app tree
+(`renderApp()`: navigation, React Query, Supabase client) with MSW; "unit" = the real function/store.
+
+### Part 1: phone input
+
+| ID | Feature | Scenario | Steps | Expected | Actual | Result | How verified |
+|---|---|---|---|---|---|---|---|
+| P1-01 | Phone | 10 digits typed in one burst | Sign In → 10 `changeText` in one act | Exact value; 0 renders outside the field | As expected | Pass | tests only (integration) |
+| P1-02 | Phone | Over-length keystrokes | Burst to 12 digits | Capped at 10 by the formatter, field not reset | As expected | Pass | tests only |
+| P1-03 | Phone | Fast backspace to empty | 10 digits then 10 deletes | Empty, uncontrolled, 0 screen renders | As expected | Pass | tests only |
+| P1-04 | Phone | Keyboard / autofill props | Inspect input | phone-pad, maxLength 10, tel content type, autocorrect + spellcheck off | As expected (after fix) | Pass | tests only |
+| P1-05 | Phone | Debug vs Release on the simulator | Type a number in both builds | No lag in Release | Not typed: headless simulator, no tap tool | Blocked | manual M-P1 |
+
+### A. Book a Service
+
+| ID | Feature | Scenario | Steps | Expected | Actual | Result | How verified |
+|---|---|---|---|---|---|---|---|
+| BS-V-01 | Vehicle | Vehicle list fails | `my_bookable_vehicles` 403 → Retry | Message + Retry; Retry loads | As expected | Pass | tests only (integration) |
+| BS-V-02 | Vehicle | Previous-reading call fails | `vehicle_latest_odometer` 400 | Message + a way to retry | Message shown, **no Retry**, Next stuck disabled | Gap | tests only |
+| BS-V-03 | Vehicle | Vehicle with no recorded reading | odometer RPC → null | "Previous reading: 0 km" | As expected; **0 accepted** (see BS-ODO-01) | Pass | tests only |
+| BS-ODO-01 | Odometer | First reading 0 | validate "0", previous null | A plausibility floor | 0 accepted | Gap | tests only (unit) |
+| BS-ODO-02 | Odometer | Equal / one below previous | 1000 vs 1000 / 999 | Equal ok; below → web error text | As expected | Pass | tests only |
+| BS-ODO-03 | Odometer | Empty, spaces, "-5", "12.5", "1e3", "abc" | validateOdometer | Refused | Refused | Pass | tests only |
+| BS-ODO-04 | Odometer | Pasted "1,200.5" / "-500" | store.setOdometer | Refused or kept as typed | Becomes **12005** / **500** and passes | Fail | tests only |
+| BS-ODO-05 | Odometer | Huge value | 999,999,999 | Upper sanity bound | Accepted and sent | Gap | tests only |
+| BS-ODO-06 | Odometer | "1,2,0,0" | validate | 1200 | 1200 | Pass | tests only |
+| BS-CON-01 | Concern | Empty / only spaces | canContinueService | Next disabled | Disabled | Pass | tests only |
+| BS-CON-02 | Concern | 500 / 501 chars | type 500; paste 501 | 500 ok; 501 stored as 500 | As expected | Pass | tests only |
+| BS-CON-03 | Concern | Emoji at the 500 boundary | 499 chars + 😀 | Emoji kept whole or dropped whole | **Lone surrogate stored** (broken char) | Fail | tests only |
+| BS-CON-04 | Concern | Voice text appended past 500 | 490 typed + speech | Message that text was cut | Silently cut | Gap | tests only |
+| BS-CON-05 | Concern | Leading/trailing spaces | "  x  " | Counts as text | As expected | Pass | tests only |
+| BS-CS-01 | Custom | Nothing / one selected | canContinueService | Disabled / enabled | As expected | Pass | tests only |
+| BS-CS-02 | Custom | Subtotal with discount, discount 0 | totalPrice | discounted ?? price; 0 = free | 1598 as computed | Pass | tests only |
+| BS-CS-03 | Custom | Price 0 | formatRupees | "₹0" | "₹0" | Pass | tests only |
+| BS-CS-04 | Custom | Rounding | 0.1+0.2; 99.99+0.01; 1234.5 | ₹0.30; ₹100; ₹1,234.50 | As expected | Pass | tests only |
+| BS-CS-05 | Custom | Large total | 1 crore | ₹1,00,00,000 | As expected | Pass | tests only |
+| BS-CS-06 | Custom | Negative price from backend | formatRupees(-1234) | Guarded | "₹-1,234" | Gap | tests only |
+| BS-C-01 | Centre | List fails, then loads slowly | centres 400 → Retry with 300 ms delay | Error + Retry → spinner → list | As expected | Pass | tests only (integration) |
+| BS-C-02 | Centre | Special characters / emoji in search | `(` `*` `.*` `%` `'; drop` `\` `[a-` 😀 | No crash, empty state | As expected; "  KONDAPUR  " matches | Pass | tests only |
+| BS-SL-01 | Slot | Today past the last slot | now 11:31 IST | Today omitted | Omitted | Pass | tests only (unit) |
+| BS-SL-02 | Slot | Slot starting in 1 minute | now 11:29, slot 11:30 | A lead time / cut-off | Offered | Gap | tests only |
+| BS-SL-03 | Slot | Closed day, holiday | Sunday no hours; holiday listed | Both skipped | Skipped | Pass | tests only |
+| BS-SL-04 | Slot | Midnight IST | 23:59 vs 00:00 | Correct day | Correct | Pass | tests only |
+| BS-SL-05 | Slot | Device DST change | US spring-forward instant | IST unaffected | Unaffected | Pass | tests only |
+| BS-SL-06 | Slot | Slot already started at submit | rules with a past slot | Refused at submit | **Passes the submit rule**; screen memo recomputes only when the schedule changes | Fail | tests only (rules) + inferred (screen, `useBookingData.ts:54`) |
+| BS-SL-07 | Slot | Schedule fails | schedule RPC 400 | Error + Retry; Submit disabled | As expected | Pass | tests only (integration) |
+| BS-PD-01 | Pickup | Address < 5 chars / spaces | slotStepErrors | Error | Error | Pass | tests only |
+| BS-PD-02 | Pickup | Phone 9 digits / letters / "0000000000" | slotStepErrors | Refuse all three | First two refused; **0000000000 and 1234567890 accepted** | Gap | tests only |
+| BS-PD-03 | Pickup | 5,000-char address | canSubmitBooking | A max length | Accepted | Gap | tests only |
+| BS-PD-04 | Drop | "Same as pickup" in drop-only mode | slotStepErrors | Needs its own address | As expected | Pass | tests only |
+| BS-PD-05 | Drop | "Confirm later" in drop-only mode | no phone | Phone still required | As expected | Pass | tests only |
+| BS-SUB-01 | Submit | Offline on call 1 | service_bookings → network error | Network message; stays; nothing else sent | As expected | Pass | tests only (integration) |
+| BS-SUB-02 | Submit | 503 on call 1 | PGRST000 body | Readable message, no code | Generic message, no code | Pass | tests only |
+| BS-SUB-03 | Submit | Call 1 saved, response lost, Submit again | server commits, client gets network error, retry | One booking | **Two bookings** | Fail | tests only |
+| BS-SUB-04 | Submit | Double tap | two presses, 200 ms server | One booking | One | Pass | tests only |
+| BS-SUB-05 | Submit | Close → Leave during submit | gate call 1, Close, Leave, release | Close disabled, or an honest prompt | "Your progress will be lost" shown, then the booking completes and **Congratulations replaces the dashboard** | Fail (UX) | tests only |
+| BS-SUB-06 | Submit | 403 RLS on call 1 | 42501 | Permission message | As expected | Pass | tests only |
+| BS-NAV-01 | Navigation | State reset after Leave | Leave, reopen | Empty wizard | Empty | Pass | tests only |
+| (existing) | All steps | 95 existing Book a Service tests (flow, submit, rules, slots, voice, phone typing, tab bar, leave confirm, rollback, partial failure) | `bookService.flow`, `bookingService.submit`, … | — | All pass | Pass | tests only |
+| SIM-BS | Steps 1–4, success | Seeded screens | `-qaScenario book-*` | Renders, no red/yellow box | SIM-01/02/03/10 | Pass / Gap | simulator |
+
+### C. Add Vehicle
+
+| ID | Feature | Scenario | Steps | Expected | Actual | Result | How verified |
+|---|---|---|---|---|---|---|---|
+| AV-PL-01..05 | Plate | Standard, lowercase/spaces/dashes, BH, old Delhi "DL3CAB1234", no series letters | isValidVehicleNumber | Valid | Valid | Pass | tests only (unit) |
+| AV-PL-06..09 | Plate | Empty, spaces, too short, wrong order | same | Invalid | Invalid | Pass | tests only |
+| AV-PL-10 | Plate | Unknown state code "ZZ99ZZZ9999" | same | Invalid | **Valid** | Gap | tests only |
+| AV-PL-11 | Plate | Special characters | "TS@09#EV$1234" | Stripped | Stripped → valid | Pass | tests only |
+| AV-PL-12 | Plate | Too long | 14 chars | Cut at 11 | Cut | Pass | tests only |
+| AV-PL-13 | Plate | Invalid on blur | "TS09" → blur | Error, Save disabled | As expected | Pass | tests only (integration) |
+| AV-MM-01 | Make/model | Change make | MG ZS → Hyundai | Model, variant, fuel, transmission cleared | Model/variant cleared; **fuel + transmission stay** | Fail | tests only |
+| AV-MM-02 | Make/model | Model without variants | model "Hector" with no variant | Not offered | Not offered | Pass | tests only |
+| AV-MM-03 | Make/model | Catalog fails | makes 400 | Message + retry | Message, **no retry control** | Gap | tests only |
+| AV-MM-04 | Make/model | Slow catalog | 300 ms | Loading then options | As expected | Pass | tests only |
+| AV-YR-01 | Year | No month, 1899, next year, this year | type / pick | Refuse first three | As expected. **Future month of this year accepted** (inferred, `AddVehicleScreen.tsx:92-93`) | Pass (+ Gap inferred) | tests only + inferred |
+| AV-OD-01 | Odometer | Paste "12.5" / "-40" | changeText | Refused or kept | **125 / 40** | Fail | tests only |
+| AV-OD-02 | Odometer | 9 digits | changeText | Cap 7 digits | Capped | Pass | tests only |
+| AV-SV-01 | Save | Offline | POST user_vehicles network error | Network message; values kept | As expected | Pass | tests only |
+| AV-SV-02 | Save | 500 | XX000 | Readable, no code | Generic, no code | Pass | tests only |
+| AV-SV-03 | Save | Duplicate (same or other user) | 23505 | "already registered" | As expected (mock; cross-user unverified) | Pass | tests only |
+| AV-SV-04 | Save | Two taps 50 ms apart | slow POST | One vehicle | One | Pass | tests only |
+| AV-SV-05 | Save | Two taps in one JS tick | two presses back-to-back | One vehicle | **Two POSTs, two vehicles** | Fail | tests only |
+| AV-AF-01 | After add | My Vehicles list | save from My Vehicles | New card shown | Shown | Pass | tests only |
+| AV-AF-02 | After add | Book a Service opened before | open BS, close, add, reopen | New vehicle listed | Listed | Pass | tests only |
+| (existing) | Add vehicle | Onboarding add + RC details + duplicate (documentsStep.api, vehicleDocuments.service) | — | — | All pass | Pass | tests only |
+| SIM-AV | Add vehicle | Seeded form | `-qaScenario add-vehicle` | Renders | SIM-04, SIM-09 | Pass / Fail (large text) | simulator |
+| AV-BACK | Save | Back during save / app killed during save | — | — | — | Not run | manual M-C3 |
+
+### D. Upload Document (including Driving Licence)
+
+| ID | Feature | Scenario | Steps | Expected | Actual | Result | How verified |
+|---|---|---|---|---|---|---|---|
+| UD-DL-01 | DL | Save succeeds, step 2 reload fails | 2/3 image + number + dates → Next; DL GET 500 | "Driving licence saved", 3/3 | Next busy ~1 s, **generic toast**, no success toast, then 3/3; **nothing logged** | Fail | tests only (integration) |
+| UD-DL-02 | DL | Save succeeds, reloaded row fails the schema | GET returns a timestamp date | Saved toast | Generic toast; this variant **is** logged ("Schema mismatch") | Fail | tests only |
+| UD-DL-03 | DL | File URI with a stray "%" | pick "licence-100%.jpg" → Next | Saved or a specific message | URIError → **generic**, no request, nothing logged | Fail | tests only |
+| UD-DL-C1 | DL | Upload 500 (control) | storage 500 | "Couldn't upload", logged | As expected | Pass | tests only |
+| UD-DL-C2 | DL | Insert 500 (control) | insert 500 | "Couldn't save", logged | As expected | Pass | tests only |
+| UD-DLN-01..03 | DL number | 15/16 chars; lowercase+spaces | isValidDlNumber | Valid | Valid | Pass | tests only (unit) |
+| UD-DLN-04..07 | DL number | Empty, spaces, 14 chars, digit in state code | same | Invalid | Invalid | Pass | tests only |
+| UD-DLN-08 | DL number | Unknown state "ZZ…" | same | Invalid | Valid | Gap | tests only |
+| UD-DLN-09 | DL number | Letters in year/serial | "TSABCDEFGHIJKLM" | Invalid | Valid | Gap | tests only |
+| UD-DLN-10 | DL number | 17 chars | normalise | Cut at 16 | Cut silently | Pass | tests only |
+| UD-F-01 | Files | 0-byte file | validateUpload size 0 | Refused | Accepted | Gap | tests only |
+| UD-F-02 | Files | txt, gif, heic, typeless; jpg/png/pdf | validateUpload | Refuse / accept | As expected | Pass | tests only |
+| UD-F-03 | Files | Unicode + space name; > 10 MB | validateUpload | Decoded; too_large | As expected | Pass | tests only |
+| UD-F-04 | Files (DL) | .heic / .gif / .txt URI on the DL path | localFileFromUri | Refused or real type | **Labelled image/jpeg**, bypasses the DL type check | Fail | tests only |
+| UD-F-05 | Files (DL) | Stray "%" | localFileFromUri vs validateUpload | Safe decode | DL path throws; cards safe | Fail (same as UD-DL-03) | tests only |
+| UD-P-01 | Picker | Cancel, no asset, permission, camera unavailable, other | toPickResult | Distinct results | As expected | Pass | tests only |
+| UD-P-02 | Picker | > 10 MB; size unknown | toPickResult | Refuse; check later | Refused; **unknown size unchecked** | Gap | tests only |
+| UD-SEC-01 | Security | Signed URL / phone in a log call | redact() | JWT and digits masked | Masked | Pass | tests only |
+| UD-SEC-02 | Security | Non-JWT signature in a URL | redact() | Masked | Not masked (pattern-based) | Gap | tests only |
+| UD-UP-01 | Upload | Offline during file upload | storage network error | "No internet" | **Generic** message | Fail | tests only (integration) |
+| UD-UP-02 | Upload | 401 session expired | storage 401 | "Session expired" | As expected | Pass | tests only |
+| UD-UP-03 | Upload | 403 storage policy | storage 403 RLS | "Not allowed" | As expected | Pass | tests only |
+| UD-UP-04 | Upload | Insert 500, retry | insert 500 → retry | File removed; one row after retry | As expected | Pass | tests only |
+| UD-UP-05 | Upload | Two taps 50 ms apart | slow upload | One upload | One | Pass | tests only |
+| UD-UP-06 | Upload | Back during upload | gate upload, Back, release | Upload completes, user stays | As expected | Pass | tests only |
+| UD-UP-07 | Upload | Two taps in one JS tick | back-to-back presses | One upload | **Two uploads, two RC rows** | Fail | tests only |
+| (existing) | Documents | 105 existing tests: locks, viewer (zoom, re-sign, retry, PDF notice), autofill, DL 42P10 / 23505 / 42501, retry without re-upload | — | — | All pass | Pass | tests only |
+| SIM-UD | Documents | Locked / expired / DL screens | `-qaScenario upload-documents-*`, `dl-expired`, `step2-dl-filled` | Renders | SIM-05 | Pass | simulator |
+| UD-CAM | Upload | Camera, library, PDF picker, permissions, HEIC from camera roll, huge real photo | — | — | — | Not run | manual M-D1..D6 |
+
+### B. Your profile is pending (percentage)
+
+**How it is computed today** (`src/utils/profileCompletion.ts:1-67`, documented in the file header; inputs in
+`src/hooks/api/useDashboard.ts:76-81`):
+
+| Item | Done when | Weight |
+|---|---|---|
+| fullName | `user_details.full_name` (or the signed-in name) non-blank after trim | 1/6 |
+| email | `user_details.email` non-blank | 1/6 |
+| photo | `user_details.avatar_url` (the storage path) non-blank | 1/6 |
+| mobile | always (verified by OTP) | 1/6 |
+| drivingLicence | DL row has a number **and** a document path. **Expiry is ignored** | 1/6 |
+| vehicleDocument | at least one active vehicle has ≥ 1 row in any of RC / insurance / PUC / FASTag. **Expiry is ignored** | 1/6 |
+
+`percent = Math.round(done / 6 × 100)` → only **17, 33, 50, 67, 83, 100** are possible. **0 % is impossible by
+design** (mobile always counts). The banner is hidden while loading and at 100 %. "Complete Now" opens the
+onboarding step of the first missing item in the order profile → licence → documents (`profileCompletion.ts:36-43`,
+`DashboardScreen.tsx:79-84`). Roles/permissions don't affect it.
+
+| ID | Feature | Scenario | Steps | Expected | Actual | Result | How verified |
+|---|---|---|---|---|---|---|---|
+| PP-V-01 | Values | All 32 combinations | getProfileCompletion | Integers in {17…100}, never < 17 or > 100 | As expected | Pass | tests only (unit) |
+| PP-V-02 | Values | Fill order | two orders | Same result | Same | Pass | tests only |
+| PP-SY-01 | Sync | Upload a document on My Documents | 83% → upload RC → back | Banner gone | Gone | Pass | tests only (integration) |
+| PP-SY-02 | Sync | Save fails | storage 500 → back | Stays 83% | 83% | Pass | tests only |
+| PP-SY-03 | Sync | Refetch offline | reads fail on focus | Last value kept | 83% kept | Pass | tests only |
+| PP-SY-04 | Sync | Item cleared elsewhere | photo removed → focus | Banner back at 83% | As expected | Pass | tests only |
+| PP-EXP-00 | Expiry | Control: no vehicle document | — | 83% | 83% | Pass | tests only |
+| PP-EXP-01 | Expiry | Expired DL | valid_upto 2020 | Counted as missing (product decision) | Counted as done → 100% | Gap | tests only |
+| PP-EXP-02 | Expiry | Only document expired | insurance 2020 | Same question | Counted as done | Gap | tests only |
+| (existing) | Banner | 0/17/67/83/100, ring + a11y label, Complete Now → 1/3, 2/3, 3/3, refocus refresh (dashboard.test, profileCompletion.test) | — | — | All pass | Pass | tests only |
+| PP-RST | Sync | App restart, logout/login, stale cache | — | Fresh values | Cache is cleared on sign-out (`auth.store.ts:86`); in-memory only | Pass (inferred) | inferred from code |
+| SIM-PP | Banner | 17 / 83 / complete / My Profile | `-qaScenario dashboard-completion-*` | Correct % and ring | SIM-06 | Pass | simulator |
+
+### Cross-cutting
+
+| ID | Scenario | Expected | Actual | Result | How verified |
+|---|---|---|---|---|---|
+| X-01 | Landscape | Doesn't break | Portrait-only on iOS (`Info.plist`) and Android (`AndroidManifest.xml:22`) | Pass (N/A) | inferred from code |
+| X-02 | Dark mode | Consistent | App content unchanged in dark (SIM-07); **no `UIUserInterfaceStyle` lock**, so pickers / alerts / keyboard follow the device (not captured) | Pass (app) / Not run (system UI) | simulator + manual M-X3 |
+| X-03 | Large text | Readable | `AppText` caps at 1.3× (fine); **input text clipped at the largest sizes** (ISS-15) | Fail | simulator |
+| X-04 | Raw error codes | Never shown | None shown in any failure test above (BS-SUB-02, AV-SV-02, UD-UP-02) | Pass | tests only |
+| X-05 | Console noise | No stray logs | No `console.*` outside the redacting dev logger | Pass | inferred from code |
+| X-06 | Double taps | One request | OK at ≥ 50 ms; **same-tick duplicates** on Add Vehicle and Upload Documents | Fail | tests only |
+| X-07 | Android back in Book a Service | Leave confirm | `beforeRemove` listener covers hardware back (`BookServiceNavigator.tsx:35`) | Pass (inferred) | inferred from code |
+| X-08 | iOS + Android, small screens, VoiceOver/TalkBack, background/foreground, low-memory kill, slow network on device, session expiry mid-flow | — | — | Not run | manual M-X |
+
+### 3.1 Simulator runs
+
+iPhone 18 Pro simulator (iOS 27.2), Debug build on Metro, launched with
+`xcrun simctl launch booted com.sterow.app -qaScenario <name>` (seeded data, **no backend calls**), screenshot
+after 12 s (25 s for the retake). 23 screenshots, kept outside the repo (they show fake seeded data only).
+Appearance and text size were reset to light / default afterwards.
+
+| ID | Scenario(s) | Expected | Actual | Result | How verified |
+|---|---|---|---|---|---|
+| SIM-01 | `book-step1`, `book-step2-concern`, `book-step2-custom`, `book-step3`, `book-step4-both`, `book-success` | Each step renders; no red/yellow box | Rendered; no LogBox; long vehicle name truncated with "…"; date chips scroll horizontally | Pass | simulator |
+| SIM-02 | `book-step1-error` (odometer 900 < previous 1,000) | Inline error | **No inline error visible**: Next is disabled with no reason until the field blurs (`ChooseVehicleScreen.tsx:50` `showError`) | Gap (UX) | simulator |
+| SIM-03 | `book-step1` | Vehicle images match the vehicle | Hyundai card shows the same MG photo (placeholder image) | Gap (cosmetic) | simulator |
+| SIM-04 | `add-vehicle` | Form renders | Rendered; Save disabled until valid | Pass | simulator |
+| SIM-05 | `upload-documents-locked`, `upload-documents-expired`, `dl-expired`, `step2-dl-filled` | Lock / expired states | Rendered; DL hint shows "JPEG or PNG, up to 10 MB" (ISS-14 copy) | Pass | simulator |
+| SIM-06 | `dashboard-completion-17`, `-83`, `dashboard-complete`, `my-profile` | 17% / 83% banners, none at 100% | "Your profile is pending · 17% complete" + Complete; 83% shown; complete has no banner | Pass | simulator |
+| SIM-07 | dark appearance: `dashboard-completion-83`, `step2-dl-filled`, `book-step4-both` | Consistent look | App content identical in dark (no dark theme); status bar turns white. Pickers / alerts not captured → manual M-X3 | Pass (app content) | simulator |
+| SIM-08 | Status bar in light appearance on the dark headers (`step2-dl-filled`, `dashboard-completion-17`) | Light status bar text | **Dark** time / icons on dark purple (low contrast). The dashboard sets `light-content` on focus (`DashboardScreen.tsx:67`), so this may be a QA-launch artefact; onboarding screens set no style and inherit the last one (`LightScreen.tsx:46` sets dark) | Fail (needs real-flow check, M-X9) | simulator (QA launch) + inferred |
+| SIM-09 | Largest accessibility text: `add-vehicle` (retake) | Text fits the fields | **Values and placeholders are pushed below and clipped by every 56 pt field**; "Save vehicle" touches the button edge. First attempt was blank only because the app hadn't finished loading (retake with 25 s rendered) | Fail | simulator |
+| SIM-10 | Largest accessibility text: `book-step4-both` | Readable | Readable (AppText capped at 1.3×), but stepper labels **"Service CentrePickup & Date" run together** | Fail (Low) | simulator |
+| SIM-11 | Typing in any field | — | Not possible: headless simulator, no tap automation | Blocked | — |
+
+---
+
+## 4. Issues
+
+Severity scale: **Blocker** (unusable / data loss) · **High** (wrong outcome on a common path) · **Medium**
+(wrong outcome on a plausible path, or misleading UI) · **Low** (edge case / polish).
+
+### ISS-01 · Driving Licence: a successful save is reported as "Something went wrong", and the success toast never appears
+- **Severity:** High · **Type:** bug · **Blocks release:** no (data is saved), but fix before release
+- **How verified:** mechanism **verified by tests only** (UD-DL-01/02). The real backend error behind your
+  report is **unverified**: waiting for your DevTools output (§7, U-01).
+- **Repro:** sign in → onboarding 2/3 → enter a DL number, pick an image (and dates) → **Next**, with the
+  licence reload failing (any non-schema error: HTTP 4xx/5xx, network, timeout).
+- **Expected:** "Driving licence saved" → 3/3.
+- **Actual:** upload + insert succeed. Next stays busy ~1 s (the reload, `retry: 1`), then **"Something went
+  wrong. Please try again."**, then 3/3. No success toast is visible. Nothing is logged.
+- **Root cause:**
+  - `src/hooks/api/useDrivingLicenceStep.ts:70`: `onSuccess` returns `invalidateProfileCompletion()`, so
+    the mutation waits for the refetches.
+  - `src/hooks/api/queryKeys.ts:42`: `drivingLicenceStep(uid)` is one of the refetched keys. Step 2 is still
+    mounted under 3/3, so its query refetches.
+  - **`src/navigation/OnboardingStack.tsx:95-101`** (`useLoadFailedToast`, toast at **line 99**), fed by
+    `:192` (`loadFailed={saved.isError}`) and called at `:214`: it shows `strings.errors.generic` and never
+    receives or logs the error.
+- **Suggested fix** (your brief): the refresh after a save must not raise step 2's load-error toast. Show
+  the load toast only for the initial load, e.g. `isError && !data`, or only before the first successful
+  load. Log the real error (message, status, code) through `logger` in the query's error path. Show
+  "Driving licence saved". Check whether step 2's own query needs invalidating at all while 3/3 is showing:
+  it could be dropped from the post-save invalidation, or refetched only on focus. Don't make the
+  mutation wait on the refetch (fire-and-forget the invalidation).
+
+### ISS-02 · Book a Service: a lost response on the first insert lets the user create a second booking
+- **Severity:** High · **Type:** bug (data integrity) · **Blocks release:** recommended yes, unless the backend already de-duplicates
+- **How verified:** verified by tests only (BS-SUB-03).
+- **Repro:** step 4 → Submit. `service_bookings` is committed on the server, but the app gets a network
+  error or timeout. The user sees "No internet connection", taps Submit again.
+- **Expected:** one booking. **Actual:** two bookings (two `service_bookings` rows).
+- **Root cause:** `src/services/bookingService.ts:73-77` inserts without an idempotency key. The resumable
+  `submission.bookingId` (`useSubmitBooking.ts:49-50`) is only set from the response, so a lost response
+  restarts at call 1.
+- **Suggested fix:** send a client-generated booking id or idempotency key with call 1, backed by a unique
+  constraint or an RPC that returns the existing row. Or, after a network error on call 1, look up a
+  booking created in the last N minutes for the same vehicle + slot before retrying. Needs the backend
+  (§7, U-03).
+
+### ISS-03 · Same-tick double tap creates duplicates on Add Vehicle and Upload Documents
+- **Severity:** Medium · **Type:** bug · **Blocks release:** no
+- **How verified:**
+  - **Verified by tests only:** AV-SV-05 (two POSTs, two vehicles) and UD-UP-07 (two uploads, two RC rows).
+  - **Verified by tests only:** taps ≥ 50 ms apart are safe (AV-SV-04, UD-UP-05).
+  - **Inferred from code:** the DL step (`OnboardingStack.tsx:152, :223`) and the 3/3 documents step use
+    the same pattern.
+- **Repro:** fill a valid form, tap Save twice within one JS tick (very fast double tap, or a busy JS thread).
+- **Root cause:** the guards read render-time `isPending` (`AddVehicleScreen.tsx:105`;
+  `UploadDocumentsScreen.tsx:40, :87-99`). React Query publishes `isPending` on the next tick.
+  `useSubmitBooking` already solves this with an in-flight ref (`useSubmitBooking.ts:30-38`).
+- **Suggested fix:** add the same in-flight `useRef` guard to these saves.
+
+### ISS-04 · Driving Licence: a file name with a stray "%" fails with the generic message and no log
+- **Severity:** Medium · **Type:** bug · **Blocks release:** no
+- **How verified:** verified by tests only (UD-DL-03, UD-F-05).
+- **Repro:** 2/3 → pick a file whose URI contains `%` not followed by two hex digits
+  (e.g. `licence-100%.jpg`) → Next.
+- **Expected:** upload, or a specific message. **Actual:** "Something went wrong", no request, nothing logged.
+- **Root cause:** **`src/hooks/api/useProfileStep.ts:23`**, a raw `decodeURIComponent`. It throws `URIError`
+  inside `mutationFn` (`useDrivingLicenceStep.ts:69`), before `saveDrivingLicenceStep`'s try/catch and its
+  logging, so it falls through to `errorMessages.ts:191`. The vehicle-document path already uses a safe
+  decode (`uploadFile.ts:86-92`).
+- **Suggested fix:** use the safe decode in `localFileFromUri`. Keep the picker's `fileName` / `type`
+  (see ISS-11).
+
+### ISS-05 · Offline during a file upload shows "Something went wrong" instead of "No internet connection"
+- **Severity:** Medium · **Type:** bug (message) · **Blocks release:** no
+- **How verified:** verified by tests only (UD-UP-01). The storage-js behaviour was read in
+  `node_modules/@supabase/storage-js/dist/index.cjs:120-123, :332`.
+- **Repro:** My Documents → Upload documents → add an RC photo → go offline → Save.
+- **Root cause:** storage-js wraps the failed fetch in `StorageUnknownError` (no status), and
+  **`src/api/services/storage.service.ts:24`** defaults the status to 500 (`Number(e.statusCode) || 500`),
+  so the error is classified as "server". Affects every storage upload: vehicle documents, avatar, and the
+  DL (which then shows "couldn't upload").
+- **Suggested fix:** when the storage error has no status and its `originalError` is a fetch `TypeError`,
+  map it to `kind: 'network'`.
+
+### ISS-06 · Odometer: a pasted decimal or negative value is silently changed (12.5 → 125, -40 → 40)
+- **Severity:** Medium · **Type:** bug (data quality) · **Blocks release:** no
+- **How verified:** verified by tests only (BS-ODO-04, AV-OD-01). How likely it is on a real keyboard is
+  inferred: iOS number-pad has no "." or "-", so it needs a paste. Some Android keyboards show them.
+- **Root cause:** `src/store/bookingWizardStore.ts:93` (`replace(/[^\d]/g, '')`) and the Add Vehicle
+  odometer `onChangeText` (`digitsOnly`, `AddVehicleScreen.tsx` odometer field). Stripping happens before
+  validation, so the validator never sees the "." or "-".
+- **Suggested fix:** reject (keep unchanged) any input containing `.` or `-`, or truncate at the decimal
+  point, and show the existing "whole reading" error.
+
+### ISS-07 · Book a Service: Close during submit says "progress will be lost", but the booking still completes
+- **Severity:** Medium · **Type:** UX · **Blocks release:** no
+- **How verified:** verified by tests only (BS-SUB-05).
+- **Repro:** step 4 → Submit → while it spins, tap X → Leave.
+- **Actual:** dashboard, then when the request returns, Congratulations replaces it (`SlotPickupScreen.tsx:148-153`).
+- **Root cause:** Close / back stay enabled while `submitting`. The `beforeRemove` confirm
+  (`BookServiceNavigator.tsx:35-46`) only skips once `submission.bookingId` exists.
+- **Suggested fix:** while submitting, disable Close / back (or block `beforeRemove` silently). Alternatively
+  say "Your booking is being submitted" instead of "progress will be lost".
+
+### ISS-08 · Book a Service: no lead time, and a slot that has started can still be submitted
+- **Severity:** Medium · **Type:** bug / gap · **Blocks release:** no (backend should also reject)
+- **How verified:** verified by tests only for the rules (BS-SL-02, BS-SL-06). That the screen keeps
+  stale slots is **inferred from code** (`useBookingData.ts:54`: days are memoised on the schedule only;
+  `rules.ts:39-43` has no time check).
+- **Repro:** at 11:29 IST pick the 11:30 slot, wait, Submit at 11:45.
+- **Suggested fix:** recompute the slot days when the screen gains focus and just before submit, refuse a
+  started slot with a message, and agree a minimum lead time with the backend (§7, U-04).
+
+### ISS-09 · "Your profile is pending" counts expired documents as complete
+- **Severity:** Medium · **Type:** gap (product rule) · **Blocks release:** no
+- **How verified:** verified by tests only (PP-EXP-01/02, against control PP-EXP-00).
+- **Root cause:** `src/utils/profileCompletion.ts:57-58` checks the presence of a document, not its expiry.
+- **Suggested fix:** product decision (§7, U-06). If expired should not count, pass the expiry into
+  `getProfileCompletion` and treat expired as missing, with "Complete Now" going to the renewal screen.
+
+### ISS-10 · Add Vehicle: changing make keeps the previous variant's fuel and transmission
+- **Severity:** Low · **Type:** bug · **How verified:** verified by tests only (AV-MM-01) · **Blocks release:** no
+- **Root cause:** `AddVehicleScreen.tsx:189-193` resets model and variant, not `fuel` / `transmission`.
+  A later variant without fuel/transmission keeps the stale values.
+- **Suggested fix:** reset `fuel` and `transmission` with the make (and model).
+
+### ISS-11 · Driving Licence: the picked file's type and name are dropped; unknown extensions are uploaded as image/jpeg
+- **Severity:** Low · **Type:** bug · **How verified:** verified by tests only (UD-F-04) · **Blocks release:** no
+- **Root cause:** the form stores only the URI (`DrivingLicenceScreen.tsx:218`). `localFileFromUri`
+  (`useProfileStep.ts:22-25`) guesses the type from the extension and falls back to `image/jpeg`, which
+  also bypasses the `DL_MIME_TYPES` check (`drivingLicense.service.ts:54`).
+- **Suggested fix:** store `{ uri, type, name, size }` for the DL like the document cards, and validate with
+  `validateUpload` (type + size).
+
+### ISS-12 · Concern text: the 500 cut can split an emoji; voice text past 500 is cut silently
+- **Severity:** Low · **Type:** bug · **How verified:** verified by tests only (BS-CON-03/04) · **Blocks release:** no
+- **Root cause:** `bookingWizardStore.ts:97` `text.slice(0, 500)` (UTF-16 units).
+- **Suggested fix:** cut on code-point boundaries (`Array.from(text).slice(…)` or check for a trailing
+  high surrogate), and show "Some of what you said didn't fit" when voice text is truncated.
+
+### ISS-13 · Missing retry controls: Book a Service "previous reading" and Add Vehicle catalog
+- **Severity:** Low · **Type:** gap / UX · **How verified:** verified by tests only (BS-V-02, AV-MM-03) · **Blocks release:** no
+- **Root cause:** `ChooseVehicleScreen.tsx:140-141` shows the error text only; `AddVehicleScreen.tsx:186-187`
+  shows `catalogFailed` on the field with no refetch. Next / Save stay disabled with no way forward except
+  leaving.
+- **Suggested fix:** a "Retry" link calling `refetch()`, as the vehicle list and centre list already have.
+
+### ISS-14 · Driving Licence copy contradicts itself about PDF
+- **Severity:** Low · **Type:** UX copy · **How verified:** inferred from code · **Blocks release:** no
+- `strings.ts:534` hint "JPEG or PNG, up to 10 MB"; `strings.ts:555` / `:780` error "Upload a photo or PDF
+  of your licence". The DL sheet offers no PDF option (`DrivingLicenceScreen.tsx:212-224`, no `includeDocument`),
+  although the bucket accepts PDF (`drivingLicense.service.ts:12`).
+- **Suggested fix:** decide whether PDF is allowed; align the copy and the picker.
+
+### ISS-15 · Largest text sizes clip the text inside every input field
+- **Severity:** Medium (accessibility) · **Type:** bug · **Blocks release:** no
+- **How verified:** **verified on simulator** (SIM-09, `add-vehicle` at accessibility-XXXL).
+- **Repro:** Settings → Accessibility → Display & Text Size → Larger Text → maximum → open Add Vehicle (any form).
+- **Expected:** typed text and placeholders readable. **Actual:** they sit below the field's bottom edge and are clipped.
+- **Root cause:** `TextInput` in `src/components/TextField.tsx:116-140` has no `maxFontSizeMultiplier`
+  (only `AppText` caps at 1.3×, `AppText.tsx:16`), while the field height is fixed (`theme/spacing.ts:19`
+  `inputHeight: 56`, `:35` `inputHeightLight: 48`). The same likely applies to `SelectField` (inferred).
+- **Suggested fix:** pass `maxFontSizeMultiplier={1.3}` to the `TextInput` (and SelectField's value text),
+  matching AppText; or let the field grow (`minHeight` instead of `height`).
+
+### ISS-16 · Status bar / stepper polish
+- **Severity:** Low · **Type:** UX · **Blocks release:** no
+- **Status bar** (SIM-08): dark status-bar text over the dark purple headers in QA launches. **Verified on
+  simulator for QA launches only**; whether users see it in the real flow is unverified (manual M-X9).
+  Onboarding screens set no bar style and inherit the previous screen's (`LightScreen.tsx:46` sets dark):
+  **inferred from code**. Fix: set `light-content` on focus in `OnboardingLayout` / the auth screens.
+- **Stepper labels** (SIM-10): "Service Centre" and "Pickup & Date" touch at large text. **Verified on
+  simulator.** Fix: `numberOfLines={2}` + `textAlign: 'center'` with a fixed column width, or a smaller cap.
+- **Step 1 odometer error hidden until blur** (SIM-02): **verified on simulator.** Fix: show the error
+  once the user has typed as many digits as the previous reading.
+
+### ISS-17 · Phone input lag (Part 1): environment, not app code
+- **Severity:** Low (as an app issue) · **Type:** performance · **How verified:** app side verified by tests
+  only; host measurements taken on this machine; Release comparison pending (M-P1) · **Blocks release:** no
+- See §2. If Release on the simulator is also slow while the host is swapping, check on a real device
+  before changing code.
+
+---
+
+## 5. Gaps
+
+### Missing validation
+| # | Where | Gap | Ref | How verified |
+|---|---|---|---|---|
+| G-01 | Book a Service step 1 | No plausibility floor for a first reading (0 accepted) and no upper bound (999,999,999 km) | `odometer.ts:11-18` | tests only (BS-ODO-01/05) |
+| G-02 | Step 4 contact numbers | Any 10 digits accepted ("0000000000", "1234567890"); Indian mobiles start 6–9 | `rules.ts:6` | tests only (BS-PD-02) |
+| G-03 | Step 4 address | No maximum length | `rules.ts:46, :60` | tests only (BS-PD-03) |
+| G-04 | Add Vehicle plate | State code not checked ("ZZ…" valid) | `onboarding.ts:28` | tests only (AV-PL-10) |
+| G-05 | Add Vehicle year | Future month of the current year accepted | `AddVehicleScreen.tsx:92-93` | inferred from code |
+| G-06 | DL number | State code not checked; letters accepted in the year/serial part | `validation.ts:98-100` | tests only (UD-DLN-08/09) |
+| G-07 | Files | 0-byte files accepted; a picked photo with unknown size is never size-checked | `uploadFile.ts:60`, `imagePicker.ts:60` | tests only (UD-F-01, UD-P-02) |
+| G-08 | Prices | Negative price from the backend displayed as "₹-1,234" | `price.ts:9-13` | tests only (BS-CS-06) |
+| G-09 | Slots | No lead time / cut-off before a slot | `slots.ts:46` | tests only (BS-SL-02) |
+
+### Missing states / messages
+| # | Where | Gap | How verified |
+|---|---|---|---|
+| G-10 | Book a Service step 1 | No Retry when the previous reading fails (ISS-13) | tests only |
+| G-11 | Add Vehicle | No Retry when the catalog fails (ISS-13) | tests only |
+| G-12 | Concern | No message when voice text is cut at 500 (ISS-12) | tests only |
+| G-13 | Book a Service | No "slot no longer available" message at submit (ISS-08) | inferred from code |
+| G-14 | Uploads | No progress indicator beyond the button spinner (no %); no cancel | inferred from code (`FileUploadCard`, `PrimaryButton loading`) |
+| G-15 | Session expiry mid-flow | Book a Service / uploads show "Your session has expired" as a toast only; the redirect relies on Supabase `onAuthStateChange` → sign-out (`auth.store.ts`) | inferred from code |
+| G-16 | Tests | `documentAutofill.test.tsx` (and once `bookService.flow.test.tsx`) fail under memory pressure: they wait for a short-lived spinner. Give those waits a longer timeout or assert on the end state | tests only (2 full runs) |
+
+### Undocumented rules (now written down in this report)
+- Profile %: six equal items, mobile always done, expiry ignored, values 17–100 only (§3 B).
+- A document "counts" for 3/3 and the profile when it has a file (RC) or its required details
+  (`documents.schema.ts:46-51`: insurance policyNo + insurer, PUC certificateNo, FASTag fastagId).
+- Book a Service slots: IST, 7-day horizon, 1-hour slots, started slots hidden only when the schedule loads.
+
+### Missing tests (before this work)
+Odometer paste, emoji/voice boundary, lost-response duplicate, Close during submit, same-tick double taps,
+offline storage uploads, DL reload-after-save, DL `%` URIs, expired documents in the profile %, catalog and
+previous-reading failures. **All now covered by the files listed at the top.** Still missing: real-device
+camera / permissions / share sheet, Android, small screens, background/kill/restore (manual checklist).
+
+---
+
+## 6. Manual checklist
+
+Run on a **Release** build unless a step says Debug. Use a test account and fake data; don't paste real
+documents into bug reports.
+
+**M-P1 · Phone input (Part 1)**
+1. Quit Chrome / Figma to free RAM. `npx react-native run-ios --mode Release`.
+2. Sign In → tap the mobile field → type 10 digits quickly, then backspace them all.
+3. Repeat with Simulator → I/O → Keyboard → "Connect Hardware Keyboard" on and off.
+4. Repeat in Debug with Metro. Note in which build/setting the lag appears.
+
+**M-A · Book a Service**
+1. Each request type (Raise your concern / Custom service) × each mode (Pickup & Drop, Pickup only,
+   Drop only, Self) × Talk to Technician on/off → Submit → note the booking number on Congratulations.
+   *(Creates bookings: needs your approval on the demo backend. Otherwise use a staging backend.)*
+2. Concern → Speak → deny the microphone → message + typing still works. Allow → say nothing → "try again".
+3. Step 4 → "Use my current location": allow / deny / turn Location Services off / airplane mode (timeout).
+4. Paste a long address (2,000+ chars) → the layout doesn't break.
+5. Submit → immediately press the Home button (background) → return: the result is shown once.
+6. Submit → kill the app from the switcher during the spinner → reopen → check My Bookings for a duplicate
+   or half-made booking (needs the backend).
+7. Android: hardware Back on each step → step 1 asks "Leave booking?"; tab bar hidden throughout.
+8. Swipe-back on steps 2–4 goes back one step; on step 1 it's disabled.
+
+**M-C · Add Vehicle**
+1. Add a valid vehicle → it appears on the dashboard ("N Available"), My Vehicles, Book a Service step 1.
+2. Add the same plate again → "already registered".
+3. Same plate from a second test account → note the message (cross-user rule unverified).
+4. Save → kill the app during the spinner → reopen → check My Vehicles for a missing or duplicate vehicle.
+5. Android keyboard: try typing "." and "-" in Odometer → see ISS-06.
+
+**M-D · Upload Document / Driving Licence**
+1. DL: camera photo → Next; library photo → Next; (PDF isn't offered: ISS-14).
+2. Deny camera permission → the message + Settings; deny Photos → the message; "Limited photos" (iOS) → only
+   the chosen photos appear.
+3. Cancel the picker halfway → nothing changes.
+4. Library: a HEIC photo, a GIF, a screenshot PNG, a 12 MP photo, a > 10 MB photo → note each result.
+5. Files app: a PDF > 10 MB, a 0-byte PDF, a corrupt PDF → note each result (G-07).
+6. Upload → airplane mode mid-upload → message → turn network back on → Save again → one document only.
+7. Upload → press Back during the spinner → My Documents shows the new document after a pull-to-refresh.
+8. Viewer: open a document → pinch-zoom → leave it open > 5 min → it re-signs; airplane mode → error + Try again.
+9. Expired document → Upload / Add Manually shown; active → read-only.
+10. Reproduce the DL "Something went wrong" (Debug) and run the DevTools one-liner (U-01).
+
+**M-B · Profile %**
+1. New account: 17% → add photo 33% → email 50% → DL 67% → vehicle + document 83/100% (any order).
+2. At 100% → the banner is gone; remove the photo on My Profile → back to 83%.
+3. Pull to refresh on the dashboard after changing data on the web → the % updates.
+4. Log out → log in as another test user → no stale %.
+
+**M-X · Cross-cutting**
+1. iPhone SE (3rd gen) simulator and a 360×640 Android emulator (one at a time on this Mac): every screen
+   above → no clipped buttons; the footer button stays above the keyboard.
+2. Settings → Accessibility → Larger Text → the largest size → every form field (see X-03).
+3. Dark mode on → date pickers, alerts, action sheets, keyboard are readable over the light app (X-02).
+4. VoiceOver / TalkBack: each step's controls have names; radio cards announce selected state.
+5. Network Link Conditioner "3G" / "100% loss": loading and error states appear, no endless spinner.
+6. Leave the app in the background 30 min (token expiry) → resume mid-flow → save → session handling.
+7. Xcode → Debug → Simulate Memory Warning on each step → the app restores or restarts cleanly.
+8. Share Access share sheet (if used) opens and cancels cleanly.
+9. Sign in normally (no QA scenario) → dashboard and onboarding 2/3 in light appearance → the status-bar
+   text is white on the purple headers (SIM-08).
+
+---
+
+## 7. Unverified items and questions for the backend
+
+| # | Item | What's needed |
+|---|---|---|
+| U-01 | **The real error behind the DL "Something went wrong"** on the demo backend (ISS-01 mechanism is proven with mocks; the backend's actual reload failure isn't) | Your redacted DevTools one-liner output. If not available: stays a backend question. |
+| U-02 | Phone lag in a Release build | Your M-P1 run |
+| U-03 | Does the backend de-duplicate bookings, or accept an idempotency key / client id? Slot capacity rules (existing ask in `docs/qa/book-service-gaps.md` (c)3) | Backend answer; a real-backend check would **create bookings**: needs your approval |
+| U-04 | Minimum lead time before a slot; does the server reject started slots? | Backend answer |
+| U-05 | Are several rows per document type per vehicle allowed (ISS-03 created two RC rows in the mock)? Is there a unique constraint? | Backend answer |
+| U-06 | Should expired DL / documents count toward the profile % (ISS-09)? | Product decision |
+| U-07 | Same plate by another user: is `vehicle_number` unique globally (23505) or per owner? | Backend answer (mock only here) |
+| U-08 | Storage policy / 401 exact messages on the real bucket (mocked from storage-js shapes) | Backend answer |
+| U-09 | A DL preview is a 1-hour signed URL kept in form state; if the reload after 59 min produces a new URL, `toDrivingLicenceStepSave` (`useDrivingLicenceStep.ts:26`) would treat the old https URL as a new local file | inferred from code only: worth one test against the real expiry |
+| U-10 | Does `useLoadFailedToast` (Step 1) have the same post-save problem as ISS-01 (profile save → `profileStep` refetch fails)? | inferred from code: same shape (`OnboardingStack.tsx:138`) |
+
+**Real-backend checks I'd consider essential, not run (need your approval):** U-03 (one booking with a
+dropped connection, on staging if possible), U-05 (two RC rows for one vehicle), U-07 (same plate, two accounts).
+
+---
+
+## 8. Proposed fixes, in priority order (not applied)
+
+1. **ISS-01:** don't show step 2's load toast after a save; log query errors; show "Driving licence saved";
+   don't await the refetch; reconsider invalidating step 2's own query (`OnboardingStack.tsx:95-101, :214`;
+   `useDrivingLicenceStep.ts:70`). Check Step 1 for the same (U-10).
+2. **ISS-02:** idempotent booking creation (client id / RPC) with the backend.
+3. **ISS-03:** in-flight ref guard on Add Vehicle, Upload Documents, DL step and 3/3 saves.
+4. **ISS-05:** map storage fetch failures to `network`.
+5. **ISS-04 + ISS-11:** safe decode and keep the picked file's type/name/size on the DL path; validate with `validateUpload`.
+6. **ISS-06:** stop silently rewriting pasted odometer values.
+7. **ISS-07:** lock Close/back while submitting.
+8. **ISS-08:** re-check the slot at submit; agree a lead time.
+9. **ISS-13:** Retry links for the previous reading and the vehicle catalog.
+10. **ISS-09:** product decision on expired documents in the profile %.
+11. **ISS-10, ISS-12, ISS-14** and the gaps G-01..G-09 (validation polish).
+12. **ISS-15:** cap input font scaling or let fields grow. **ISS-16:** status bar on dark headers, stepper labels.
