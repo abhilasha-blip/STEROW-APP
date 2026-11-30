@@ -12,7 +12,8 @@ import AppText from '@/components/AppText';
 import { strings } from '@/constants/strings';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { GAP, HEADER_ROW, HERO_ROW, MAX_FONT_SCALE, PROFILE_OVERLAP, carBlockWidth, sidePadding } from '../layout';
-import { EASE_OUT, STAGGER, useEntrance, useLoop } from '../motion';
+import { STAGGER, useEntrance, useLoop } from '../motion';
+import { PulseRing } from './Effects';
 import Glow from './Glow';
 import HeroCar from './HeroCar';
 
@@ -27,16 +28,11 @@ const BellButton = memo(function BellButtonImpl({ unread, onPress }: { unread?: 
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const swing = useLoop(6000, { delay: 1200 });
-  const ripple = useLoop(2000, { delay: 500, easing: EASE_OUT });
   const swingStyle = useAnimatedStyle(() => {
     const k = swing.value / 0.12;
     const deg = k < 1 ? 14 * Math.sin(k * Math.PI * 4) * (1 - k) : 0;
     return { transform: [{ rotate: `${deg}deg` }] };
   });
-  const rippleStyle = useAnimatedStyle(() => ({
-    opacity: 0.7 * (1 - ripple.value),
-    transform: [{ scale: 1 + ripple.value * 1.6 }],
-  }));
   const hasUnread = !!unread && unread > 0;
   return (
     <Pressable
@@ -52,7 +48,7 @@ const BellButton = memo(function BellButtonImpl({ unread, onPress }: { unread?: 
       </Animated.View>
       {hasUnread && (
         <View style={styles.unread} pointerEvents="none">
-          <Animated.View style={[styles.unreadDot, rippleStyle]} />
+          <PulseRing size={8} duration={2000} delay={500} scaleTo={2.6} opacityFrom={0.7} style={styles.unreadDot} />
           <View style={styles.unreadDot} />
         </View>
       )}
@@ -64,14 +60,9 @@ const BellButton = memo(function BellButtonImpl({ unread, onPress }: { unread?: 
 const SosButton = memo(function SosButtonImpl({ onPress }: { onPress: () => void }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const pulse = useLoop(1800, { delay: 400, easing: EASE_OUT });
-  const ring = useAnimatedStyle(() => ({
-    opacity: 0.55 * (1 - pulse.value),
-    transform: [{ scale: 1 + pulse.value * 0.6 }],
-  }));
   return (
     <View style={styles.sosWrap}>
-      <Animated.View pointerEvents="none" style={[styles.sosRing, ring]} />
+      <PulseRing size={BUTTON} duration={1800} delay={400} scaleTo={1.6} opacityFrom={0.55} style={styles.sosRing} />
       <Pressable
         testID="dashboard-sos"
         onPress={onPress}
@@ -226,13 +217,7 @@ const makeStyles = ({ colors }: Theme) =>
       backgroundColor: colors.spotlight.lime,
     },
     sosWrap: { width: BUTTON, height: BUTTON },
-    sosRing: {
-      position: 'absolute',
-      width: BUTTON,
-      height: BUTTON,
-      borderRadius: BUTTON / 2,
-      backgroundColor: colors.spotlight.sos,
-    },
+    sosRing: { backgroundColor: colors.spotlight.sos },
     sos: { backgroundColor: colors.spotlight.sos, borderColor: colors.spotlight.sos },
     row: { flexDirection: 'row', alignItems: 'center', minHeight: HERO_ROW, marginTop: GAP, gap: GAP },
     textCol: { flex: 1, minWidth: 0, justifyContent: 'center' },

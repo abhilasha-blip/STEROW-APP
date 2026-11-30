@@ -43,7 +43,7 @@ function ProfilePendingBanner({ percent, onPress }: { percent: number; onPress: 
           </View>
         </View>
         <View style={styles.text}>
-          <AppText variant="spotTitle" color="spotlight.text" numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+          <AppText variant="spotTitle" color="spotlight.text" numberOfLines={2} maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {t.profilePending}
           </AppText>
           <AppText variant="spotCount" color="spotlight.muted" numberOfLines={1} maxFontSizeMultiplier={MAX_FONT_SCALE}>
