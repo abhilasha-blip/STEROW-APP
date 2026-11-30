@@ -21,6 +21,8 @@ import DashboardTile, { type DashboardTileProps } from '../dashboard/components/
 import HealthBanner from '../dashboard/components/HealthBanner';
 import ProfilePendingBanner from '../dashboard/components/ProfilePendingBanner';
 import QuickLinks, { type QuickLinkKey } from '../dashboard/components/QuickLinks';
+import PromoCarousel from '../dashboard/components/PromoCarousel';
+import { DASHBOARD_PROMOS, visiblePromos, type DashboardPromo } from '../dashboard/dashboardPromos';
 import TaskRow from '../dashboard/components/TaskRow';
 import VehicleCard from '../dashboard/components/VehicleCard';
 import PageGlows from '../dashboard/components/PageGlows';
@@ -147,6 +149,15 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
     [comingSoon],
   );
   const onViewAllLinks = React.useCallback(() => comingSoon(t.quickLinks.title), [comingSoon]);
+  // Promo slides: service slides exactly when the Book Service tile shows (booking access + the tile
+  // grid, i.e. not the no-vehicle state); Refer & Earn opens what the drawer's "Refer a Friend" opens.
+  const canBookService = access.canBook && (hasVehicle || data.loading);
+  const promos = React.useMemo(() => visiblePromos(DASHBOARD_PROMOS, { canBookService }), [canBookService]);
+  const onPromo = React.useCallback(
+    (promo: DashboardPromo) =>
+      promo.action === 'bookService' ? navigation.navigate('BookService') : comingSoon(strings.drawer.referFriend),
+    [navigation, comingSoon],
+  );
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     await queryClient.invalidateQueries({ predicate: q => q.queryKey.includes(uid ?? '') });
@@ -239,6 +250,11 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
             <View style={styles.section}>
               <QuickLinks side={side} onOpen={onQuickLink} onViewAll={onViewAllLinks} />
             </View>
+            {promos.length > 0 && (
+              <Enter delay={STAGGER.promos} style={styles.block}>
+                <PromoCarousel promos={promos} onOpen={onPromo} />
+              </Enter>
+            )}
           </View>
         </ScrollView>
         </View>

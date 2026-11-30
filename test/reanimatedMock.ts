@@ -36,6 +36,8 @@ export const useReducedMotion = () => false;
 export const cancelAnimation = () => undefined;
 // @react-navigation/drawer (react-native-drawer-layout).
 export const useDerivedValue = <T,>(factory: () => T) => ({ value: factory() });
+/** UI-thread reactions don't fire under Jest (e.g. the promo carousel's auto-advance). */
+export const useAnimatedReaction = () => undefined;
 export const useAnimatedProps = <T,>(factory: () => T): T => factory();
 export const runOnJS = <F,>(fn: F): F => fn;
 export const ReduceMotion = { System: 'system', Always: 'always', Never: 'never' } as const;

@@ -150,6 +150,7 @@ const makeStyles = ({ colors }: Theme) =>
       elevation: 4,
     },
     card: {
+      flexGrow: 1,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 16,

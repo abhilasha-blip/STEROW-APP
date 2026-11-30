@@ -103,4 +103,5 @@ export const STAGGER = {
   tileStep: 60,
   banner: 760,
   quickLinks: 860,
+  promos: 960,
 } as const;
