@@ -13,9 +13,11 @@ import { useTheme, useThemedStyles, type Theme } from '@/theme';
 const t = strings.bookService.success;
 
 /**
- * Congratulations (no Figma): a check in violet halos, the title, one line and EXACTLY two buttons. It sits
- * in the Home stack right above the dashboard (the flow's stack was replaced), so the back gesture and
- * Android back return to the Dashboard, never into the finished flow. No header back arrow.
+ * Congratulations (no Figma): a check in violet halos, the title, one line and EXACTLY two buttons ("Go
+ * to My Bookings", "Book another"). Still part of the flow: no tab bar, no drawer swipe, no swipe
+ * back, no header back arrow (MainNavigator / bookingFlow.ts). It sits in the Home stack right above the
+ * dashboard (the flow's stack was replaced), so Android back returns to the Dashboard, never into the
+ * finished flow. Leaving to My Bookings or the Dashboard brings the tab bar back.
  */
 export default function BookingSuccessScreen({ navigation, route }: HomeStackScreenProps<'BookingSuccess'>) {
   const { colors } = useTheme();
@@ -26,7 +28,6 @@ export default function BookingSuccessScreen({ navigation, route }: HomeStackScr
     <LightScreen
       testID="booking-success"
       title={strings.bookService.title}
-      aboveTabs
       scroll={false}
       footer={
         <View>

@@ -587,3 +587,115 @@ describe('Step 4 – "Use my current location"', () => {
     expect(disabled(SUBMIT)).toBe(false);
   });
 });
+
+/* ---------------------------------- full screen: no tabs, leave confirm ---------------------------------- */
+
+describe('Book a Service runs without the tab bar', () => {
+  let alert: jest.SpyInstance;
+  /** Presses a button of the last Alert by its label. */
+  const answer = async (label: string) => {
+    const buttons = alert.mock.calls.at(-1)[2] as { text: string; onPress?: () => void }[];
+    await act(async () => buttons.find(x => x.text === label)?.onPress?.());
+  };
+  beforeEach(() => {
+    alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => undefined);
+  });
+  afterEach(() => alert.mockRestore());
+
+  it('no tab bar on any step; Back on step 1 asks "Leave booking?" — Stay keeps the step, Leave returns to the dashboard with the tabs', async () => {
+    await openBookService();
+    expect(screen.queryByTestId('tab-bar')).toBeNull();
+    await step1();
+    expect(screen.queryByTestId('tab-bar')).toBeNull();
+    await step2Service();
+    expect(screen.queryByTestId('tab-bar')).toBeNull();
+    await step3();
+    expect(screen.queryByTestId('tab-bar')).toBeNull();
+    // Back between steps doesn't ask.
+    await fireEvent.press(screen.getByTestId('book-slot-back'));
+    await screen.findByTestId('book-centre');
+    await fireEvent.press(screen.getByTestId('book-centre-back'));
+    await fireEvent.press(await screen.findByTestId('book-services-back'));
+    await screen.findByTestId('book-vehicle');
+    expect(alert).not.toHaveBeenCalled();
+    // Leaving the flow does.
+    await fireEvent.press(screen.getByTestId('light-screen-back'));
+    expect(alert).toHaveBeenCalledWith(b.leaveTitle, b.leaveBody, expect.any(Array));
+    await answer(b.leaveStay);
+    expect(screen.getByTestId('book-vehicle')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('light-screen-back'));
+    await answer(b.leaveConfirm);
+    expect(await screen.findByTestId('dashboard')).toBeTruthy();
+    expect(screen.getByTestId('tab-bar')).toBeTruthy();
+  });
+
+  it('an untouched step 1 leaves without asking; once a vehicle is chosen, it asks', async () => {
+    await openBookService();
+    await fireEvent.press(screen.getByTestId('light-screen-back'));
+    expect(await screen.findByTestId('dashboard')).toBeTruthy();
+    expect(alert).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByTestId('tile-book-service'));
+    await fireEvent.press(await screen.findByTestId('book-vehicle-v-2'));
+    await fireEvent.press(screen.getByTestId('booking-close'));
+    expect(alert).toHaveBeenCalledWith(b.leaveTitle, b.leaveBody, expect.any(Array));
+  });
+
+  it('the only vehicle, picked automatically, is not a user choice: no confirm', async () => {
+    bookingBackend.bookableIds = ['v-1'];
+    await openBookService();
+    await waitFor(() => expect(screen.getByTestId('book-vehicle-v-1').props.accessibilityState).toMatchObject({ checked: true }));
+    await fireEvent.press(screen.getByTestId('booking-close'));
+    expect(await screen.findByTestId('dashboard')).toBeTruthy();
+    expect(alert).not.toHaveBeenCalled();
+  });
+
+  it('Close (X) on any step uses the same confirm', async () => {
+    await openBookService();
+    await step1();
+    await step2Service();
+    await fireEvent.press(screen.getByTestId('booking-close'));
+    expect(alert).toHaveBeenCalledWith(b.leaveTitle, b.leaveBody, expect.any(Array));
+    expect(alert.mock.calls[0][2].map((x: { text: string }) => x.text)).toEqual([b.leaveStay, b.leaveConfirm]);
+    await answer(b.leaveStay);
+    expect(screen.getByTestId('book-centre')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('booking-close'));
+    await answer(b.leaveConfirm);
+    expect(await screen.findByTestId('dashboard')).toBeTruthy();
+    expect(screen.getByTestId('tab-bar')).toBeTruthy();
+  });
+
+  it('success: no confirm, no tabs, no back / close, exactly "Go to My Bookings" and "Book another"; the tabs return on My Bookings', async () => {
+    await openBookService();
+    await step1();
+    await step2Service();
+    await step3();
+    await pickFirstSlot();
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    const success = await screen.findByTestId('booking-success');
+    expect(alert).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('tab-bar')).toBeNull();
+    expect(within(success).queryByTestId('light-screen-back')).toBeNull();
+    expect(within(success).queryByTestId('booking-close')).toBeNull();
+    expect(within(success).getAllByRole('button').map(n => n.props.testID)).toEqual(['booking-success-my-bookings', 'booking-success-book-another']);
+    expect(screen.getByTestId('booking-success-book-another')).toHaveTextContent(b.success.bookAnother);
+    await fireEvent.press(screen.getByTestId('booking-success-my-bookings'));
+    await screen.findByTestId('my-bookings');
+    expect(screen.getByTestId('tab-bar')).toBeTruthy();
+  });
+
+  it('"Book another" starts a fresh flow, still without tabs', async () => {
+    await openBookService();
+    await step1();
+    await step2Service();
+    await step3();
+    await pickFirstSlot();
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    await fireEvent.press(await screen.findByTestId('booking-success-book-another'));
+    expect(await screen.findByTestId('book-vehicle')).toBeTruthy();
+    expect(screen.queryByTestId('tab-bar')).toBeNull();
+  });
+});

@@ -23,12 +23,17 @@ export const TABS: Record<keyof TabParamList, { label: string; icon: React.FC<Sv
 
 /**
  * dashboard.svg tab bar: white, 1pt top border; the active tab has a 36pt violet circle with a white icon,
- * a SemiBold label and a 3pt violet bar above it; others are slate.
+ * a SemiBold label and a 3pt violet bar above it; others are slate. Not rendered at all when the focused
+ * tab's `tabBarStyle` says `display: 'none'` (Book a Service), so nothing is left to tap.
  */
-export default function TabBar({ state, navigation }: BottomTabBarProps) {
+export default function TabBar({ state, navigation, descriptors }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const focusedOptions = descriptors[state.routes[state.index].key]?.options;
+  if (StyleSheet.flatten(focusedOptions?.tabBarStyle)?.display === 'none') {
+    return null;
+  }
   return (
     <View testID="tab-bar" style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
       {state.routes.map((route, index) => {

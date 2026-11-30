@@ -20,6 +20,8 @@ export type Submission = { bookingId: string | null; bookingNo: string | null; p
 
 export type WizardValues = {
   vehicleId: string | null;
+  /** The vehicle was picked automatically (the only one), not by the user: it doesn't count as progress. */
+  vehiclePreselected: boolean;
   /** As typed (digits). */
   odometer: string;
   requestType: RequestType;
@@ -41,6 +43,8 @@ export type WizardValues = {
 
 type Actions = {
   setVehicle: (vehicleId: string) => void;
+  /** Step 1's automatic pick of the only vehicle (not a user choice). */
+  preselectVehicle: (vehicleId: string) => void;
   setOdometer: (text: string) => void;
   setRequestType: (type: RequestType) => void;
   toggleService: (id: string) => void;
@@ -61,6 +65,7 @@ export type WizardState = WizardValues & Actions;
 
 export const initialWizardValues: WizardValues = {
   vehicleId: null,
+  vehiclePreselected: false,
   odometer: '',
   requestType: 'concern',
   serviceIds: [],
@@ -82,7 +87,9 @@ const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter(
 
 export const useBookingWizardStore = create<WizardState>()((set, get) => ({
   ...initialWizardValues,
-  setVehicle: vehicleId => set(vehicleId === get().vehicleId ? {} : { vehicleId, odometer: '' }),
+  setVehicle: vehicleId =>
+    set(vehicleId === get().vehicleId ? { vehiclePreselected: false } : { vehicleId, odometer: '', vehiclePreselected: false }),
+  preselectVehicle: vehicleId => set(get().vehicleId ? {} : { vehicleId, odometer: '', vehiclePreselected: true }),
   setOdometer: odometer => set({ odometer: odometer.replace(/[^\d]/g, '') }),
   setRequestType: requestType => set({ requestType }),
   toggleService: id => set({ serviceIds: toggle(get().serviceIds, id) }),
@@ -110,11 +117,14 @@ export const useBookingWizardStore = create<WizardState>()((set, get) => ({
   reset: () => set(initialWizardValues),
 }));
 
-/** Something was chosen (leaving asks "Discard this booking?"). */
+/**
+ * The user chose or typed something (leaving asks "Leave booking?"). Step 1's automatic pick of the only
+ * vehicle doesn't count, so an untouched step 1 leaves without asking.
+ */
 export function isWizardDirty(v: WizardValues): boolean {
   const i = initialWizardValues;
   return (
-    v.vehicleId !== i.vehicleId ||
+    (v.vehicleId !== i.vehicleId && !v.vehiclePreselected) ||
     v.odometer !== i.odometer ||
     v.serviceIds.length > 0 ||
     v.concernText.trim() !== '' ||

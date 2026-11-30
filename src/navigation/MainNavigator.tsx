@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { createBottomTabNavigator, type BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { createDrawerNavigator, type DrawerContentComponentProps } from '@react-navigation/drawer';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
@@ -11,17 +11,20 @@ import DrawerContent from './DrawerContent';
 import TabBar, { TABS } from './TabBar';
 import type {
   DrawerParamList,
+  DrawerParamScreenProps,
   HomeStackParamList,
   HomeStackScreenProps,
   TabParamList,
   TabScreenProps,
 } from './types';
 import { strings } from '@/constants/strings';
+import { useNavigationState } from '@react-navigation/native';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/hooks/api/queryKeys';
 import { useAuthStore } from '@/store/auth.store';
 import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { homeScreens } from './homeScreens';
+import { isInBookingFlow } from './bookingFlow';
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
 const Tabs = createBottomTabNavigator<TabParamList>();
@@ -50,7 +53,11 @@ function AddVehicleRoute({ navigation, route }: HomeStackScreenProps<'AddVehicle
   );
 }
 
-/** The Home tab: the dashboard and the light screens opened from it or from the drawer (tabs stay). */
+/**
+ * The Home tab: the dashboard and the light screens opened from it or from the drawer (tabs stay, except
+ * in Book a Service: see bookingFlow.ts). The flow's screens can't be swiped away: leaving goes through
+ * the "Leave booking?" confirm (BookServiceNavigator) or the success screen's two buttons.
+ */
 function HomeStack() {
   const { colors } = useTheme();
   const screens = homeScreens();
@@ -71,8 +78,8 @@ function HomeStack() {
       <Home.Screen name="MyVehicles" component={screens.MyVehicles} />
       <Home.Screen name="AddVehicle" component={AddVehicleRoute} />
       <Home.Screen name="ComingSoon" component={ComingSoonRoute} />
-      <Home.Screen name="BookService" component={BookServiceNavigator} />
-      <Home.Screen name="BookingSuccess" component={screens.BookingSuccess} />
+      <Home.Screen name="BookService" component={BookServiceNavigator} options={NO_SWIPE_BACK} />
+      <Home.Screen name="BookingSuccess" component={screens.BookingSuccess} options={NO_SWIPE_BACK} />
       <Home.Screen name="MyBookings" component={screens.MyBookings} />
       <Home.Screen name="BookingDetail" component={screens.BookingDetail} />
     </Home.Navigator>
@@ -88,13 +95,31 @@ const RewardsTab = comingSoonTab('RewardsTab');
 const DealersTab = comingSoonTab('DealersTab');
 const HelpTab = comingSoonTab('HelpTab');
 
+const NO_SWIPE_BACK = { gestureEnabled: false, fullScreenGestureEnabled: false } as const;
+
+const HIDDEN_TAB_BAR = { tabBarStyle: { display: 'none' } } as const;
+
+/**
+ * Whether Book a Service is the focused screen under this navigator's own route. Read from the navigation
+ * state tree (route props passed to `options` don't carry the nested state in React Navigation 7). The
+ * selector returns a boolean, so this re-renders only when the flow is entered or left.
+ */
+const useBookingFlowFocused = () => useNavigationState(s => isInBookingFlow(s.routes[s.index ?? 0]));
+
 const renderTabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
 const renderDrawer = (props: DrawerContentComponentProps) => <DrawerContent {...props} />;
 
-function TabsNavigator() {
+function TabsNavigator({ navigation }: DrawerParamScreenProps<'Tabs'>) {
+  // No tab bar while Book a Service is on screen (TabBar honours `display: 'none'`), and no drawer
+  // edge-swipe either (it would also fight the disabled swipe-back). Read here, inside the drawer, so it
+  // works wherever MainNavigator is mounted.
+  const inBooking = useBookingFlowFocused();
+  useEffect(() => {
+    navigation.setOptions({ swipeEnabled: !inBooking });
+  }, [navigation, inBooking]);
   return (
     <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={renderTabBar}>
-      <Tabs.Screen name="HomeTab" component={HomeStack} />
+      <Tabs.Screen name="HomeTab" component={HomeStack} options={inBooking ? HIDDEN_TAB_BAR : undefined} />
       <Tabs.Screen name="ServicesTab" component={ServicesTab} />
       <Tabs.Screen name="RewardsTab" component={RewardsTab} />
       <Tabs.Screen name="DealersTab" component={DealersTab} />

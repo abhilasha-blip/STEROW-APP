@@ -1,9 +1,14 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, type PropsWithChildren } from 'react';
-import { Platform, ScrollView, Settings, StyleSheet, View, type HostInstance } from 'react-native';
+import { Platform, Pressable, ScrollView, Settings, StyleSheet, View, type HostInstance } from 'react-native';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import Close from '@/assets/icons/close.svg';
 import LightScreen from '@/components/LightScreen';
 import LinkButton from '@/components/LinkButton';
 import PrimaryButton from '@/components/PrimaryButton';
 import { strings } from '@/constants/strings';
+import type { HomeStackParamList } from '@/navigation/types';
+import { useTheme } from '@/theme';
 import BookingStepper from './BookingStepper';
 
 const t = strings.bookService;
@@ -54,8 +59,10 @@ function qaScrollTarget(): 'end' | number | null {
 }
 
 /**
- * One Book a Service step (step1–4.svg): light "Book a Service" header with back arrow, the stepper pinned
- * under it, scrolling content, then Next / Submit (pinned above the tabs) and the violet "Back" link.
+ * One Book a Service step (step1–4.svg): light "Book a Service" header with back arrow and a Close (X)
+ * that leaves the flow (through the same "Leave booking?" confirm as Back on step 1), the stepper pinned
+ * under it, scrolling content, then Next / Submit (pinned at the bottom: the flow has no tab bar) and the
+ * violet "Back" link.
  */
 export default function BookingLayout({
   step,
@@ -68,6 +75,17 @@ export default function BookingLayout({
   testID,
   children,
 }: Props) {
+  const { colors } = useTheme();
+  const navigation = useNavigation();
+  // The flow's route in the Home stack: removing it triggers the leave confirm (BookServiceNavigator).
+  const close = useCallback(() => {
+    const home = navigation.getParent<NativeStackNavigationProp<HomeStackParamList>>();
+    if (home?.canGoBack()) {
+      home.goBack();
+    } else {
+      home?.navigate('Home');
+    }
+  }, [navigation]);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   useEffect(() => {
     const target = qaScrollTarget();
@@ -107,7 +125,18 @@ export default function BookingLayout({
       testID={testID}
       title={t.title}
       onBack={onBack}
-      aboveTabs
+      headerRight={
+        <Pressable
+          testID="booking-close"
+          onPress={close}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel={t.closeA11y}
+          style={styles.close}
+        >
+          <Close width={24} height={24} color={colors.background.gradientEnd} />
+        </Pressable>
+      }
       scrollRef={scrollRef}
       subHeader={<BookingStepper current={step} />}
       footer={
@@ -133,4 +162,5 @@ export default function BookingLayout({
 
 const styles = StyleSheet.create({
   back: { alignSelf: 'center', marginTop: 4 },
+  close: { marginLeft: 12 },
 });

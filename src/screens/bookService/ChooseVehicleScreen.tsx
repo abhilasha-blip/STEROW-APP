@@ -30,7 +30,7 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
   const vehicles = useBookableVehicles();
   const vehicleId = useBookingWizardStore(s => s.vehicleId);
   const odometer = useBookingWizardStore(s => s.odometer);
-  const { setVehicle, setOdometer } = useBookingWizardStore.getState();
+  const { setVehicle, preselectVehicle, setOdometer } = useBookingWizardStore.getState();
   const list = React.useMemo(() => vehicles.data ?? [], [vehicles.data]);
   const selected = list.find(v => v.id === vehicleId) ?? null;
   const previous = useLatestOdometer(selected?.id ?? null);
@@ -40,9 +40,9 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
   // A single vehicle is preselected (the new one after "Add another vehicle" is set by that flow).
   useEffect(() => {
     if (!selected && list.length === 1) {
-      setVehicle(list[0].id);
+      preselectVehicle(list[0].id);
     }
-  }, [selected, list, setVehicle]);
+  }, [selected, list, preselectVehicle]);
 
   // A failed refetch keeps the last reading: use it whenever there is one.
   const loaded = previous.data !== undefined;
