@@ -11,13 +11,13 @@ beforeEach(resetAppState);
 afterEach(resetAppState);
 
 describe('navigation', () => {
-  it('a stored session at launch (onboarding done) opens the Dashboard with the first name and email', async () => {
+  it('a stored session at launch (onboarding done) opens the Dashboard with the first name (no email in the hero)', async () => {
     await getSupabase().auth.setSession(makeSession());
     __resetSupabaseForTests(); // simulate relaunch: same Keychain, new client
     await renderApp();
     expect(await screen.findByTestId('dashboard')).toBeTruthy();
     expect(await screen.findByText('Welcome Test!')).toBeTruthy(); // user_details.full_name "Test User"
-    expect(await screen.findByTestId('dashboard-email')).toHaveTextContent('test-user@sterow.test');
+    expect(screen.queryByTestId('dashboard-email')).toBeNull();
     expect(screen.getByTestId('tab-bar')).toBeTruthy();
   });
 
