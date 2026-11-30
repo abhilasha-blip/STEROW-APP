@@ -308,6 +308,7 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
               <AddressFields
                 testID="drop"
                 leg="drop"
+                withLocation
                 textError={shown('dropText') ? t.addressTooShort : undefined}
                 showPhoneError={showErrors}
               />

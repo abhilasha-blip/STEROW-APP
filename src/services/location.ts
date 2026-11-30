@@ -1,7 +1,10 @@
 import { PermissionsAndroid, Platform, Settings } from 'react-native';
 import type { LatLng } from '@/utils/booking/haversine';
 
-export type LocationResult = { status: 'granted'; coords: LatLng } | { status: 'denied' } | { status: 'unavailable' };
+export type LocationResult = { status: 'granted'; coords: LatLng } | { status: 'denied' } | { status: 'unavailable' } | { status: 'timeout' };
+
+/** The fix itself (getCurrentPosition) and the whole attempt, prompt excluded (the user may take a while). */
+export const POSITION_TIMEOUT_MS = 15_000;
 
 type GeoModule = {
   requestAuthorization: (success?: () => void, error?: (e: { code: number; message: string }) => void) => void;
@@ -22,12 +25,14 @@ function geo(): GeoModule | null {
   }
 }
 
-/** PERMISSION_DENIED from the W3C-style error. */
+/** PERMISSION_DENIED / TIMEOUT from the W3C-style error. */
 const DENIED = 1;
+const TIMEOUT = 3;
 
 /**
  * Asks for "when in use" location (iOS prompt / Android runtime permission) and reads one position.
- * Denied → "denied" (the UI says "Allow location access…"); anything else failing → "unavailable".
+ * Denied → "denied" (the UI says "Allow location access…"); no fix in time → "timeout"; anything else
+ * failing (Location Services off, no module) → "unavailable".
  */
 export async function getDeviceLocation(): Promise<LocationResult> {
   const qa = qaLocation();
@@ -49,13 +54,21 @@ export async function getDeviceLocation(): Promise<LocationResult> {
       return { status: 'denied' };
     }
   }
-  return new Promise<LocationResult>(resolve =>
+  // The native timeout covers the fix; ours also covers a module that never calls back.
+  return new Promise<LocationResult>(resolve => {
+    const guard = setTimeout(() => resolve({ status: 'timeout' }), POSITION_TIMEOUT_MS + 1_000);
     g.getCurrentPosition(
-      p => resolve({ status: 'granted', coords: { latitude: p.coords.latitude, longitude: p.coords.longitude } }),
-      e => resolve(e.code === DENIED ? { status: 'denied' } : { status: 'unavailable' }),
-      { enableHighAccuracy: false, timeout: 15_000, maximumAge: 60_000 },
-    ),
-  );
+      p => {
+        clearTimeout(guard);
+        resolve({ status: 'granted', coords: { latitude: p.coords.latitude, longitude: p.coords.longitude } });
+      },
+      e => {
+        clearTimeout(guard);
+        resolve(e.code === DENIED ? { status: 'denied' } : e.code === TIMEOUT ? { status: 'timeout' } : { status: 'unavailable' });
+      },
+      { enableHighAccuracy: false, timeout: POSITION_TIMEOUT_MS, maximumAge: 60_000 },
+    );
+  });
 }
 
 /** DEV ONLY (screenshots on a headless simulator, which can't answer the prompt): `-qaLocation granted|denied`. */

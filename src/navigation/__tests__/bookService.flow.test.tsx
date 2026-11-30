@@ -453,3 +453,137 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
     expect(seen[0].searchParams.get('components')).toBe('country:in');
   });
 });
+
+/* ------------------------------ "Use my current location" (pickup + drop) ------------------------------ */
+
+describe('Step 4 – "Use my current location"', () => {
+  const geo = () => require('@react-native-community/geolocation').default;
+  const GEOCODED = 'Plot 12, Kondapur, Hyderabad, Telangana 500084, India';
+  let geocodeCalls: URL[];
+  const withGeocoder = (status = 'OK') => {
+    __setPlacesKeyForTests('test-key');
+    server.use(
+      http.get(GOOGLE_PLACES.GEOCODE, ({ request }) => {
+        geocodeCalls.push(new URL(request.url));
+        return HttpResponse.json(status === 'OK' ? { status, results: [{ formatted_address: GEOCODED }] } : { status, error_message: 'nope' });
+      }),
+    );
+  };
+  beforeEach(() => {
+    geocodeCalls = [];
+  });
+
+  async function toStep4() {
+    await openBookService();
+    await step1();
+    await step2Service();
+    await step3();
+    await pickFirstSlot();
+  }
+
+  it('pickup: permission → position → reverse geocode → the editable Address; Submit enables exactly as for typing', async () => {
+    withGeocoder();
+    await toStep4();
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    expect(disabled(SUBMIT)).toBe(true);
+    await fireEvent.press(screen.getByTestId('pickup-current-location'));
+    await waitFor(() => expect(screen.getByTestId('pickup-text').props.value).toBe(GEOCODED));
+    expect(geocodeCalls[0].searchParams.get('latlng')).toBe('17.4486,78.3908');
+    expect(screen.queryByTestId(/^pickup-location-/)).toBeNull();
+    expect(disabled(SUBMIT)).toBe(false);
+    // Still editable, still validated like typing.
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kond');
+    expect(disabled(SUBMIT)).toBe(true);
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), GEOCODED);
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    expect(await screen.findByTestId('booking-success')).toBeTruthy();
+    const legs = bookingBackend.calls.find(c => c.table === 'booking_logistics')!.body as { leg: string; address_text: string }[];
+    expect(legs[0]).toMatchObject({ leg: 'pickup', address_text: GEOCODED });
+    // No coordinates are sent (the web sends none).
+    expect(JSON.stringify(legs)).not.toMatch(/"(lat|lng|latitude|longitude)"/);
+  });
+
+  it('the old bug: a position but no address (no Places key) → a clear message, the cursor in Address; typing then enables Submit', async () => {
+    __setPlacesKeyForTests(null);
+    await toStep4();
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    await fireEvent.press(screen.getByTestId('pickup-current-location'));
+    expect(await screen.findByTestId('pickup-location-noAddress')).toHaveTextContent(b.slot.locationNoAddress);
+    expect(screen.getByTestId('pickup-text').props.value).toBe('');
+    expect(disabled(SUBMIT)).toBe(true);
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
+    expect(disabled(SUBMIT)).toBe(false);
+  });
+
+  it('a Google error is the same "type it below" fallback, never a silent failure', async () => {
+    withGeocoder('REQUEST_DENIED');
+    await toStep4();
+    await fireEvent.press(screen.getByTestId('pickup-current-location'));
+    expect(await screen.findByTestId('pickup-location-noAddress')).toBeTruthy();
+    expect(screen.getByTestId('pickup-text').props.value).toBe('');
+  });
+
+  it('permission denied → message + "Open Settings"; manual entry still works', async () => {
+    withGeocoder();
+    geo().requestAuthorization.mockImplementationOnce((_ok: () => void, err: (e: { code: number }) => void) => err({ code: 1 }));
+    await toStep4();
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    await fireEvent.press(screen.getByTestId('pickup-current-location'));
+    expect(await screen.findByTestId('pickup-location-denied')).toHaveTextContent(b.slot.locationDenied, { exact: false });
+    expect(screen.getByTestId('pickup-location-settings')).toHaveTextContent(b.slot.openSettings);
+    expect(geocodeCalls).toHaveLength(0);
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
+    expect(disabled(SUBMIT)).toBe(false);
+  });
+
+  it('no fix in time → the timeout message', async () => {
+    withGeocoder();
+    geo().getCurrentPosition.mockImplementationOnce((_ok: unknown, err: (e: { code: number; message: string }) => void) => err({ code: 3, message: 'timeout' }));
+    await toStep4();
+    await fireEvent.press(screen.getByTestId('pickup-current-location'));
+    expect(await screen.findByTestId('pickup-location-timeout')).toHaveTextContent(b.slot.locationTimeout);
+  });
+
+  it('drop: its own "Use my current location" fills the drop Address and enables Submit', async () => {
+    withGeocoder();
+    await toStep4();
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Madhapur, Hyderabad');
+    expect(disabled(SUBMIT)).toBe(true);
+    await fireEvent.press(screen.getByTestId('drop-current-location'));
+    await waitFor(() => expect(screen.getByTestId('drop-text').props.value).toBe(GEOCODED));
+    // Contact number for the drop leg.
+    await fireEvent.changeText(screen.getByTestId('drop-phone'), '9876543210');
+    await waitFor(() => expect(disabled(SUBMIT)).toBe(false));
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    expect(await screen.findByTestId('booking-success')).toBeTruthy();
+    const legs = bookingBackend.calls.find(c => c.table === 'booking_logistics')!.body as { leg: string; address_text: string }[];
+    expect(legs).toEqual([
+      expect.objectContaining({ leg: 'pickup', address_text: 'Madhapur, Hyderabad' }),
+      expect.objectContaining({ leg: 'drop', address_text: GEOCODED, confirm_later: false }),
+    ]);
+  });
+
+  it('"Same as pickup" after a current-location pickup enables Submit and copies the located address', async () => {
+    withGeocoder();
+    await toStep4();
+    await fireEvent.press(screen.getByTestId('pickup-current-location'));
+    await waitFor(() => expect(screen.getByTestId('pickup-text').props.value).toBe(GEOCODED));
+    expect(disabled(SUBMIT)).toBe(true);
+    await fireEvent.press(screen.getByTestId('drop-same'));
+    expect(screen.queryByTestId('drop-text')).toBeNull();
+    expect(disabled(SUBMIT)).toBe(false);
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    expect(await screen.findByTestId('booking-success')).toBeTruthy();
+    const legs = bookingBackend.calls.find(c => c.table === 'booking_logistics')!.body as { leg: string; address_text: string }[];
+    expect(legs.map(l => l.address_text)).toEqual([GEOCODED, GEOCODED]);
+  });
+
+  it('"Confirm drop address after service completion" after a current-location pickup enables Submit', async () => {
+    withGeocoder();
+    await toStep4();
+    await fireEvent.press(screen.getByTestId('pickup-current-location'));
+    await waitFor(() => expect(screen.getByTestId('pickup-text').props.value).toBe(GEOCODED));
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    expect(disabled(SUBMIT)).toBe(false);
+  });
+});

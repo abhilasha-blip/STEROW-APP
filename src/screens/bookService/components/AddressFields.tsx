@@ -1,44 +1,24 @@
-import React, { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import React, { memo, useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import Pin from '@/assets/icons/book-service/pin.svg';
 import Search from '@/assets/icons/book-service/search.svg';
 import AppText from '@/components/AppText';
 import BufferedTextField, { type BufferedTextFieldHandle } from '@/components/BufferedTextField';
 import TextField from '@/components/TextField';
 import { strings } from '@/constants/strings';
-import { useDeviceLocation } from '@/hooks/booking/useDeviceLocation';
+import { patchLeg, useCurrentAddress, type AddressLeg, type CurrentAddressStatus } from '@/hooks/booking/useCurrentAddress';
 import { usePlacesSearch } from '@/hooks/booking/usePlacesSearch';
-import { placesService } from '@/services/placesService';
-import { useBookingWizardStore, type PickupState } from '@/store/bookingWizardStore';
+import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { contactDigits, isValidPhone, shouldCommitPhone } from '@/utils/booking/rules';
 import { useRevealOnFocus } from './BookingLayout';
 
 const t = strings.bookService.slot;
 
-export type AddressLeg = 'pickup' | 'drop';
-
-/** Writes one leg of the wizard (drop keeps only its text and phone; coordinates belong to pickup). */
-function patchLeg(leg: AddressLeg, patch: Partial<PickupState>) {
-  const s = useBookingWizardStore.getState();
-  if (leg === 'pickup') {
-    s.setPickup(patch);
-    return;
-  }
-  const drop: { text?: string; phone?: string } = {};
-  if (patch.text !== undefined) {
-    drop.text = patch.text;
-  }
-  if (patch.phone !== undefined) {
-    drop.phone = patch.phone;
-  }
-  s.setDrop(drop);
-}
-
 type Props = {
   testID: string;
   leg: AddressLeg;
-  /** Places search + "Use my current location" (pickup); drop has the textarea and phone only. */
+  /** Places search (with a key) + "Use my current location" above the textarea. */
   withLocation?: boolean;
   disabled?: boolean;
   textError?: string;
@@ -46,10 +26,22 @@ type Props = {
   showPhoneError?: boolean;
 };
 
+export type { AddressLeg };
+
+/** The message under "Use my current location" for each failed attempt (null: nothing to say). */
+const LOCATION_MESSAGE: Partial<Record<CurrentAddressStatus, string>> = {
+  denied: t.locationDenied,
+  unavailable: t.locationUnavailable,
+  timeout: t.locationTimeout,
+  noAddress: t.locationNoAddress,
+};
+
 /**
- * An address block (web step 4): "Search your location…" (Google Places; hidden without a key), "Use my
- * current location", the Address textarea (filled by a pick, always editable) and the Contact number.
- * Coordinates are kept in the wizard but not sent (the web sends none).
+ * An address block (web step 4), the same for pickup and drop: "Search your location…" (Google Places;
+ * hidden without a key), "Use my current location" (loading, then the address in the textarea, or a
+ * message and the textarea focused for manual entry), the Address textarea (always editable) and the
+ * Contact number. Every fill goes through patchLeg, so validation and Submit behave as for typing.
+ * Coordinates are kept for pickup but not sent (the web sends none).
  *
  * Performance: the block reads and writes its own leg of the wizard store, so the step does not subscribe
  * to the typed text. The textarea and the contact number are separate components; typing re-renders at
@@ -59,27 +51,18 @@ function AddressFields({ testID, leg, withLocation = false, disabled = false, te
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const places = usePlacesSearch();
-  const location = useDeviceLocation();
-  const [resolving, setResolving] = useState(false);
+  const location = useCurrentAddress(leg);
+  const areaRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const useCurrent = async () => {
-    const coords = await location.locate();
-    if (!coords) {
-      return;
-    }
-    patchLeg(leg, { lat: coords.latitude, lng: coords.longitude, placeId: null });
-    setResolving(true);
-    try {
-      const line = await placesService.reverseGeocode(coords.latitude, coords.longitude);
-      if (line) {
-        patchLeg(leg, { text: line });
-      }
-    } catch {
-      // Keep the coordinates; the user types the address.
-    } finally {
-      setResolving(false);
+    const result = await location.locate();
+    if (result === 'noAddress' || result === 'unavailable' || result === 'timeout') {
+      // The fallback is manual entry: put the cursor in the textarea. (Denied keeps the keyboard down so
+      // "Open Settings" stays in view; the textarea is right below it.)
+      areaRef.current?.focus();
     }
   };
+  const message = LOCATION_MESSAGE[location.status];
 
   return (
     <View testID={testID}>
@@ -124,27 +107,38 @@ function AddressFields({ testID, leg, withLocation = false, disabled = false, te
         <Pressable
           testID={`${testID}-current-location`}
           onPress={useCurrent}
-          disabled={location.status === 'locating' || resolving}
+          disabled={location.busy}
           accessibilityRole="button"
+          accessibilityLabel={t.useCurrentLocation}
+          accessibilityState={{ busy: location.busy, disabled: location.busy }}
           style={({ pressed }) => [styles.current, pressed && styles.pressed]}
         >
-          {location.status === 'locating' || resolving ? (
-            <ActivityIndicator size="small" color={colors.booking.link} />
+          {location.busy ? (
+            <ActivityIndicator testID={`${testID}-locating`} size="small" color={colors.booking.link} />
           ) : (
             <Pin width={18} height={18} color={colors.booking.link} />
           )}
           <AppText variant="linkSmall" color="booking.link">
-            {location.status === 'locating' ? t.locating : t.useCurrentLocation}
+            {location.status === 'locating' ? t.locating : location.status === 'resolving' ? t.resolvingAddress : t.useCurrentLocation}
           </AppText>
         </Pressable>
       )}
-      {withLocation && location.status === 'denied' && (
-        <AppText testID={`${testID}-location-denied`} variant="hint" color="booking.subtitle">
-          {t.locationDenied}
-        </AppText>
+      {withLocation && !!message && (
+        <View testID={`${testID}-location-${location.status}`} style={styles.locationMessage}>
+          <AppText variant="hint" color="status.errorOnLight" accessibilityLiveRegion="polite">
+            {message}
+          </AppText>
+          {location.status === 'denied' && (
+            <Pressable testID={`${testID}-location-settings`} onPress={() => Linking.openSettings()} hitSlop={8} accessibilityRole="button">
+              <AppText variant="linkSmall" color="booking.link">
+                {t.openSettings}
+              </AppText>
+            </Pressable>
+          )}
+        </View>
       )}
 
-      <AddressTextArea testID={testID} leg={leg} disabled={disabled} error={textError} />
+      <AddressTextArea testID={testID} leg={leg} disabled={disabled} error={textError} inputRef={areaRef} />
 
       <ContactPhoneField testID={`${testID}-phone`} leg={leg} disabled={disabled} forceError={showPhoneError} />
     </View>
@@ -154,11 +148,24 @@ function AddressFields({ testID, leg, withLocation = false, disabled = false, te
 export default memo(AddressFields);
 
 /** The Address textarea: only this re-renders while the address is typed (the step doesn't). */
-const AddressTextArea = memo(function AddressTextAreaInner({ testID, leg, disabled, error }: { testID: string; leg: AddressLeg; disabled: boolean; error?: string }) {
+const AddressTextArea = memo(function AddressTextAreaInner({
+  testID,
+  leg,
+  disabled,
+  error,
+  inputRef,
+}: {
+  testID: string;
+  leg: AddressLeg;
+  disabled: boolean;
+  error?: string;
+  /** The block focuses it when "Use my current location" falls back to manual entry. */
+  inputRef: RefObject<React.ComponentRef<typeof TextInput> | null>;
+}) {
   const { colors, typography } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const reveal = useRevealOnFocus();
-  const ref = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const ref = inputRef;
   const text = useBookingWizardStore(s => s[leg].text);
   return (
     <>
@@ -266,6 +273,7 @@ const makeStyles = ({ colors, radius }: Theme) =>
     suggestionText: { flex: 1 },
     current: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 40, alignSelf: 'flex-start' },
     pressed: { opacity: 0.8 },
+    locationMessage: { gap: 4, marginBottom: 4 },
     label: { marginTop: 12, marginBottom: 6 },
     area: {
       minHeight: 88,

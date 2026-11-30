@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { getDeviceLocation } from '@/services/location';
 import type { LatLng } from '@/utils/booking/haversine';
 
-export type DeviceLocationState = { status: 'idle' | 'locating' | 'granted' | 'denied' | 'unavailable'; coords: LatLng | null };
+export type DeviceLocationState = { status: 'idle' | 'locating' | 'granted' | 'denied' | 'unavailable' | 'timeout'; coords: LatLng | null };
 
 /** "My Location" / "Use my current location": asks once per tap; denied keeps the previous behaviour. */
 export function useDeviceLocation() {
