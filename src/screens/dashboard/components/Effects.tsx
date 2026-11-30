@@ -2,7 +2,7 @@ import React, { memo, type ReactNode } from 'react';
 import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { interpolate, useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { EASE_IN_OUT, EASE_OUT, useLoop } from '../motion';
+import { EASE_IN_OUT, EASE_OUT, useEntrance, useLoop } from '../motion';
 
 /**
  * A soft shine band sweeping left → right across its (overflow-hidden) parent, then resting until the
@@ -82,6 +82,20 @@ export const PulseRing = memo(function PulseRingImpl({
       style={[styles.ring, { width: size, height: size, borderRadius: size / 2 }, style, anim]}
     />
   );
+});
+
+/** Fade + rise children in once (the dashboard entrance) after `delay` ms. */
+export const Enter = memo(function EnterImpl({
+  delay,
+  style,
+  children,
+}: {
+  delay: number;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}) {
+  const enter = useEntrance(delay);
+  return <Animated.View style={[style, enter]}>{children}</Animated.View>;
 });
 
 const styles = StyleSheet.create({

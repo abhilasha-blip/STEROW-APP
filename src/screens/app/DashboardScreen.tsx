@@ -25,7 +25,8 @@ import TaskRow from '../dashboard/components/TaskRow';
 import VehicleCard from '../dashboard/components/VehicleCard';
 import PageGlows from '../dashboard/components/PageGlows';
 import { GAP, PROFILE_OVERLAP, sidePadding, tileWidth } from '../dashboard/layout';
-import { MotionProvider } from '../dashboard/motion';
+import { MotionProvider, STAGGER } from '../dashboard/motion';
+import { Enter } from '../dashboard/components/Effects';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/auth.store';
 
@@ -187,14 +188,16 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
             )}
 
             {!hasVehicle && (
-              <VehicleCard
-                testID="vehicle-placeholder"
-                style={[styles.block, styles.placeholder]}
-                placeholder
-                title={t.noVehicleTitle}
-                subtitle={t.noVehicleSubtitle}
-                onPress={() => navigation.navigate('AddVehicle')}
-              />
+              <Enter delay={STAGGER.tiles} style={styles.block}>
+                <VehicleCard
+                  testID="vehicle-placeholder"
+                  style={styles.placeholder}
+                  placeholder
+                  title={t.noVehicleTitle}
+                  subtitle={t.noVehicleSubtitle}
+                  onPress={() => navigation.navigate('AddVehicle')}
+                />
+              </Enter>
             )}
 
             {hasVehicle || data.loading ? (
@@ -204,29 +207,31 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
                 ))}
               </View>
             ) : (
-              <View testID="dashboard-tasks" style={styles.tasks}>
-                <TaskRow
-                  testID="task-service-history"
-                  icon={Wrench}
-                  title={t.tasks.serviceHistory}
-                  subtitle={t.tasks.serviceHistorySubtitle}
-                  onPress={() => comingSoon(t.tasks.serviceHistory)}
-                />
-                <TaskRow
-                  testID="task-documents"
-                  icon={Folder}
-                  title={t.tasks.documents}
-                  subtitle={t.tasks.documentsSubtitle}
-                  onPress={() => navigation.navigate('MyDocuments')}
-                />
-                <TaskRow
-                  testID="task-drivers"
-                  icon={Driver}
-                  title={t.tasks.drivers}
-                  subtitle={t.tasks.driversSubtitle}
-                  onPress={() => navigation.navigate('ShareAccess')}
-                />
-              </View>
+              <Enter delay={STAGGER.tiles + STAGGER.tileStep}>
+                <View testID="dashboard-tasks" style={styles.tasks}>
+                  <TaskRow
+                    testID="task-service-history"
+                    icon={Wrench}
+                    title={t.tasks.serviceHistory}
+                    subtitle={t.tasks.serviceHistorySubtitle}
+                    onPress={() => comingSoon(t.tasks.serviceHistory)}
+                  />
+                  <TaskRow
+                    testID="task-documents"
+                    icon={Folder}
+                    title={t.tasks.documents}
+                    subtitle={t.tasks.documentsSubtitle}
+                    onPress={() => navigation.navigate('MyDocuments')}
+                  />
+                  <TaskRow
+                    testID="task-drivers"
+                    icon={Driver}
+                    title={t.tasks.drivers}
+                    subtitle={t.tasks.driversSubtitle}
+                    onPress={() => navigation.navigate('ShareAccess')}
+                  />
+                </View>
+              </Enter>
             )}
 
             <View style={styles.block}>
