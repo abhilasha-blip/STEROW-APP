@@ -173,6 +173,28 @@ export const variants = {
   badge: v(fontFamily.medium, 11, 14),
   /** Congratulations title. */
   successTitle: v(fontFamily.semiBold, 24, 30),
+
+  // Dashboard "P · Spotlight v2" (Sora in the design; the app font stands in).
+  /** "Welcome John!" in the hero. */
+  heroWelcome: v(fontFamily.bold, 28, 34, -0.5),
+  /** The email under it. */
+  heroEmail: v(fontFamily.regular, 13, 18),
+  /** "Your profile is pending", banner button labels. */
+  spotTitle: v(fontFamily.bold, 14, 18),
+  /** Tile names, quick link labels, tab labels' base. */
+  spotName: v(fontFamily.semiBold, 14, 18),
+  /** Tile counts, pill text, "83% complete". */
+  spotCount: v(fontFamily.semiBold, 11, 14),
+  /** "Complete", "Check Now", "View all". */
+  spotButton: v(fontFamily.semiBold, 13, 16),
+  /** Health banner title. */
+  spotBannerTitle: v(fontFamily.bold, 20, 25),
+  /** Health banner body. */
+  spotBody: v(fontFamily.regular, 12, 16),
+  /** "Quick Links". */
+  spotSection: v(fontFamily.bold, 18, 22),
+  /** Floating tab bar labels. */
+  spotTab: v(fontFamily.semiBold, 10, 13),
 } as const;
 
 export type TypographyVariant = keyof typeof variants;

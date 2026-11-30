@@ -88,9 +88,17 @@ export const strings = {
     welcome: (firstName: string) => (firstName ? `Welcome ${firstName}!` : 'Welcome!'),
     menuA11y: 'Open menu',
     notificationsA11y: 'Notifications',
+    /** Bell label with an unread count (no notifications API yet: the plain label is used). */
+    notificationsUnreadA11y: (n: number) => `Notifications, ${n} new`,
     sosA11y: 'SOS emergency help',
     carouselA11y: (i: number, n: number) => `Vehicle ${i} of ${n}`,
-    profilePending: 'Your Profile info pending',
+    /** Hero car (opens My Vehicles). */
+    vehicleA11y: (name: string, number: string) => `${name}, ${number}. Open My Vehicles`,
+    /** Hero vehicle pill. */
+    vehiclePillA11y: (name: string, i: number, n: number) => `${name}, vehicle ${i} of ${n}. Show next vehicle`,
+    profilePending: 'Your profile is pending',
+    profilePercent: (p: number) => `${p}% complete`,
+    complete: 'Complete',
     completeNow: 'Complete Now',
     profilePendingA11y: (p: number) => `Your profile info is pending, ${p}% complete. Complete now`,
     noVehicleTitle: 'No vehicle added',

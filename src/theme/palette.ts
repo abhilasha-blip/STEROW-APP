@@ -101,6 +101,41 @@ export const palette = {
   /** Vehicle numbers, service-row subtitles, centre addresses. */
   grey550: '#868686',
 
+  // Dashboard "P · Spotlight v2" (2026-11-30).
+  /** Hero gradient start; also the dark text colour on the light page. */
+  night950: '#14122B',
+  night900: '#1B1747',
+  night800: '#2B1F6E',
+  /** Hero glows. */
+  glowViolet: '#5B3FD9',
+  glowBlue: '#2E6BFF',
+  /** Page background and its glows. */
+  lilac50: '#F4F2FF',
+  glowSky: '#9FD0FF',
+  glowLime: '#D6F26B',
+  /** Email under "Welcome". */
+  lilac300: '#B9B5F5',
+  /** Secondary text on the light page. */
+  dusk600: '#4B4872',
+  /** Accent tint (Book Service bubble, accent-soft). */
+  violet100: '#ECE8FF',
+  lime350: '#C8F031',
+  orange350: '#FF9A2E',
+  red650: '#D8392E',
+  red450: '#FF5A4F',
+  amber100: '#FFE9CC',
+  amber700: '#B45F00',
+  /** Tile icon bubbles: tint / icon. */
+  periwinkle100: '#E6ECFF',
+  periwinkle700: '#3B4BD6',
+  indigo100: '#E3E6FF',
+  indigo800: '#2A2F8F',
+  purple100: '#F1E8FF',
+  purple600: '#8A4DEB',
+  sky100: '#E1F0FF',
+  blue700: '#1F5FC7',
+  rose100: '#FFE3E0',
+
   white,
   black,
   red400: '#FF6B6B',
