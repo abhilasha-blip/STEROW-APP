@@ -198,7 +198,6 @@ export const colors = {
     heroGlowViolet: palette.glowViolet,
     heroGlowBlue: palette.glowBlue,
     onHero: palette.white,
-    heroMuted: palette.lilac300,
     heroButton: alpha(palette.white, 0.1),
     heroButtonBorder: alpha(palette.white, 0.2),
     /** Page glows behind the content. */

@@ -6,9 +6,10 @@ import { useThemedStyles, type Theme } from '@/theme';
 import { MAX_FONT_SCALE } from '../layout';
 
 const t = strings.dashboard;
-/** Visual height; the touch target is 44. */
+/** Visual height; the zone is 32 and the hit slop takes the touch target to 44. */
 const PILL_H = 26;
-const TOUCH = 44;
+const ZONE = 32;
+const SLOP = { top: 6, bottom: 6, left: 4, right: 4 };
 const NAME_W = 70;
 
 /** Hero vehicle pill: current vehicle name (ellipsised) + page dots (active one lime and wider). Tap → next. */
@@ -32,6 +33,7 @@ function VehiclePill({
       onPress={onNext}
       accessibilityRole="button"
       accessibilityLabel={t.vehiclePillA11y(name, index + 1, count)}
+      hitSlop={SLOP}
       style={styles.touch}
     >
       <View style={[styles.pill, { maxWidth }]}>
@@ -60,7 +62,7 @@ export default memo(VehiclePill);
 
 const makeStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    touch: { height: TOUCH, alignItems: 'center', justifyContent: 'center' },
+    touch: { height: ZONE, alignItems: 'center', justifyContent: 'center' },
     pill: {
       height: PILL_H,
       flexDirection: 'row',

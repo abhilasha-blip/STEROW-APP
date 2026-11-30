@@ -1,5 +1,5 @@
 import React, { memo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 import type { SvgProps } from 'react-native-svg';
 import ArrowRight from '@/assets/icons/arrow-right.svg';
@@ -25,12 +25,15 @@ const LINKS: { key: QuickLinkKey; icon: React.FC<SvgProps>; disabled?: boolean }
   { key: 'driverCommunity', icon: Driver },
 ];
 
-const CARD_W = 150;
-const CARD_H = 112;
+const CARD_H = 96;
+/** The 4th card peeks in this much, so it's clear the row scrolls. */
+const PEEK = 28;
+/** Three cards always fit on screen (plus the peek): never fixed widths. */
+export const cardWidth = (screen: number, side: number) => Math.floor((screen - side - 2 * GAP - PEEK) / 3);
 
 /**
  * Spotlight v2 "Quick Links" (same links and routes as before): a 44pt header row with "View all >" and a
- * horizontal row of 150×112 cards that snaps card by card. Bleeds to the screen edges (`side` = the
+ * horizontal row of cards sized so three fit on screen with the 4th peeking, snapping card by card. Bleeds to the screen edges (`side` = the
  * page's side padding, so the first card lines up with the content).
  */
 function QuickLinks({
@@ -45,6 +48,8 @@ function QuickLinks({
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const enter = useEntrance(STAGGER.quickLinks);
+  const { width } = useWindowDimensions();
+  const cardW = cardWidth(width, side);
   const c = colors.spotlight;
   return (
     <Animated.View style={enter}>
@@ -70,13 +75,13 @@ function QuickLinks({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        snapToInterval={CARD_W + GAP}
+        snapToInterval={cardW + GAP}
         decelerationRate="fast"
         style={{ marginHorizontal: -side }}
         contentContainerStyle={[styles.row, { paddingHorizontal: side }]}
       >
         {LINKS.map(({ key, icon: Icon, disabled }) => (
-          <View key={key} style={styles.shadow}>
+          <View key={key} style={[styles.shadow, { width: cardW }]}>
             <Pressable
               testID={`quick-link-${key}`}
               disabled={disabled}
@@ -91,9 +96,11 @@ function QuickLinks({
                 <Icon width={20} height={20} color={disabled ? c.tileDisabled : c.accent} />
               </View>
               <AppText
-                variant="spotName"
+                variant="spotLink"
                 color={disabled ? 'spotlight.tileDisabled' : 'spotlight.text'}
                 numberOfLines={2}
+                adjustsFontSizeToFit
+                minimumFontScale={0.85}
                 maxFontSizeMultiplier={MAX_FONT_SCALE}
               >
                 {t[key]}
@@ -114,7 +121,6 @@ const makeStyles = ({ colors }: Theme) =>
     viewAll: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 12 },
     row: { gap: GAP, paddingTop: 4, paddingBottom: 12 },
     shadow: {
-      width: CARD_W,
       borderRadius: 22,
       backgroundColor: colors.spotlight.card,
       shadowColor: colors.spotlight.shadow,
@@ -125,7 +131,7 @@ const makeStyles = ({ colors }: Theme) =>
     },
     card: {
       minHeight: CARD_H,
-      padding: 16,
+      padding: 12,
       justifyContent: 'space-between',
       borderRadius: 22,
       overflow: 'hidden',

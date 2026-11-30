@@ -28,10 +28,9 @@ export const TABS: Record<keyof TabParamList, { label: string; icon: React.FC<Sv
   HelpTab: { label: strings.tabs.help, icon: Headset },
 };
 
-/** Floating pill: 70 high, 16pt side margins, safe-area bottom + 20 below it. */
+/** Floating pill: 70 high, 16pt side margins, sitting right on the safe-area bottom (no extra gap). */
 export const TAB_BAR_HEIGHT = 70;
 const SIDE = 16;
-const BOTTOM_GAP = 20;
 const PAD = 6;
 /** The accent pill: 7pt inside the bar vertically, 3pt inside its tab horizontally. */
 const INDICATOR_INSET = 7;
@@ -137,7 +136,7 @@ export default function TabBar({ state, navigation, descriptors }: BottomTabBarP
     return null;
   }
   return (
-    <View testID="tab-bar" style={[styles.bar, { paddingBottom: insets.bottom + BOTTOM_GAP }]}>
+    <View testID="tab-bar" style={[styles.bar, { paddingBottom: insets.bottom }]}>
       <View style={styles.pill} onLayout={onLayout}>
         {tabW > 0 && (
           <Animated.View

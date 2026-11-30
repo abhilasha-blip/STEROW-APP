@@ -24,8 +24,8 @@ export const ECG_LENGTH = Math.ceil(
 const ECG_W = 100;
 const ECG_H = 40;
 /** The graphic column: up to 112pt, 30% of the card on narrow phones (the text + button keep the rest). */
-const GRAPHIC_MAX = 112;
-const CTA_H = 44;
+const GRAPHIC_MAX = 100;
+const CTA_H = 40;
 
 /** The line draws in, then out from its start (one dash of the full length sliding by: dash offset only). */
 const EcgLine = memo(function EcgLineImpl({ width, color, track }: { width: number; color: string; track: string }) {
@@ -51,7 +51,7 @@ const EcgLine = memo(function EcgLineImpl({ width, color, track }: { width: numb
 
 /**
  * Spotlight v2 "Check your vehicle health" banner (same text and route as before): navy card (r26, ≥176pt),
- * text + lime "Check Now" (44pt, shine, nudging arrow) on the left; on the right, in its own column, two
+ * text + lime "Check Now" (40pt; the whole card is the touch target) on the left; on the right, in its own column, two
  * radar rings and the ECG line. TODO(backend): no health score API yet, so `percent` is null and no score
  * or "Healthy" label is shown (never a made-up score).
  */
@@ -124,24 +124,25 @@ const makeStyles = ({ colors }: Theme) =>
       elevation: 5,
     },
     banner: {
-      minHeight: 176,
+      minHeight: 136,
       borderRadius: 26,
       overflow: 'hidden',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      padding: 20,
+      paddingHorizontal: 18,
+      paddingVertical: 16,
       backgroundColor: colors.spotlight.navy,
     },
     text: { flex: 1, minWidth: 0 },
-    body: { marginTop: 6 },
+    body: { marginTop: 4 },
     cta: {
       alignSelf: 'flex-start',
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
       minHeight: CTA_H,
-      marginTop: 14,
+      marginTop: 10,
       paddingHorizontal: 18,
       borderRadius: CTA_H / 2,
       overflow: 'hidden',

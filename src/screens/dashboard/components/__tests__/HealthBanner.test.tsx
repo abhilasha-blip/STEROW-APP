@@ -19,9 +19,9 @@ describe('HealthBanner (Spotlight v2)', () => {
     expect(banner.props.accessibilityLabel).toBe(t.a11yNoScore);
     expect(banner).toHaveTextContent(new RegExp(t.cta));
     expect(screen.queryByText(t.healthy)).toBeNull();
-    expect(StyleSheet.flatten(banner.props.style)).toMatchObject({ minHeight: 176, borderRadius: 26 });
-    // Graphic in its own column, never wider than 112pt.
-    expect(StyleSheet.flatten(screen.getByTestId('health-graphic').props.style).width).toBeLessThanOrEqual(112);
+    expect(StyleSheet.flatten(banner.props.style)).toMatchObject({ minHeight: 136, borderRadius: 26 });
+    // Graphic in its own column, never wider than 100pt.
+    expect(StyleSheet.flatten(screen.getByTestId('health-graphic').props.style).width).toBeLessThanOrEqual(100);
     await fireEvent.press(banner);
     expect(onPress).toHaveBeenCalled();
   });

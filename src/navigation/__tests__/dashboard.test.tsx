@@ -53,7 +53,7 @@ describe('Dashboard', () => {
     ]);
     await launch();
     expect(await screen.findByText('Welcome Test!')).toBeTruthy();
-    expect(screen.getByTestId('dashboard-email')).toHaveTextContent('test-user@sterow.test');
+    expect(screen.queryByTestId('dashboard-email')).toBeNull(); // the hero shows the name only
     // Hero car: the first vehicle (name + number in its label); the pill steps to the next one.
     expect((await screen.findByTestId('vehicle-card-v-1')).props.accessibilityLabel).toBe(t.vehicleA11y('MG ZS EV', 'TS09EV2345'));
     expect(screen.getByTestId('vehicle-pill')).toHaveTextContent('MG ZS EV');

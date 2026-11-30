@@ -175,7 +175,6 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
         >
           <DashboardHeader
             firstName={data.firstName}
-            email={data.email}
             vehicles={data.vehicles}
             onMenu={onMenu}
             onBell={onBell}

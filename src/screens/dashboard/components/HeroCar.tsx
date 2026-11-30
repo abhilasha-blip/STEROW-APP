@@ -30,8 +30,10 @@ const LIGHT = { x: 228, y: 55 };
 
 /** The car takes 82% of the block; the beam uses the rest in front of it. */
 const CAR_SHARE = 0.82;
-/** Vehicle pill touch target (44) under the road. */
-const PILL_ZONE = 44;
+/** Space for the vehicle pill under the road (its hit slop makes the touch target 44). */
+const PILL_ZONE = 32;
+/** Without a pill (one vehicle) the car still keeps a little air under the road. */
+const NO_PILL_ZONE = 8;
 const ROAD_H = 2;
 const DASH = 10;
 const DASH_GAP = 8;
@@ -161,7 +163,8 @@ function HeroCar({
   const carW = Math.round(width * CAR_SHARE);
   const s = carW / ART_W;
   const carH = ART_H * s;
-  const stageH = HERO_ROW - PILL_ZONE;
+  const hasPill = !!current && count > 1;
+  const stageH = HERO_ROW - (hasPill ? PILL_ZONE : NO_PILL_ZONE);
   const roadTop = stageH - ROAD_H - 2;
   const carTop = roadTop - carH + 1;
   const beamW = width - LIGHT.x * s;
@@ -242,7 +245,7 @@ function HeroCar({
           {stage}
         </View>
       )}
-      {current && count > 1 && (
+      {current && hasPill && (
         <VehiclePill name={vehicleName(current)} index={Math.min(index, count - 1)} count={count} maxWidth={width} onNext={next} />
       )}
     </View>

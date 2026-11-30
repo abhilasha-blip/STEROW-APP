@@ -79,13 +79,12 @@ const SosButton = memo(function SosButtonImpl({ onPress }: { onPress: () => void
 
 /**
  * Dashboard "P · Spotlight v2" hero: dark gradient under the status bar (bottom corners r32), two drifting
- * glows clipped to it, menu + STEROW, bell + SOS, then "Welcome {name}!" / email on the left and the car
- * block (min(140, 36% width) × 112) on the right. The text column is `flex: 1, minWidth: 0` beside a
- * fixed-width car column, so long names / emails ellipsise and can never overlap the car.
+ * glows clipped to it, menu + STEROW, bell + SOS, then "Welcome {name}!" on the left and the car block
+ * (min(140, 36% width) × 112) on the right. The text column is `flex: 1, minWidth: 0` beside a fixed-width
+ * car column, so a long name ellipsises and can never overlap the car.
  */
 function DashboardHeader({
   firstName,
-  email,
   vehicles = [],
   unread,
   onMenu,
@@ -94,7 +93,6 @@ function DashboardHeader({
   onOpenVehicle,
 }: {
   firstName: string;
-  email: string;
   vehicles?: MyVehicle[];
   /** Unread notifications (no API yet: no dot). */
   unread?: number;
@@ -157,19 +155,6 @@ function DashboardHeader({
           >
             {t.welcome(firstName)}
           </AppText>
-          {!!email && (
-            <AppText
-              testID="dashboard-email"
-              variant="heroEmail"
-              color="spotlight.heroMuted"
-              numberOfLines={1}
-              ellipsizeMode="tail"
-              maxFontSizeMultiplier={MAX_FONT_SCALE}
-              style={styles.email}
-            >
-              {email}
-            </AppText>
-          )}
         </Animated.View>
         <Animated.View style={[{ width: carW }, carIn]}>
           <HeroCar width={carW} vehicles={vehicles} onOpen={onOpenVehicle ?? noop} />
@@ -221,5 +206,4 @@ const makeStyles = ({ colors }: Theme) =>
     sos: { backgroundColor: colors.spotlight.sos, borderColor: colors.spotlight.sos },
     row: { flexDirection: 'row', alignItems: 'center', minHeight: HERO_ROW, marginTop: GAP, gap: GAP },
     textCol: { flex: 1, minWidth: 0, justifyContent: 'center' },
-    email: { marginTop: 4 },
   });

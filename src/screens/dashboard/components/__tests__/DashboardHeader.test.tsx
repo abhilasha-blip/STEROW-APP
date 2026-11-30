@@ -6,6 +6,7 @@ import { strings } from '@/constants/strings';
 import { Providers } from '../../../../../test/render';
 import DashboardHeader from '../DashboardHeader';
 import { carBlockWidth, sidePadding, tileWidth } from '../../layout';
+import { cardWidth as quickLinkWidth } from '../QuickLinks';
 
 const t = strings.dashboard;
 const noop = () => {};
@@ -14,23 +15,22 @@ const vehicle = (id: string, makeName: string, modelName: string, vehicleNumber:
   ({ id, makeName, modelName, vehicleNumber, variantName: '', fuelType: null, transmissionType: null, colour: null }) as MyVehicle;
 
 const LONG_NAME = 'Venkata Subramanya Lakshminarasimha'; // 35 chars
-const LONG_EMAIL = 'venkata.subramanya.lakshminarasimha@example-company.co.in'; // 57 chars
 
 function renderHero(props: Partial<React.ComponentProps<typeof DashboardHeader>> = {}) {
   return render(
     <Providers>
-      <DashboardHeader firstName="John" email="john@example.com" onMenu={noop} onBell={noop} onSos={noop} {...props} />
+      <DashboardHeader firstName="John" onMenu={noop} onBell={noop} onSos={noop} {...props} />
     </Providers>,
   );
 }
 
 describe('DashboardHeader (Spotlight v2 hero)', () => {
-  it('long name / email: ellipsised in a flex text column beside a fixed-width car column (no overlap)', async () => {
-    await renderHero({ firstName: LONG_NAME, email: LONG_EMAIL });
+  it('long name: ellipsised in a flex text column beside a fixed-width car column (no overlap); no email', async () => {
+    await renderHero({ firstName: LONG_NAME });
     const welcome = screen.getByTestId('dashboard-welcome');
     expect(welcome).toHaveTextContent(`Welcome ${LONG_NAME}!`);
     expect(welcome.props).toMatchObject({ numberOfLines: 2, ellipsizeMode: 'tail', maxFontSizeMultiplier: 1.2 });
-    expect(screen.getByTestId('dashboard-email').props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
+    expect(screen.queryByTestId('dashboard-email')).toBeNull();
     // Text column: flex 1 + minWidth 0 (shrinks below its content); the car column has a fixed width.
     const textCol = StyleSheet.flatten(screen.getByTestId('dashboard-hero-text').props.style);
     expect(textCol).toMatchObject({ flex: 1, minWidth: 0 });
@@ -69,7 +69,8 @@ describe('DashboardHeader (Spotlight v2 hero)', () => {
     ];
     await renderHero({ vehicles: vs });
     const pill = screen.getByTestId('vehicle-pill');
-    expect(StyleSheet.flatten(pill.props.style).height).toBe(44); // touch target
+    // Touch target: 32 + 6 + 6 hit slop = 44.
+    expect(StyleSheet.flatten(pill.props.style).height + pill.props.hitSlop.top + pill.props.hitSlop.bottom).toBe(44);
     expect(screen.getByTestId('vehicle-pill-name').props).toMatchObject({ numberOfLines: 1, ellipsizeMode: 'tail' });
     expect(within(pill).getByText('Mercedes-Benz GLE 450 4MATIC Coupé AMG Line')).toBeTruthy();
     await fireEvent.press(pill);
@@ -89,6 +90,10 @@ describe('dashboard layout maths', () => {
     expect(2 * tileWidth(w) + 12 + 2 * side).toBeLessThanOrEqual(w);
     expect(2 * tileWidth(w) + 12 + 2 * side).toBeGreaterThan(w - 2);
     expect(carBlockWidth(w)).toBeLessThanOrEqual(Math.min(140, w * 0.36 + 0.5));
+    // Quick Links: three whole cards on screen from the left padding, the 4th peeking in.
+    const q = quickLinkWidth(w, side);
+    expect(side + 3 * q + 2 * 12).toBeLessThan(w);
+    expect(side + 4 * q + 3 * 12).toBeGreaterThan(w);
   });
 
   it('narrow phones (< 360pt) use 16pt sides', () => {

@@ -177,10 +177,8 @@ export const variants = {
   // Dashboard "P · Spotlight v2" (Sora in the design; the app font stands in).
   /** "Welcome John!" in the hero. */
   heroWelcome: v(fontFamily.bold, 28, 34, -0.5),
-  /** The email under it. */
-  heroEmail: v(fontFamily.regular, 13, 18),
-  /** "Your profile is pending", banner button labels. */
-  spotTitle: v(fontFamily.bold, 14, 18),
+  /** "Your profile is pending". */
+  spotTitle: v(fontFamily.bold, 12, 16),
   /** Tile names, quick link labels, tab labels' base. */
   spotName: v(fontFamily.semiBold, 14, 18),
   /** Tile counts, pill text, "83% complete". */
@@ -188,11 +186,13 @@ export const variants = {
   /** "Complete", "Check Now", "View all". */
   spotButton: v(fontFamily.semiBold, 13, 16),
   /** Health banner title. */
-  spotBannerTitle: v(fontFamily.bold, 20, 25),
+  spotBannerTitle: v(fontFamily.bold, 18, 23),
   /** Health banner body. */
   spotBody: v(fontFamily.regular, 12, 16),
   /** "Quick Links". */
   spotSection: v(fontFamily.bold, 18, 22),
+  /** Quick link labels. */
+  spotLink: v(fontFamily.semiBold, 12, 15),
   /** Floating tab bar labels. */
   spotTab: v(fontFamily.semiBold, 10, 13),
 } as const;
