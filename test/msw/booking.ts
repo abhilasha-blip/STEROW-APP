@@ -13,19 +13,9 @@ const rpc = urls.rpc;
 export const BOOKING_ID = 'booking-uuid-1';
 export const BOOKING_NO = 'BK-71390C91';
 
-export const packageCatalog = [
-  { id: 'pkg-basic', name: 'Basic Service', description: null, price: 1599, discounted_price: null, service_names: ['Engine Oil Replacement', 'Oil Filter Replacement'] },
-  {
-    id: 'pkg-adv',
-    name: 'Advanced Service',
-    description: null,
-    price: 3192,
-    discounted_price: 2799,
-    service_names: ['AC Filter Replacement', 'Air Filter Replacement', 'Coolant Topup (200ml)', 'Engine Flushing', 'Engine Oil Replacement', 'Gear Oil Topup', 'Heater/Spark Plug Checking', 'Oil Filter Replacement'],
-  },
-];
 export const serviceCatalog = [
   { id: 'svc-ac', name: 'AC Filter Replacement', description: null, price: 349, discounted_price: 299, category_id: 'cat-1', category_name: 'ESSENTIAL SERVICES' },
+  { id: 'svc-oil', name: 'Engine Oil Replacement', description: null, price: 1299, discounted_price: null, category_id: 'cat-1', category_name: 'ESSENTIAL SERVICES' },
   { id: 'svc-vac', name: 'Interior Vacuuming', description: null, price: 499, discounted_price: null, category_id: 'cat-2', category_name: 'INTERIROR' },
 ];
 export const centreRow = (over: Record<string, unknown> = {}) => ({
@@ -53,7 +43,6 @@ export const bookingBackend = {
   /** null → every active vehicle is bookable. */
   bookableIds: null as string[] | null,
   odometer: 1000 as number | null,
-  packages: packageCatalog as unknown[],
   services: serviceCatalog as unknown[],
   centres: [centreRow()] as unknown[],
   schedule: fullWeekSchedule as Record<string, unknown>,
@@ -68,6 +57,12 @@ export const bookingBackend = {
   failPackages: [] as Fail[],
   failLogistics: [] as Fail[],
   inserts: { bookings: 0, packages: 0, logistics: 0 },
+  /**
+   * The rollback DELETEs (UNVERIFIED on the real backend). true: the deleted rows come back; false: 0 rows,
+   * as PostgREST answers when RLS hides the row from a delete.
+   */
+  deleteAllowed: true,
+  deletes: [] as string[],
   /** Every insert attempt in order: `${table}` + its JSON body. */
   calls: [] as { table: string; body: unknown; status: number }[],
   /** Offsets of the service_bookings list requests. */
@@ -88,7 +83,6 @@ const failOr = async (table: string, request: Request, queue: Fail[], ok: () => 
 export const bookingHandlers = [
   http.post(rpc(RPC.MY_BOOKABLE_VEHICLES), () => HttpResponse.json(bookingBackend.bookableIds ?? myVehicles.map(v => v.id))),
   http.post(rpc(RPC.VEHICLE_LATEST_ODOMETER), () => HttpResponse.json(bookingBackend.odometer)),
-  http.post(rpc(RPC.BOOKING_PACKAGE_CATALOG), () => HttpResponse.json(bookingBackend.packages)),
   http.post(rpc(RPC.BOOKING_SERVICE_CATALOG), () => HttpResponse.json(bookingBackend.services)),
   http.post(rpc(RPC.BOOKING_CENTERS), () => HttpResponse.json(bookingBackend.centres)),
   http.post(rpc(RPC.BOOKING_BRANCH_SCHEDULE), () => HttpResponse.json(bookingBackend.schedule)),
@@ -114,6 +108,16 @@ export const bookingHandlers = [
       return new HttpResponse(null, { status: 201 });
     }),
   ),
+  http.delete(urls.table(REST.BOOKING_PACKAGES), ({ request }) => {
+    const id = new URL(request.url).searchParams.get('booking_id');
+    bookingBackend.deletes.push(`${REST.BOOKING_PACKAGES}?booking_id=${id}`);
+    return HttpResponse.json(bookingBackend.deleteAllowed && bookingBackend.inserts.packages > 0 ? [{ id: 'pkg-row-1' }] : []);
+  }),
+  http.delete(urls.table(REST.SERVICE_BOOKINGS), ({ request }) => {
+    const id = new URL(request.url).searchParams.get('id');
+    bookingBackend.deletes.push(`${REST.SERVICE_BOOKINGS}?id=${id}`);
+    return HttpResponse.json(bookingBackend.deleteAllowed ? [{ id: id?.replace('eq.', '') }] : []);
+  }),
   http.get(urls.table(REST.SERVICE_BOOKINGS), ({ request }) => {
     const u = new URL(request.url);
     const id = u.searchParams.get('id')?.replace('eq.', '');

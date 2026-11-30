@@ -2,26 +2,18 @@ import { z } from 'zod';
 import { ENDPOINTS } from '@/api/endpoints';
 import { unwrap } from '@/api/rest';
 import { parseOrThrow } from '@/api/schemas/auth.schemas';
-import { CentreRow, PackageRow, ServiceRow } from '@/api/schemas/booking';
+import { CentreRow, ServiceRow } from '@/api/schemas/booking';
 import { getSupabase } from '@/api/supabase';
-import type { BookingCentre, CatalogPackage, CatalogService } from './bookingTypes';
+import type { BookingCentre, CatalogService } from './bookingTypes';
 
 const { RPC } = ENDPOINTS.SUPABASE;
 
-/** Book a Service catalogues: one RPC each, `{}` body, everything filtered / sorted on the device (as the web). */
+/**
+ * Book a Service catalogues: one RPC each, `{}` body, everything filtered / sorted on the
+ * device (as the web). The package catalogue (`booking_package_catalog`) isn't loaded: the app offers only
+ * "Raise your concern" and "Custom service".
+ */
 export const catalogService = {
-  async packages(): Promise<CatalogPackage[]> {
-    const res = unwrap(await getSupabase().rpc(RPC.BOOKING_PACKAGE_CATALOG, {}));
-    return parseOrThrow(z.array(PackageRow), res.data ?? [], RPC.BOOKING_PACKAGE_CATALOG).map(r => ({
-      id: r.id,
-      name: r.name,
-      description: r.description,
-      price: r.price,
-      discountedPrice: r.discounted_price,
-      serviceNames: r.service_names,
-    }));
-  },
-
   async services(): Promise<CatalogService[]> {
     const res = unwrap(await getSupabase().rpc(RPC.BOOKING_SERVICE_CATALOG, {}));
     return parseOrThrow(z.array(ServiceRow), res.data ?? [], RPC.BOOKING_SERVICE_CATALOG).map(r => ({

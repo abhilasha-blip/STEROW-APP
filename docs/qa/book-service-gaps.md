@@ -9,10 +9,10 @@
 | # | Area | Figma | Website (what the app does now) |
 |---|---|---|---|
 | 1 | Step 2 request types | Two cards (Raise Your Concern, Custom Services); "Service Packages" removed | **Three**: Packages, Raise your concern, Custom service (stacked full-width cards in the Figma card style) |
-| 2 | Talk to Technician | A separate radio card at the top of step 2 | Part of "Raise your concern"; kept as the agreed design change: the radio sits **above** the concern box inside that panel |
+| 2 | Talk to Technician | A separate radio card at the top of step 2 | On the web it is part of "Raise your concern". **App (2026-11-27, product decision):** a radio on **step 3**, shown once a centre is chosen, off by default, tap again to turn off; sent as `talk_to_technician` with **any** request type and shown in the summary. A concern now always needs text |
 | 3 | Voice input | Voice card with mic halos, language picker (English / Hindi / Telugu), example prompts | A "Speak" button only; recognition in en-IN; no language picker, no examples (no backend data for them) |
 | 4 | Custom services | Fixed icon list (Headlight, Brake pads, …) with subtitles | Catalogue rows grouped by category, name + price (discounted + struck list price); no icons (the backend has none) |
-| 5 | Prices / summary | None in the Figma | Prices on packages and services, "Booking summary" with total and the estimate note |
+| 5 | Prices / summary | None in the Figma | Prices on packages and services; "Booking summary" on steps 2–4 with the request type, the items + **Subtotal** (packages / custom), the concern text, "Talk to Technician: Yes" when chosen, and the estimate note |
 | 6 | Centre cards | Logo, Authorised / Certified / Multi brand badges, star rating, distance | No logos (none in the backend), "Head office" / "Multi brand", "No ratings yet", distance or "—", brand chips |
 | 7 | Centre filters | Filter sheet (distance, rating, type) + chips Best match / Nearest / Top rated | No filter sheet; sort Best Match / Nearest / Name + "My Location" (the web's options) |
 | 8 | Slots | 14 date chips, three 2-hour slots | Dates from the centre's schedule (7 days), 1-hour slots cut from its opening hours |
@@ -28,7 +28,9 @@
 |---|---|---|
 | `logistics_mode` | `both` | `self`, `pickup`, `drop` |
 | `payment_preference` | `cod` | `online` |
-| `booking_packages.item_type` | `package` | `service` (+ `service_id`, `package_id: null`) for custom services |
+| `booking_packages.item_type` | `package` | `service` (+ `service_id`, `package_id: null`) for custom services: one constant, `ITEM_TYPE.service` |
+| Rollback of an incomplete booking | — | `ROLLBACK_INCOMPLETE_BOOKING = true`: `DELETE booking_packages?booking_id=eq.…` then `DELETE service_bookings?id=eq.…` (with `select=id`); trusted only when the deleted row comes back, else the resumable "Try again". RLS / FK / soft-delete expectations unknown; never exercised live |
+| `talk_to_technician` with packages / custom | `false` with packages | `true` sent with any request type when chosen on step 3 (the web only offers it with a concern) |
 | `input_method` | — | `text` / `voice` tracked locally; **not sent** (no column on `service_bookings`; the web sent no concern row) |
 | `status` | `requested` | the other 14 labels mapped by snake_case; anything else shown title-cased |
 | Booking horizon | — | `BOOKING_HORIZON_DAYS = 7` |
@@ -42,8 +44,11 @@
 1. **Cancel, reschedule, change drop address, send to another centre:** which table / RPC and payload?
    Is the 10-minute window enforced on the server? (The app shows the buttons disabled, "Coming soon";
    the cancel dialog exists UI-only.)
-2. **One RPC to create a booking:** the 3 inserts aren't atomic (an orphan booking remains when call 2 or
-   3 fails; the app retries once, then shows the booking number and retries only the failed call).
+2. **One RPC to create a booking:** the 3 inserts aren't atomic. The app retries call 2 / 3 once, then
+   deletes what it created (`ROLLBACK_INCOMPLETE_BOOKING`) so no orphan is left; if the server doesn't
+   confirm the delete it shows the booking number and retries only the failed call. Please confirm a
+   customer may delete their own just-created booking (RLS, FK from `booking_status_history`, hard vs
+   soft delete), or better, provide an atomic RPC.
    `price` is sent by the client: please validate it on the server.
 3. **Capacity / double booking:** rules and error messages per slot / day; the booking horizon; is there
    a one-booking-per-vehicle rule? **Observed in the live test:** the same vehicle could be booked into the
@@ -52,7 +57,8 @@
 4. **Exact values** of `status`, `logistics_mode`, `payment_preference`, `booking_packages.item_type`,
    `input_method` (table (b)).
 5. **Concern / voice / Talk to Technician:** where a concern and a voice note are stored (bucket?), what
-   `input_method` is for, and what "Talk to Technician" triggers.
+   `input_method` is for, what "Talk to Technician" triggers, and whether `talk_to_technician = true` is
+   accepted with packages / custom services (the app now allows it; the web only with a concern).
 6. **Location:** centre `latitude` / `longitude` are null (distance shows "—"); should pickup coordinates
    be saved (`booking_logistics` has no column; the app keeps them but sends none)? A public address
    autocomplete endpoint (the web's is a `/_serverFn/`; the app uses Google Places with its own key).

@@ -23,7 +23,6 @@ export const queryKeys = {
   latestOdometer: (vehicleId: string) => ['booking', 'odometer', vehicleId] as const,
   /** Catalogues: cached for the wizard session (dropped when the flow is left). */
   bookingCatalog: () => ['booking', 'catalog'] as const,
-  bookingPackages: () => ['booking', 'catalog', 'packages'] as const,
   bookingServices: () => ['booking', 'catalog', 'services'] as const,
   bookingCentres: () => ['booking', 'catalog', 'centres'] as const,
   branchSchedule: (branchId: string) => ['booking', 'catalog', 'schedule', branchId] as const,

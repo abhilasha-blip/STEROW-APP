@@ -21,7 +21,6 @@ export type CatalogItem = {
   discountedPrice: number | null;
 };
 
-export type CatalogPackage = CatalogItem & { serviceNames: string[] };
 export type CatalogService = CatalogItem & { categoryId: string | null; categoryName: string | null };
 
 export type BookingCentre = {

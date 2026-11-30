@@ -5,7 +5,7 @@ import LinkButton from '@/components/LinkButton';
 import { strings } from '@/constants/strings';
 import { useBookingCatalogs } from '@/hooks/booking/useBookingData';
 import type { BookServiceStackScreenProps } from '@/navigation/types';
-import type { CatalogItem, CatalogService } from '@/services/bookingTypes';
+import type { CatalogService } from '@/services/bookingTypes';
 import { useBookingWizardStore, type RequestType } from '@/store/bookingWizardStore';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { canContinueService } from '@/utils/booking/rules';
@@ -20,9 +20,8 @@ import SelectionIndicator from './components/SelectionIndicator';
 
 const t = strings.bookService.service;
 
-/** The web's three request types, in its order. */
+/** The two request types the app offers (the web's third, Packages, was removed), in the web's order. */
 const TYPES: { type: RequestType; title: string; subtitle: string }[] = [
-  { type: 'packages', title: t.packagesCard, subtitle: t.packagesCardSubtitle },
   { type: 'concern', title: t.concernCard, subtitle: t.concernCardSubtitle },
   { type: 'custom', title: t.customCard, subtitle: t.customCardSubtitle },
 ];
@@ -38,33 +37,22 @@ export function groupByCategory(services: readonly CatalogService[]): { label: s
 }
 
 /**
- * Step 2 – Choose Service (step2.svg look; the web's three request types): Packages (catalogue, multi
- * select, discounted price + struck list price, included services), Raise your concern ("Talk to
- * Technician" above the 500-character box, Speak when available) and Custom service (grouped by
- * category). Then the "Booking summary". Next needs ≥ 1 package, ≥ 1 service, or a concern / Talk to
- * Technician, for the chosen type.
+ * Step 2 – Choose Service (step2.svg look): two request types. Raise your concern (required 500-character
+ * box with a live counter, Speak = speech to text into the box) → `service_bookings.concern_text`; Custom
+ * service (`booking_service_catalog` grouped by category_name, multi select, discounted price + struck list
+ * price) → one `booking_packages` row each. Then the "Booking summary" (running subtotal). Next needs a
+ * non-empty concern or ≥ 1 service, for the chosen type. ("Talk to Technician" is on step 3.)
  */
 export default function ChooseServiceScreen({ navigation }: BookServiceStackScreenProps<'BookServices'>) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const requestType = useBookingWizardStore(s => s.requestType);
-  const packageIds = useBookingWizardStore(s => s.packageIds);
   const serviceIds = useBookingWizardStore(s => s.serviceIds);
-  const concernText = useBookingWizardStore(s => s.concernText);
-  const talkToTechnician = useBookingWizardStore(s => s.talkToTechnician);
-  const { setRequestType, togglePackage, toggleService, setConcern, toggleTalkToTechnician } = useBookingWizardStore.getState();
-  const { packages, services } = useBookingCatalogs();
-  const canContinue = canContinueService({ requestType, packageIds, serviceIds, concernText, talkToTechnician });
+  // A boolean, not the concern text: typing a concern doesn't re-render this step.
+  const canContinue = useBookingWizardStore(canContinueService);
+  const { setRequestType, toggleService } = useBookingWizardStore.getState();
+  const { services } = useBookingCatalogs();
   const groups = useMemo(() => groupByCategory(services.data ?? []), [services.data]);
-
-  const selectedItems: CatalogItem[] =
-    requestType === 'packages'
-      ? (packages.data ?? []).filter(p => packageIds.includes(p.id))
-      : requestType === 'custom'
-        ? (services.data ?? []).filter(s => serviceIds.includes(s.id))
-        : [];
-
-  const active = requestType === 'packages' ? packages : services;
 
   return (
     <BookingLayout
@@ -105,41 +93,15 @@ export default function ChooseServiceScreen({ navigation }: BookServiceStackScre
 
       <View style={styles.panel}>
         {requestType === 'concern' ? (
-          <ConcernPanel
-            value={concernText}
-            onChange={setConcern}
-            talkToTechnician={talkToTechnician}
-            onToggleTechnician={toggleTalkToTechnician}
-          />
-        ) : active.isLoading ? (
+          <ConcernPanel />
+        ) : services.isLoading ? (
           <ActivityIndicator testID="catalog-loading" accessibilityLabel={t.servicesLoading} color={colors.input.lightSpinner} style={styles.loading} />
-        ) : active.isError && !active.data ? (
+        ) : services.isError && !services.data ? (
           <View testID="catalog-error" style={styles.state}>
             <AppText variant="body" color="booking.subtitle">
               {strings.bookService.loadError}
             </AppText>
-            <LinkButton label={strings.bookService.retry} onPress={() => active.refetch()} />
-          </View>
-        ) : requestType === 'packages' ? (
-          <View testID="packages-panel">
-            <SectionHeading title={t.packagesTitle} subtitle={t.packagesSubtitle} />
-            <View style={styles.list}>
-              {(packages.data ?? []).map(p => (
-                <CatalogRow
-                  key={p.id}
-                  testID={`package-${p.id}`}
-                  item={p}
-                  included={p.serviceNames}
-                  selected={packageIds.includes(p.id)}
-                  onToggle={togglePackage}
-                />
-              ))}
-              {!packages.data?.length && (
-                <AppText variant="body" color="booking.subtitle">
-                  {t.emptyCatalog}
-                </AppText>
-              )}
-            </View>
+            <LinkButton label={strings.bookService.retry} onPress={() => services.refetch()} />
           </View>
         ) : (
           <View testID="custom-panel">
@@ -165,7 +127,7 @@ export default function ChooseServiceScreen({ navigation }: BookServiceStackScre
         )}
       </View>
 
-      <BookingSummary requestType={requestType} items={selectedItems} talkToTechnician={talkToTechnician} concern={concernText} />
+      <BookingSummary />
     </BookingLayout>
   );
 }

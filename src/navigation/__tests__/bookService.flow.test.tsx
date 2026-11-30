@@ -2,8 +2,9 @@ import { http, HttpResponse } from 'msw';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { GOOGLE_PLACES } from '@/api/endpoints';
 import { __setPlacesKeyForTests } from '@/services/placesService';
-import { server } from '../../../test/msw/server';
+import { requestLog, server } from '../../../test/msw/server';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
+import { ITEM_TYPE } from '@/constants/bookingEnums';
 import { strings } from '@/constants/strings';
 import { BOOKING_ID, BOOKING_NO, bookingBackend, centreRow } from '../../../test/msw/booking';
 import { makeSession, resetMyVehicles, setOnboardingBackend, UID, vehicleRow } from '../../../test/msw/fixtures';
@@ -38,8 +39,9 @@ async function step1(vehicle = 'v-1', reading = '1200') {
   await screen.findByTestId('book-services');
 }
 
-async function step2Package(id = 'pkg-basic') {
-  await fireEvent.press(await screen.findByTestId(`package-${id}`));
+async function step2Service(id = 'svc-ac') {
+  await fireEvent.press(screen.getByTestId('service-mode-custom'));
+  await fireEvent.press(await screen.findByTestId(`service-${id}`));
   await fireEvent.press(screen.getByTestId(S));
   await screen.findByTestId('book-centre');
 }
@@ -86,24 +88,21 @@ describe('Step 1 – vehicle + odometer', () => {
 });
 
 describe('Step 2 – service', () => {
-  it('three request types; packages: discounted price + struck list price, or the price alone; summary total', async () => {
+  it('only two request types (no Packages); "Raise your concern" is the default; custom: discounted price + struck list price, or the price alone', async () => {
     await openBookService();
     await step1();
-    for (const type of ['packages', 'concern', 'custom']) {
-      expect(screen.getByTestId(`service-mode-${type}`)).toBeTruthy();
-    }
-    expect(await screen.findByTestId('package-pkg-adv-price')).toHaveTextContent('₹2,799');
-    expect(screen.getByTestId('package-pkg-adv-strike')).toHaveTextContent('₹3,192');
-    expect(screen.getByTestId('package-pkg-basic-price')).toHaveTextContent('₹1,599');
-    expect(screen.queryByTestId('package-pkg-basic-strike')).toBeNull();
-    expect(disabled(S)).toBe(true);
-    await fireEvent.press(screen.getByTestId('package-pkg-adv'));
-    await fireEvent.press(screen.getByTestId('package-pkg-basic'));
-    expect(screen.getByTestId('booking-summary-total')).toHaveTextContent('₹4,398');
-    expect(screen.getByTestId('booking-summary')).toHaveTextContent(b.service.summaryNote, { exact: false });
-    expect(disabled(S)).toBe(false);
-    await fireEvent.press(screen.getByTestId('package-pkg-adv-included-toggle'));
-    expect(screen.getByTestId('package-pkg-adv-included')).toHaveTextContent(/Engine Flushing/);
+    expect(screen.getAllByTestId(/^service-mode-/).map(n => n.props.testID)).toEqual(['service-mode-concern', 'service-mode-custom']);
+    expect(screen.queryByTestId('service-mode-packages')).toBeNull();
+    expect(screen.queryByTestId('packages-panel')).toBeNull();
+    expect(screen.getByTestId('service-mode-concern').props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByTestId('concern-panel')).toBeTruthy();
+    // The package catalogue is never requested.
+    expect(requestLog.some(r => r.url.includes('booking_package_catalog'))).toBe(false);
+    await fireEvent.press(screen.getByTestId('service-mode-custom'));
+    expect(await screen.findByTestId('service-svc-ac-price')).toHaveTextContent('₹299');
+    expect(screen.getByTestId('service-svc-ac-strike')).toHaveTextContent('₹349');
+    expect(screen.getByTestId('service-svc-oil-price')).toHaveTextContent('₹1,299');
+    expect(screen.queryByTestId('service-svc-oil-strike')).toBeNull();
   });
 
   it('custom services grouped by title-cased category ("INTERIROR" → "Interior")', async () => {
@@ -118,25 +117,41 @@ describe('Step 2 – service', () => {
     expect(disabled(S)).toBe(false);
   });
 
-  it('concern: Talk to Technician above the box; 0/500 counter; the web placeholder; Next with text or Talk to Technician', async () => {
+  it('concern: required text, 0/500 live counter, the web placeholder, no Talk to Technician here; summary shows the request type', async () => {
     await openBookService();
     await step1();
     await fireEvent.press(screen.getByTestId('service-mode-concern'));
     const input = await screen.findByTestId('concern-input');
     expect(input.props.placeholder).toBe('e.g. Brakes squeak, AC not cooling...');
+    expect(input.props.maxLength).toBe(500);
     expect(screen.getByTestId('concern-counter')).toHaveTextContent('0/500');
+    // Talk to Technician lives on step 3 now.
+    expect(screen.queryByTestId('talk-to-technician')).toBeNull();
     // No speech recogniser in tests: no Speak button.
     expect(screen.queryByTestId('concern-speak')).toBeNull();
+    expect(screen.getByTestId('booking-summary-type')).toHaveTextContent(b.service.concernCard);
     expect(disabled(S)).toBe(true);
-    await fireEvent.press(screen.getByTestId('talk-to-technician'));
-    expect(screen.getByTestId('booking-summary-type')).toHaveTextContent(b.service.summaryTechnician);
-    expect(disabled(S)).toBe(false);
-    await fireEvent.press(screen.getByTestId('talk-to-technician'));
+    await fireEvent.changeText(input, '   ');
+    expect(disabled(S)).toBe(true);
     await fireEvent.changeText(input, 'Brakes squeak');
     expect(screen.getByTestId('concern-counter')).toHaveTextContent('13/500');
-    expect(screen.getByTestId('booking-summary-type')).toHaveTextContent(b.service.summaryConcern);
+    expect(screen.getByTestId('booking-summary-concern')).toHaveTextContent('Brakes squeak');
+    expect(screen.queryByTestId('booking-summary-total')).toBeNull();
     expect(disabled(S)).toBe(false);
-    expect(input.props.maxLength).toBe(500);
+  });
+
+  it('custom: multi-select with a running subtotal (discounted ?? price); the summary note', async () => {
+    await openBookService();
+    await step1();
+    await fireEvent.press(screen.getByTestId('service-mode-custom'));
+    expect(screen.getByTestId('booking-summary-type')).toHaveTextContent(b.service.customCard);
+    await fireEvent.press(await screen.findByTestId('service-svc-ac'));
+    expect(screen.getByTestId('booking-summary')).toHaveTextContent(/Subtotal₹299/);
+    await fireEvent.press(screen.getByTestId('service-svc-oil'));
+    expect(screen.getByTestId('booking-summary-total')).toHaveTextContent('₹1,598');
+    await fireEvent.press(screen.getByTestId('service-svc-ac'));
+    expect(screen.getByTestId('booking-summary-total')).toHaveTextContent('₹1,299');
+    expect(screen.getByTestId('booking-summary')).toHaveTextContent(b.service.summaryNote, { exact: false });
   });
 });
 
@@ -162,7 +177,7 @@ describe('Step 3 – centre', () => {
   it('search (name / area / pincode), sort, "{vendor} - {branch}", Head office, "No ratings yet", "—" without coordinates', async () => {
     await openBookService();
     await step1();
-    await step2Package();
+    await step2Service();
     const kun = await screen.findByTestId('centre-branch-1');
     expect(kun).toHaveTextContent(/Kun Hyundai Service Centre - Kun Hyundai Kondapur/);
     expect(screen.getByTestId('centre-branch-1-head-office')).toHaveTextContent(b.centre.headOffice);
@@ -185,7 +200,7 @@ describe('Step 3 – centre', () => {
   it('My Location → km for centres with coordinates; Nearest sorts by it', async () => {
     await openBookService();
     await step1();
-    await step2Package();
+    await step2Service();
     await screen.findByTestId('centre-branch-1');
     await fireEvent.press(screen.getByTestId('centre-my-location'));
     await waitFor(() => expect(screen.getByTestId('centre-branch-2-distance')).toHaveTextContent(/km/));
@@ -199,17 +214,72 @@ describe('Step 3 – centre', () => {
     geo.requestAuthorization.mockImplementationOnce((_ok: () => void, err: (e: { code: number }) => void) => err({ code: 1 }));
     await openBookService();
     await step1();
-    await step2Package();
+    await step2Service();
     await screen.findByTestId('centre-branch-1');
     await fireEvent.press(screen.getByTestId('centre-my-location'));
     expect(await screen.findByTestId('centre-location-denied')).toHaveTextContent(b.centre.locationDenied);
     expect(screen.getByTestId('centre-sort-best').props.accessibilityState.checked).toBe(true);
   });
 
+  it('Talk to Technician: only after a centre is chosen; off by default; tap toggles on and off; shown in the summary', async () => {
+    await openBookService();
+    await step1();
+    await step2Service();
+    expect(screen.queryByTestId('talk-to-technician')).toBeNull();
+    await fireEvent.press(await screen.findByTestId('centre-branch-1'));
+    const radio = () => screen.getByTestId('talk-to-technician');
+    expect(radio().props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.queryByTestId('booking-summary-technician')).toBeNull();
+    await fireEvent.press(radio());
+    expect(radio().props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByTestId('booking-summary-technician')).toHaveTextContent(`${b.service.talkToTechnician}${b.service.summaryTechnicianOn}`);
+    await fireEvent.press(radio());
+    expect(radio().props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.queryByTestId('booking-summary-technician')).toBeNull();
+  });
+
+  it('Talk to Technician with a custom service → talk_to_technician true, item_type from the one constant', async () => {
+    await openBookService();
+    await step1();
+    await fireEvent.press(screen.getByTestId('service-mode-custom'));
+    await fireEvent.press(await screen.findByTestId('service-svc-ac'));
+    await fireEvent.press(screen.getByTestId(S));
+    await fireEvent.press(await screen.findByTestId('centre-branch-1'));
+    await fireEvent.press(screen.getByTestId('talk-to-technician'));
+    await fireEvent.press(screen.getByTestId(C));
+    await screen.findByTestId('book-slot');
+    expect(screen.getByTestId('booking-summary-technician')).toBeTruthy();
+    await pickFirstSlot();
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    expect(await screen.findByTestId('booking-success')).toBeTruthy();
+    expect(bookingBackend.calls[0].body).toMatchObject({ talk_to_technician: true, concern_text: null });
+    expect(bookingBackend.calls[1].body).toEqual([
+      { booking_id: BOOKING_ID, item_type: ITEM_TYPE.service, package_id: null, package_name: 'AC Filter Replacement', price: 299, service_id: 'svc-ac' },
+    ]);
+  });
+
+  it('a concern booking sends concern_text and no booking_packages call', async () => {
+    await openBookService();
+    await step1();
+    await fireEvent.press(screen.getByTestId('service-mode-concern'));
+    await fireEvent.changeText(await screen.findByTestId('concern-input'), '  AC not cooling  ');
+    await fireEvent.press(screen.getByTestId(S));
+    await step3();
+    await pickFirstSlot();
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    expect(await screen.findByTestId('booking-success')).toBeTruthy();
+    expect(bookingBackend.calls.map(c => c.table)).toEqual(['service_bookings', 'booking_logistics']);
+    expect(bookingBackend.calls[0].body).toMatchObject({ concern_text: 'AC not cooling', talk_to_technician: false });
+  });
+
   it('Next needs a chosen centre', async () => {
     await openBookService();
     await step1();
-    await step2Package();
+    await step2Service();
     await screen.findByTestId('centre-branch-1');
     expect(disabled(C)).toBe(true);
     await fireEvent.press(screen.getByTestId('centre-branch-1'));
@@ -222,7 +292,7 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
     bookingBackend.schedule = { hours: [], holidays: [] };
     await openBookService();
     await step1();
-    await step2Package();
+    await step2Service();
     await step3();
     expect(await screen.findByTestId('slots-empty')).toHaveTextContent(b.slot.noSlots, { exact: false });
   });
@@ -230,7 +300,7 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
   it('modes show the right sections; Submit needs a slot and valid pickup / drop', async () => {
     await openBookService();
     await step1();
-    await step2Package();
+    await step2Service();
     await step3();
     await pickFirstSlot();
     // Default "Pickup & Drop": pickup + drop sections, phone prefilled from the user.
@@ -255,7 +325,7 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
     expect(screen.getByTestId(SUBMIT)).toHaveTextContent(b.submit);
   });
 
-  it('end to end: Basic Service, both, cod, drop later → the 3 calls → Congratulations → My Bookings', async () => {
+  it('end to end: AC Filter (custom), both, cod, drop later → the 3 calls → Congratulations → My Bookings', async () => {
     bookingBackend.bookings = [
       { id: BOOKING_ID, booking_no: BOOKING_NO, customer_id: UID, status: 'requested', slot_date: '2026-11-30', slot_start: '09:30:00', slot_end: '10:30:00', created_at: new Date().toISOString() },
     ];
@@ -264,7 +334,7 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
     ];
     await openBookService();
     await step1();
-    await step2Package('pkg-basic');
+    await step2Service('svc-ac');
     await step3();
     await pickFirstSlot();
     await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad, Telangana, India');
@@ -285,6 +355,9 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
       concern_text: null,
       talk_to_technician: false,
     });
+    expect(bookingBackend.calls[1].body).toEqual([
+      { booking_id: BOOKING_ID, item_type: ITEM_TYPE.service, package_id: null, package_name: 'AC Filter Replacement', price: 299, service_id: 'svc-ac' },
+    ]);
     expect(bookingBackend.calls[0].body).not.toHaveProperty('status');
     expect(bookingBackend.calls[0].body).not.toHaveProperty('customer_id');
     expect(bookingBackend.calls[2].body).toEqual([
@@ -299,14 +372,34 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
     expect(within(card).getByTestId(`booking-${BOOKING_ID}-status`)).toHaveTextContent('Requested');
   });
 
-  it('call 2 keeps failing → the support message with the booking number; "Try again" sends only the failed calls', async () => {
+  it('call 2 keeps failing → the booking is deleted, "nothing was booked" toast, the user stays on step 4', async () => {
     bookingBackend.failPackages = [
       { status: 500, body: { message: 'x' } },
       { status: 500, body: { message: 'x' } },
     ];
     await openBookService();
     await step1();
-    await step2Package();
+    await step2Service();
+    await step3();
+    await pickFirstSlot();
+    await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
+    await fireEvent.press(screen.getByTestId('drop-later'));
+    await fireEvent.press(screen.getByTestId(SUBMIT));
+    expect(await screen.findByText(b.rolledBack)).toBeTruthy();
+    expect(screen.getByTestId('book-slot')).toBeTruthy();
+    expect(screen.queryByTestId('booking-partial')).toBeNull();
+    expect(bookingBackend.deletes).toEqual([`service_bookings?id=eq.${BOOKING_ID}`]);
+  });
+
+  it('call 2 keeps failing and the delete is refused → the support message with the booking number; "Try again" sends only the failed calls', async () => {
+    bookingBackend.deleteAllowed = false;
+    bookingBackend.failPackages = [
+      { status: 500, body: { message: 'x' } },
+      { status: 500, body: { message: 'x' } },
+    ];
+    await openBookService();
+    await step1();
+    await step2Service();
     await step3();
     await pickFirstSlot();
     await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
@@ -332,7 +425,7 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
   it('Places: hidden without a key; with one, search → pick fills the Address (coordinates kept, not sent)', async () => {
     await openBookService();
     await step1();
-    await step2Package();
+    await step2Service();
     await step3();
     await pickFirstSlot();
     expect(screen.queryByTestId('pickup-search')).toBeNull();

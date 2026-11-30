@@ -4,8 +4,9 @@ import { act, renderHook } from '@testing-library/react-native';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { strings } from '@/constants/strings';
 import { useSubmitBooking } from '@/hooks/booking/useSubmitBooking';
-import { bookingService, PartialBookingError, type SubmitProgress } from '@/services/bookingService';
-import type { BookingCentre, CatalogPackage } from '@/services/bookingTypes';
+import { BookingRolledBackError, bookingService, PartialBookingError, type SubmitProgress } from '@/services/bookingService';
+import { ITEM_TYPE } from '@/constants/bookingEnums';
+import type { BookingCentre, CatalogService } from '@/services/bookingTypes';
 import { initialWizardValues, useBookingWizardStore, type WizardValues } from '@/store/bookingWizardStore';
 import { buildLogisticsRows, buildPackageRows, buildServiceBooking } from '@/utils/booking/requestBody';
 import { BOOKING_ID, BOOKING_NO, bookingBackend } from '../../../test/msw/booking';
@@ -18,12 +19,15 @@ const CENTRE: BookingCentre = {
   branchId: 'branch-1', vendorId: 'vendor-1', vendorName: 'Kun Hyundai Service Centre', branchName: 'Kondapur', brandNames: [], multibrand: true,
   address: null, city: null, state: null, pinCode: null, mainBranch: true, latitude: null, longitude: null, phone: null,
 };
-const PACKAGES: CatalogPackage[] = [{ id: 'pkg-basic', name: 'Basic Service', description: null, price: 1599, discountedPrice: null, serviceNames: [] }];
+const SERVICES: CatalogService[] = [
+  { id: 'svc-ac', name: 'AC Filter Replacement', description: null, price: 349, discountedPrice: 299, categoryId: 'c', categoryName: 'ESSENTIAL SERVICES' },
+];
 const VALUES: WizardValues = {
   ...initialWizardValues,
   vehicleId: 'v-1',
   odometer: '1200',
-  packageIds: ['pkg-basic'],
+  requestType: 'custom',
+  serviceIds: ['svc-ac'],
   centerId: 'branch-1',
   slotDate: '2026-11-30',
   slotStart: '09:30',
@@ -33,7 +37,7 @@ const VALUES: WizardValues = {
 };
 const input = (v: WizardValues = VALUES) => ({
   booking: buildServiceBooking(v, CENTRE),
-  packages: (id: string) => buildPackageRows(id, v, PACKAGES, []),
+  packages: (id: string) => buildPackageRows(id, v, SERVICES),
   logistics: (id: string) => buildLogisticsRows(id, v),
 });
 const FRESH: SubmitProgress = { bookingId: null, bookingNo: null, packagesDone: false, logisticsDone: false };
@@ -53,7 +57,9 @@ describe('bookingService.submit: the web\'s 3 inserts', () => {
     expect(r).toEqual({ bookingId: BOOKING_ID, bookingNo: BOOKING_NO });
     expect(tables()).toEqual(['service_bookings:201', 'booking_packages:201', 'booking_logistics:201']);
     expect(bookingBackend.calls[0].body).toEqual(buildServiceBooking(VALUES, CENTRE));
-    expect(bookingBackend.calls[1].body).toEqual([{ booking_id: BOOKING_ID, item_type: 'package', package_id: 'pkg-basic', package_name: 'Basic Service', price: 1599 }]);
+    expect(bookingBackend.calls[1].body).toEqual([
+      { booking_id: BOOKING_ID, item_type: ITEM_TYPE.service, package_id: null, package_name: 'AC Filter Replacement', price: 299, service_id: 'svc-ac' },
+    ]);
     expect((bookingBackend.calls[2].body as { leg: string }[]).map(l => l.leg)).toEqual(['pickup', 'drop']);
     expect(progress.at(-1)).toEqual({ bookingId: BOOKING_ID, bookingNo: BOOKING_NO, packagesDone: true, logisticsDone: true });
   });
@@ -70,7 +76,38 @@ describe('bookingService.submit: the web\'s 3 inserts', () => {
     expect(tables()).toEqual(['service_bookings:201', 'booking_packages:500', 'booking_packages:201', 'booking_logistics:201']);
   });
 
-  it('call 2 fails twice → PartialBookingError with the booking number; a retry never creates a second booking', async () => {
+  it('call 2 fails twice → the booking is deleted (no orphan), progress reset, nothing else sent', async () => {
+    bookingBackend.failPackages = [fail500, fail500];
+    let progress = FRESH;
+    const err = await bookingService.submit(input(), FRESH, p => (progress = p)).catch(e => e);
+    expect(err).toBeInstanceOf(BookingRolledBackError);
+    expect(err).toMatchObject({ failed: 'packages' });
+    // No packages were inserted, so only the booking is deleted.
+    expect(bookingBackend.deletes).toEqual([`service_bookings?id=eq.${BOOKING_ID}`]);
+    expect(progress).toEqual(FRESH);
+    expect(tables()).toEqual(['service_bookings:201', 'booking_packages:500', 'booking_packages:500']);
+  });
+
+  it('call 3 fails twice → its packages, then the booking, are deleted', async () => {
+    bookingBackend.failLogistics = [fail500, fail500];
+    let progress = FRESH;
+    const err = await bookingService.submit(input(), FRESH, p => (progress = p)).catch(e => e);
+    expect(err).toMatchObject({ name: 'BookingRolledBackError', failed: 'logistics' });
+    expect(bookingBackend.deletes).toEqual([`booking_packages?booking_id=eq.${BOOKING_ID}`, `service_bookings?id=eq.${BOOKING_ID}`]);
+    expect(progress).toEqual(FRESH);
+  });
+
+  it('the server does not confirm the delete (RLS: 0 rows) → PartialBookingError, still resumable, packages re-sent if they were removed', async () => {
+    bookingBackend.deleteAllowed = false;
+    bookingBackend.failLogistics = [fail500, fail500];
+    let progress = FRESH;
+    const err = await bookingService.submit(input(), FRESH, p => (progress = p)).catch(e => e);
+    expect(err).toBeInstanceOf(PartialBookingError);
+    expect(progress).toMatchObject({ bookingId: BOOKING_ID, packagesDone: true, logisticsDone: false });
+  });
+
+  it('call 2 fails twice and the delete is refused → PartialBookingError with the booking number; a retry never creates a second booking', async () => {
+    bookingBackend.deleteAllowed = false;
     bookingBackend.failPackages = [fail500, fail500];
     let progress = FRESH;
     const err = await bookingService.submit(input(), FRESH, p => (progress = p)).catch(e => e);
@@ -84,7 +121,8 @@ describe('bookingService.submit: the web\'s 3 inserts', () => {
     expect(bookingBackend.inserts.bookings).toBe(1);
   });
 
-  it('call 3 fails twice → partial (logistics); the retry sends only booking_logistics', async () => {
+  it('call 3 fails twice, delete refused → partial (logistics); the retry sends only booking_logistics', async () => {
+    bookingBackend.deleteAllowed = false;
     bookingBackend.failLogistics = [fail500, fail500];
     let progress = FRESH;
     const err = await bookingService.submit(input(), FRESH, p => (progress = p)).catch(e => e);
@@ -104,7 +142,7 @@ describe('bookingService.submit: the web\'s 3 inserts', () => {
 
 describe('useSubmitBooking', () => {
   const render = () =>
-    renderHook(() => useSubmitBooking({ packages: PACKAGES, services: [] }), { wrapper: ({ children }) => <Providers>{children}</Providers> });
+    renderHook(() => useSubmitBooking({ services: SERVICES }), { wrapper: ({ children }) => <Providers>{children}</Providers> });
 
   beforeEach(() => useBookingWizardStore.setState(VALUES));
 
@@ -119,7 +157,24 @@ describe('useSubmitBooking', () => {
     expect(bookingBackend.inserts.bookings).toBe(1);
   });
 
-  it('partial failure: the support message with the booking number; progress kept in the wizard store', async () => {
+  it('call 2 keeps failing and the booking is undone → "nothing was booked", progress cleared; the next submit starts over', async () => {
+    bookingBackend.failPackages = [fail500, fail500];
+    const { result } = await render();
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current.submit(CENTRE);
+    });
+    expect(outcome).toEqual({ status: 'error', message: strings.bookService.rolledBack });
+    expect(useBookingWizardStore.getState().submission).toEqual(FRESH);
+    await act(async () => {
+      outcome = await result.current.submit(CENTRE);
+    });
+    expect(outcome).toMatchObject({ status: 'success', bookingNo: BOOKING_NO });
+    expect(bookingBackend.inserts.bookings).toBe(2);
+  });
+
+  it('partial failure (undo refused): the support message with the booking number; progress kept in the wizard store', async () => {
+    bookingBackend.deleteAllowed = false;
     bookingBackend.failPackages = [fail500, fail500];
     const { result } = await render();
     let outcome: unknown;

@@ -6,7 +6,7 @@
 import type { InfiniteData } from '@tanstack/react-query';
 import { queryClient } from '@/api/queryClient';
 import { queryKeys } from '@/hooks/api/queryKeys';
-import type { BookableVehicle, BookingCentre, BookingDetail, BookingListItem, CatalogPackage, CatalogService } from '@/services/bookingTypes';
+import type { BookableVehicle, BookingCentre, BookingDetail, BookingListItem, CatalogService } from '@/services/bookingTypes';
 import { initialWizardValues, useBookingWizardStore, type WizardValues } from '@/store/bookingWizardStore';
 import type { BranchSchedule } from '@/utils/booking/slots';
 import { addDays, istParts } from '@/utils/booking/time';
@@ -16,11 +16,6 @@ const today = () => istParts(new Date()).date;
 export const QA_BOOKABLE: BookableVehicle[] = [
   { id: 'v1', vehicleNumber: 'TS09 EV 2345', name: 'MG ZS EV Exclusive', makeName: 'MG', fuelType: 'Electric', transmissionType: 'Automatic', colour: null, currentOdometer: 12000, lastServiceDate: null },
   { id: 'v2', vehicleNumber: 'TEST0001', name: 'Hyundai Verna 1.6 VTVT SX', makeName: 'Hyundai', fuelType: 'Petrol', transmissionType: 'Manual', colour: null, currentOdometer: 1000, lastServiceDate: null },
-];
-export const QA_PACKAGES: CatalogPackage[] = [
-  { id: 'p-basic', name: 'Basic Service', description: null, price: 1599, discountedPrice: null, serviceNames: ['Engine Oil Replacement', 'Oil Filter Replacement', 'Air Filter Cleaning', 'Coolant Topup (200ml)'] },
-  { id: 'p-adv', name: 'Advanced Service', description: null, price: 3192, discountedPrice: 2799, serviceNames: ['AC Filter Replacement', 'Air Filter Replacement', 'Coolant Topup (200ml)', 'Engine Flushing', 'Engine Oil Replacement', 'Gear Oil Topup', 'Heater/Spark Plug Checking', 'Oil Filter Replacement'] },
-  { id: 'p-comp', name: 'Comprehensive Service', description: null, price: 2444, discountedPrice: 2149, serviceNames: ['Engine Oil Replacement', 'Oil Filter Replacement', 'Brake Inspection', 'Wheel Alignment'] },
 ];
 export const QA_SERVICES: CatalogService[] = [
   { id: 's-ac', name: 'AC Filter Replacement', description: null, price: 349, discountedPrice: 299, categoryId: 'c1', categoryName: 'ESSENTIAL SERVICES' },
@@ -112,7 +107,6 @@ export function seedBooking(uid: string, opts: { wizard?: Partial<WizardValues>;
   const vehicles = opts.vehicles ?? QA_BOOKABLE;
   set(queryKeys.bookableVehicles(uid), vehicles);
   vehicles.forEach(v => set(queryKeys.latestOdometer(v.id), v.currentOdometer ?? 0));
-  set(queryKeys.bookingPackages(), QA_PACKAGES);
   set(queryKeys.bookingServices(), QA_SERVICES);
   const centres = opts.centres ?? QA_CENTRES;
   set(queryKeys.bookingCentres(), centres);

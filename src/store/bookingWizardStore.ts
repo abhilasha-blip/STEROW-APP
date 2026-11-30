@@ -11,7 +11,8 @@ import {
  * the flow is left. `submission` makes the 3-call submit resumable: once the booking row exists its id is
  * kept, so a retry only repeats the call that failed and never creates a second booking.
  */
-export type RequestType = 'packages' | 'concern' | 'custom';
+/** Step 2 offers two request types (Packages was removed from the app; the web still has it). */
+export type RequestType = 'concern' | 'custom';
 
 export type PickupState = { text: string; phone: string; lat: number | null; lng: number | null; placeId: string | null };
 export type DropState = { sameAsPickup: boolean; confirmLater: boolean; text: string; phone: string };
@@ -22,7 +23,6 @@ export type WizardValues = {
   /** As typed (digits). */
   odometer: string;
   requestType: RequestType;
-  packageIds: string[];
   serviceIds: string[];
   concernText: string;
   inputMethod: InputMethod;
@@ -43,7 +43,6 @@ type Actions = {
   setVehicle: (vehicleId: string) => void;
   setOdometer: (text: string) => void;
   setRequestType: (type: RequestType) => void;
-  togglePackage: (id: string) => void;
   toggleService: (id: string) => void;
   setConcern: (text: string, method?: InputMethod) => void;
   toggleTalkToTechnician: () => void;
@@ -63,8 +62,7 @@ export type WizardState = WizardValues & Actions;
 export const initialWizardValues: WizardValues = {
   vehicleId: null,
   odometer: '',
-  requestType: 'packages',
-  packageIds: [],
+  requestType: 'concern',
   serviceIds: [],
   concernText: '',
   inputMethod: 'text',
@@ -87,7 +85,6 @@ export const useBookingWizardStore = create<WizardState>()((set, get) => ({
   setVehicle: vehicleId => set(vehicleId === get().vehicleId ? {} : { vehicleId, odometer: '' }),
   setOdometer: odometer => set({ odometer: odometer.replace(/[^\d]/g, '') }),
   setRequestType: requestType => set({ requestType }),
-  togglePackage: id => set({ packageIds: toggle(get().packageIds, id) }),
   toggleService: id => set({ serviceIds: toggle(get().serviceIds, id) }),
   setConcern: (text, method) =>
     set({ concernText: text.slice(0, CONCERN_MAX_LENGTH), ...(method ? { inputMethod: method } : {}) }),
@@ -119,7 +116,6 @@ export function isWizardDirty(v: WizardValues): boolean {
   return (
     v.vehicleId !== i.vehicleId ||
     v.odometer !== i.odometer ||
-    v.packageIds.length > 0 ||
     v.serviceIds.length > 0 ||
     v.concernText.trim() !== '' ||
     v.talkToTechnician ||

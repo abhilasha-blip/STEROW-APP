@@ -5,7 +5,9 @@
  *   npx tsx scripts/booking-live.ts book --yes     # THE ONE approved test booking (3 inserts), then verify
  *
  * The bodies are built with the app's own builders (src/utils/booking/requestBody.ts), so the request is
- * exactly what the app sends. Booking: Basic Service, logistics "both", payment "cod", pickup in Hyderabad,
+ * exactly what the app sends (call 2 is the exception: the app no longer offers Packages, so the script
+ * builds the web's VERIFIED package row itself rather than the app's UNVERIFIED custom-service row).
+ * Booking: Basic Service, logistics "both", payment "cod", pickup in Hyderabad,
  * phone 9999999999, drop "confirm later". Never cancels / reschedules. Results (ids / phones / tokens
  * redacted) go to docs/api/examples/booking.live-*.json.
  */
@@ -13,9 +15,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { ENDPOINTS } from '../src/api/endpoints';
-import type { BookingCentre, CatalogPackage } from '../src/services/bookingTypes';
+import { ITEM_TYPE } from '../src/constants/bookingEnums';
+import type { BookingCentre, CatalogItem } from '../src/services/bookingTypes';
+import { effectivePrice } from '../src/utils/booking/price';
 import { initialWizardValues, type WizardValues } from '../src/store/bookingWizardStore';
-import { buildLogisticsRows, buildPackageRows, buildServiceBooking } from '../src/utils/booking/requestBody';
+import { buildLogisticsRows, buildServiceBooking, type BookingPackageInsert } from '../src/utils/booking/requestBody';
+
+type CatalogPackage = CatalogItem & { serviceNames: string[] };
 import { generateSlotDays } from '../src/utils/booking/slots';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -139,8 +145,8 @@ async function main() {
     ...initialWizardValues,
     vehicleId: pre.vehicle!.id,
     odometer: String(pre.previous ?? 0),
-    requestType: 'packages',
-    packageIds: [pre.basic!.id],
+    // No app request type for packages any more: call 1 is the same for any non-concern request.
+    requestType: 'custom',
     centerId: pre.centre!.branchId,
     slotDate: pre.slot!.date,
     slotStart: pre.slot!.start,
@@ -159,7 +165,10 @@ async function main() {
     throw new Error(`call 1 failed: ${r1.status} ${r1.error?.message}`);
   }
   const id = r1.data.id as string;
-  const pkgRows = buildPackageRows(id, v, [pre.basic!], []);
+  // The web's verified call 2 body (docs/api/web-booking-findings.md §4).
+  const pkgRows: BookingPackageInsert[] = [
+    { booking_id: id, item_type: ITEM_TYPE.package, package_id: pre.basic!.id, package_name: pre.basic!.name, price: effectivePrice(pre.basic!) },
+  ];
   const r2 = await sb.from(REST.BOOKING_PACKAGES).insert(pkgRows);
   out.call2 = { request: pkgRows, status: r2.status, error: r2.error };
   const legs = buildLogisticsRows(id, v);

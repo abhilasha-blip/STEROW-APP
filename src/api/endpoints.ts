@@ -77,6 +77,8 @@ export const ENDPOINTS = {
       VEHICLE_RC: 'vehicle-rc',
       /** `<uid>/<table>/<uuid>.<ext>` (vdocs_*.document_path). */
       VEHICLE_DOCS: 'vehicle-docs',
+      /** Booking photos / videos (seen on the web's booking detail). Path layout unknown. */
+      BOOKING_FILES: 'booking-files',
     },
   },
 } as const;

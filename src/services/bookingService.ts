@@ -18,7 +18,7 @@ import {
   StatusHistoryRow,
 } from '@/api/schemas/booking';
 import { getSupabase } from '@/api/supabase';
-import { BOOK_SERVICE_MENU_PATH, BOOKINGS_PAGE_SIZE, MY_BOOKINGS_MENU_PATH } from '@/constants/bookingEnums';
+import { BOOK_SERVICE_MENU_PATH, BOOKINGS_PAGE_SIZE, MY_BOOKINGS_MENU_PATH, ROLLBACK_INCOMPLETE_BOOKING } from '@/constants/bookingEnums';
 import type {
   BookingLogisticsInsert,
   BookingPackageInsert,
@@ -107,6 +107,45 @@ export class PartialBookingError extends Error {
   }
 }
 
+/**
+ * Call 2 or 3 still failed and the booking was undone (ROLLBACK_INCOMPLETE_BOOKING): nothing is booked,
+ * the progress is reset, the user can simply submit again.
+ */
+export class BookingRolledBackError extends Error {
+  constructor(
+    readonly failed: 'packages' | 'logistics',
+    readonly cause: ApiError,
+  ) {
+    super(`Booking undone after ${failed} failed`);
+    this.name = 'BookingRolledBackError';
+  }
+}
+
+/** Rows a delete removed, as the server reports them (RLS-filtered deletes "succeed" with 0 rows). */
+async function deleteReturning(table: string, column: string, value: string): Promise<number | null> {
+  try {
+    const res = await getSupabase().from(table).delete().eq(column, value).select('id');
+    return res.error || !Array.isArray(res.data) ? null : res.data.length;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Best-effort undo of a booking whose call 2 / 3 failed (see ROLLBACK_INCOMPLETE_BOOKING). Its packages go
+ * first (in case the FK has no cascade), then the booking. Returns whether the booking is confirmed gone,
+ * and whether its packages are (so a failed undo can still be resumed correctly).
+ */
+async function rollback(bookingId: string, packagesInserted: boolean): Promise<{ bookingGone: boolean; packagesGone: boolean }> {
+  let packagesGone = !packagesInserted;
+  if (packagesInserted) {
+    const n = await deleteReturning(REST.BOOKING_PACKAGES, 'booking_id', bookingId);
+    packagesGone = n !== null && n > 0;
+  }
+  const n = await deleteReturning(REST.SERVICE_BOOKINGS, 'id', bookingId);
+  return { bookingGone: n === 1, packagesGone };
+}
+
 async function onceMore(what: string, fn: () => Promise<void>): Promise<void> {
   try {
     await fn();
@@ -121,8 +160,9 @@ async function onceMore(what: string, fn: () => Promise<void>): Promise<void> {
 /**
  * The web's three sequential inserts, resumable: `progress` (kept in the wizard store) says what already
  * succeeded, so a retry never creates a second booking and only repeats the failed call. Calls 2 and 3
- * are retried once each; if one still fails a PartialBookingError carries the booking number. `onProgress`
- * is called after every step.
+ * are retried once each; if one still fails the booking is undone (BookingRolledBackError, progress reset)
+ * or, when the server doesn't confirm the undo, a PartialBookingError carries the booking number and the
+ * next submit resumes. `onProgress` is called after every step.
  */
 async function submit(
   input: SubmitInput,
@@ -140,11 +180,29 @@ async function submit(
   }
   const bookingId = p.bookingId!;
   const bookingNo = p.bookingNo!;
+  // Call 2 / 3 failed twice: undo the booking if the server lets us (no orphan), else keep it resumable.
+  const fail = async (failed: 'packages' | 'logistics', e: unknown): Promise<never> => {
+    const cause = normalizeError(e);
+    if (ROLLBACK_INCOMPLETE_BOOKING) {
+      const r = await rollback(bookingId, p.packagesDone);
+      if (r.bookingGone) {
+        update({ bookingId: null, bookingNo: null, packagesDone: false, logisticsDone: false });
+        throw new BookingRolledBackError(failed, cause);
+      }
+      if (r.packagesGone && p.packagesDone) {
+        update({ packagesDone: false });
+      }
+      if (__DEV__) {
+        logger.warn('booking rollback not confirmed; keeping it resumable', { bookingNo, failed });
+      }
+    }
+    throw new PartialBookingError(bookingNo, failed, cause);
+  };
   if (!p.packagesDone) {
     try {
       await onceMore('packages', () => insertRows(REST.BOOKING_PACKAGES, input.packages(bookingId)));
     } catch (e) {
-      throw new PartialBookingError(bookingNo, 'packages', normalizeError(e));
+      await fail('packages', e);
     }
     update({ packagesDone: true });
   }
@@ -152,7 +210,7 @@ async function submit(
     try {
       await onceMore('logistics', () => insertRows(REST.BOOKING_LOGISTICS, input.logistics(bookingId)));
     } catch (e) {
-      throw new PartialBookingError(bookingNo, 'logistics', normalizeError(e));
+      await fail('logistics', e);
     }
     update({ logisticsDone: true });
   }

@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { ApiError } from '@/api/errors';
 import { bookingService, type BookingAccess } from '@/services/bookingService';
-import type { BookableVehicle, BookingCentre, BookingDetail, CatalogPackage, CatalogService } from '@/services/bookingTypes';
+import type { BookableVehicle, BookingCentre, BookingDetail, CatalogService } from '@/services/bookingTypes';
 import { catalogService } from '@/services/catalogService';
 import { generateSlotDays, slotService, type SlotDay } from '@/services/slotService';
 import { queryKeys } from '@/hooks/api/queryKeys';
@@ -31,11 +31,10 @@ export function useLatestOdometer(vehicleId: string | null) {
   });
 }
 
-/** Step 2: packages and custom services (loaded together, as the web preloads them). */
+/** Step 2: the custom-service catalogue (`booking_service_catalog`). Packages are no longer offered. */
 export function useBookingCatalogs() {
-  const packages = useQuery<CatalogPackage[], ApiError>({ queryKey: queryKeys.bookingPackages(), queryFn: catalogService.packages, ...SESSION });
   const services = useQuery<CatalogService[], ApiError>({ queryKey: queryKeys.bookingServices(), queryFn: catalogService.services, ...SESSION });
-  return { packages, services };
+  return { services };
 }
 
 /** Step 3: every centre, once; search / sort / distance on the device. */

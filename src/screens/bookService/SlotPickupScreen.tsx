@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import CheckCircle from '@/assets/icons/check-circle.svg';
@@ -12,19 +12,21 @@ import { useBookingCatalogs, useBookingCentres, useBranchSlots } from '@/hooks/b
 import { useSubmitBooking } from '@/hooks/booking/useSubmitBooking';
 import type { BookServiceStackScreenProps, HomeStackParamList } from '@/navigation/types';
 import { useAuthStore } from '@/store/auth.store';
+import { useShallow } from 'zustand/react/shallow';
 import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { centreTitle } from '@/utils/booking/centres';
-import { canSubmitBooking, slotStepErrors } from '@/utils/booking/rules';
+import { slotStepErrors, type SlotStepErrors } from '@/utils/booking/rules';
 import { parseApiPhone } from '@/utils/phone';
 import AddressFields from './components/AddressFields';
 import BookingLayout from './components/BookingLayout';
+import BookingSummary from './components/BookingSummary';
 import SectionHeading from './components/SectionHeading';
 import SelectionIndicator from './components/SelectionIndicator';
 
 const t = strings.bookService.slot;
 
-function RadioRow({ testID, title, subtitle, selected, onPress }: { testID: string; title: string; subtitle: string; selected: boolean; onPress: () => void }) {
+const RadioRow = memo(function RadioRowInner({ testID, title, subtitle, selected, onPress }: { testID: string; title: string; subtitle: string; selected: boolean; onPress: () => void }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
@@ -46,9 +48,9 @@ function RadioRow({ testID, title, subtitle, selected, onPress }: { testID: stri
       </View>
     </Pressable>
   );
-}
+});
 
-function CheckRow({ testID, label, checked, onToggle }: { testID: string; label: string; checked: boolean; onToggle: () => void }) {
+const CheckRow = memo(function CheckRowInner({ testID, label, checked, onToggle }: { testID: string; label: string; checked: boolean; onToggle: () => void }) {
   const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
@@ -65,7 +67,7 @@ function CheckRow({ testID, label, checked, onToggle }: { testID: string; label:
       </AppText>
     </Pressable>
   );
-}
+});
 
 /**
  * Step 4 – Slot & Pickup/Drop (step4 look; the web's behaviour): the centre's schedule cut into 1-hour
@@ -77,12 +79,28 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const toast = useToast();
-  const v = useBookingWizardStore();
+  // Only what this step draws, plus derived booleans: never the typed address / phone text, so typing in
+  // the address blocks doesn't re-render the step (the old whole-store subscription re-rendered every
+  // chip, row and both address blocks on each keystroke).
+  const v = useBookingWizardStore(
+    useShallow(s => ({
+      centerId: s.centerId,
+      slotDate: s.slotDate,
+      slotStart: s.slotStart,
+      logisticsMode: s.logisticsMode,
+      sameAsPickup: s.drop.sameAsPickup,
+      confirmLater: s.drop.confirmLater,
+      paymentPreference: s.paymentPreference,
+    })),
+  );
+  const errors = useBookingWizardStore(useShallow(slotStepErrors));
+  const filled = useBookingWizardStore(useShallow(s => ({ pickupText: s.pickup.text.length > 0, dropText: s.drop.text.length > 0 })));
+  const { setSlot, setLogisticsMode, setDrop, setPaymentPreference } = useBookingWizardStore.getState();
   const centres = useBookingCentres();
   const centre = centres.data?.find(c => c.branchId === v.centerId) ?? null;
   const slots = useBranchSlots(v.centerId);
-  const { packages, services } = useBookingCatalogs();
-  const { submit, submitting } = useSubmitBooking({ packages: packages.data ?? [], services: services.data ?? [] });
+  const { services } = useBookingCatalogs();
+  const { submit, submitting } = useSubmitBooking({ services: services.data ?? [] });
   const [showErrors, setShowErrors] = useState(false);
   const [partial, setPartial] = useState<string | null>(null);
   const userPhone = useAuthStore(s => s.user?.phone ?? '');
@@ -103,24 +121,20 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
   const day = slots.days.find(d => d.date === v.slotDate) ?? null;
   useEffect(() => {
     if (slots.data && v.slotDate && v.slotStart && !day?.slots.some(s => s.start === v.slotStart)) {
-      v.setSlot(null);
+      setSlot(null);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the schedule arrives
   }, [slots.data, slots.days]);
 
-  const errors = useMemo(() => slotStepErrors(v), [v]);
-  const ready = canSubmitBooking(v) && !!centre;
+  const ready = Object.keys(errors).length === 0 && !!centre;
   const pickup = modeHasPickup(v.logisticsMode);
   const drop = modeHasDrop(v.logisticsMode);
-  // Inline errors once a field has something in it (Submit stays disabled until everything is valid).
-  const filled: Record<keyof typeof errors, string> = {
-    slot: '',
-    pickupText: v.pickup.text,
-    pickupPhone: v.pickup.phone,
-    dropText: v.drop.text,
-    dropPhone: v.drop.phone,
-  };
-  const shown = (k: keyof typeof errors) => !!errors[k] && (showErrors || filled[k].length > 0);
+  // Address errors once the textarea has something in it (Submit stays disabled until everything is
+  // valid); contact numbers validate themselves on blur / at 10 digits (AddressFields).
+  const shown = (k: keyof SlotStepErrors) =>
+    !!errors[k] && (showErrors || (k === 'pickupText' && filled.pickupText) || (k === 'dropText' && filled.dropText));
+  const toggleSame = useCallback(() => setDrop({ sameAsPickup: !useBookingWizardStore.getState().drop.sameAsPickup }), [setDrop]);
+  const toggleLater = useCallback(() => setDrop({ confirmLater: !useBookingWizardStore.getState().drop.confirmLater }), [setDrop]);
 
   const onSubmit = async () => {
     if (!ready || !centre) {
@@ -198,7 +212,7 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
                   <Pressable
                     key={d.date}
                     testID={`date-${d.date}`}
-                    onPress={() => !selected && v.setSlot({ date: d.date, start: '', end: '' })}
+                    onPress={() => !selected && setSlot({ date: d.date, start: '', end: '' })}
                     accessibilityRole="radio"
                     accessibilityLabel={d.label}
                     accessibilityState={{ checked: selected }}
@@ -224,7 +238,7 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
                       <Pressable
                         key={s.start}
                         testID={`slot-${s.start}`}
-                        onPress={() => v.setSlot({ date: day.date, start: s.start, end: s.end })}
+                        onPress={() => setSlot({ date: day.date, start: s.start, end: s.end })}
                         accessibilityRole="radio"
                         accessibilityLabel={s.label}
                         accessibilityState={{ checked: selected }}
@@ -257,7 +271,7 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
               title={t.modes[m].title}
               subtitle={t.modes[m].subtitle}
               selected={v.logisticsMode === m}
-              onPress={() => v.setLogisticsMode(m)}
+              onPress={() => setLogisticsMode(m)}
             />
           ))}
         </View>
@@ -269,11 +283,10 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
             </AppText>
             <AddressFields
               testID="pickup"
+              leg="pickup"
               withLocation
-              value={v.pickup}
-              onChange={v.setPickup}
               textError={shown('pickupText') ? t.addressTooShort : undefined}
-              phoneError={shown('pickupPhone') ? t.phoneInvalid : undefined}
+              showPhoneError={showErrors}
             />
           </View>
         )}
@@ -284,20 +297,19 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
               {t.dropTitle}
             </AppText>
             {pickup && (
-              <CheckRow testID="drop-same" label={t.sameAsPickup} checked={v.drop.sameAsPickup} onToggle={() => v.setDrop({ sameAsPickup: !v.drop.sameAsPickup })} />
+              <CheckRow testID="drop-same" label={t.sameAsPickup} checked={v.sameAsPickup} onToggle={toggleSame} />
             )}
-            <CheckRow testID="drop-later" label={t.confirmDropLater} checked={v.drop.confirmLater} onToggle={() => v.setDrop({ confirmLater: !v.drop.confirmLater })} />
-            {v.drop.confirmLater ? (
+            <CheckRow testID="drop-later" label={t.confirmDropLater} checked={v.confirmLater} onToggle={toggleLater} />
+            {v.confirmLater ? (
               <AppText testID="drop-later-help" variant="body" color="booking.subtitle" style={styles.help}>
                 {t.confirmDropLaterHelp}
               </AppText>
-            ) : pickup && v.drop.sameAsPickup ? null : (
+            ) : pickup && v.sameAsPickup ? null : (
               <AddressFields
                 testID="drop"
-                value={v.drop}
-                onChange={patch => v.setDrop({ text: patch.text ?? v.drop.text, phone: patch.phone ?? v.drop.phone })}
+                leg="drop"
                 textError={shown('dropText') ? t.addressTooShort : undefined}
-                phoneError={shown('dropPhone') ? t.phoneInvalid : undefined}
+                showPhoneError={showErrors}
               />
             )}
           </View>
@@ -313,7 +325,7 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
               title={t.payments[p].title}
               subtitle={t.payments[p].subtitle}
               selected={v.paymentPreference === p}
-              onPress={() => v.setPaymentPreference(p)}
+              onPress={() => setPaymentPreference(p)}
             />
           ))}
         </View>
@@ -326,6 +338,8 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
           </AppText>
         )}
       </View>
+
+      <BookingSummary />
     </BookingLayout>
   );
 }

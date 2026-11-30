@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toUserError } from '@/api/errorMessages';
-import { bookingService, PartialBookingError } from '@/services/bookingService';
-import type { BookingCentre, CatalogPackage, CatalogService } from '@/services/bookingTypes';
+import { BookingRolledBackError, bookingService, PartialBookingError } from '@/services/bookingService';
+import type { BookingCentre, CatalogService } from '@/services/bookingTypes';
 import { queryKeys } from '@/hooks/api/queryKeys';
 import { strings } from '@/constants/strings';
 import { useAuthStore } from '@/store/auth.store';
@@ -12,7 +12,10 @@ import { logger } from '@/utils/logger';
 
 export type SubmitOutcome =
   | { status: 'success'; bookingId: string; bookingNo: string }
-  /** The booking exists but call 2 or 3 still failed after one retry: "contact support with {booking_no}". */
+  /**
+   * The booking exists but call 2 or 3 still failed after one retry and couldn't be undone: "contact
+   * support with {booking_no}" + "Try again" (resumes; never a second booking).
+   */
   | { status: 'partial'; bookingNo: string; message: string }
   | { status: 'error'; message: string };
 
@@ -21,7 +24,7 @@ export type SubmitOutcome =
  * store's `submission` (call 1 is never repeated). Double taps: an in-flight ref (the button is also
  * disabled while `submitting`).
  */
-export function useSubmitBooking(catalog: { packages: readonly CatalogPackage[]; services: readonly CatalogService[] }) {
+export function useSubmitBooking(catalog: { services: readonly CatalogService[] }) {
   const queryClient = useQueryClient();
   const uid = useAuthStore(s => s.user?.id ?? '');
   const inFlight = useRef(false);
@@ -40,7 +43,7 @@ export function useSubmitBooking(catalog: { packages: readonly CatalogPackage[];
         const result = await bookingService.submit(
           {
             booking: buildServiceBooking(v, centre),
-            packages: id => buildPackageRows(id, v, catalog.packages, catalog.services),
+            packages: id => buildPackageRows(id, v, catalog.services),
             logistics: id => buildLogisticsRows(id, v),
           },
           v.submission,
@@ -54,6 +57,10 @@ export function useSubmitBooking(catalog: { packages: readonly CatalogPackage[];
           // Raw error for debugging (dev only; Reactotron isn't set up in this project).
           logger.warn('booking submit failed', e);
         }
+        if (e instanceof BookingRolledBackError) {
+          // Undone on the server: nothing is booked and the progress is reset; the user just submits again.
+          return { status: 'error', message: strings.bookService.rolledBack };
+        }
         if (e instanceof PartialBookingError) {
           queryClient.invalidateQueries({ queryKey: queryKeys.myBookings(uid) });
           return { status: 'partial', bookingNo: e.bookingNo, message: strings.bookService.partialFailure(e.bookingNo) };
@@ -64,7 +71,7 @@ export function useSubmitBooking(catalog: { packages: readonly CatalogPackage[];
         setSubmitting(false);
       }
     },
-    [catalog.packages, catalog.services, queryClient, uid],
+    [catalog.services, queryClient, uid],
   );
 
   return { submit, submitting };

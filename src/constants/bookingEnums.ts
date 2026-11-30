@@ -42,9 +42,14 @@ export const VERIFIED_PAYMENT_PREFERENCES: readonly PaymentPreference[] = ['cod'
 /* ------------------------------------- booking_packages.item_type ------------------------------------ */
 
 export const ITEM_TYPE = {
-  /** Verified (web capture). */
+  /** Verified (web capture): the ONLY item_type observed. The app no longer sends it (Packages removed). */
   package: 'package',
-  /** TODO(backend): UNVERIFIED best guess for a custom service row (with `service_id`). */
+  /**
+   * TODO(backend): UNVERIFIED best guess for a custom service row. This is the single place the value is
+   * defined; change it here once the backend confirms. Only 'package' is verified. The row also sends
+   * `service_id` and `package_id: null`, both unconfirmed.
+   * DO NOT submit a custom-service booking against the demo backend until the backend confirms this value.
+   */
   service: 'service',
 } as const;
 
@@ -57,6 +62,24 @@ export const ITEM_TYPE = {
  */
 export const INPUT_METHOD = { text: 'text', voice: 'voice' } as const;
 export type InputMethod = keyof typeof INPUT_METHOD;
+
+/* ------------------------------------------ submit rollback ------------------------------------------ */
+
+/**
+ * TODO(backend): UNVERIFIED. When call 2 or 3 still fails after its retry, the app deletes what it created
+ * (`DELETE booking_packages?booking_id=eq.<id>`, then `DELETE service_bookings?id=eq.<id>`, each asking for
+ * the deleted rows back) so no orphan booking is left. The web never deletes.
+ *
+ * This cleanup only works if RLS gives the customer DELETE access to their own just-created
+ * `service_bookings` / `booking_packages` rows (and the server-side "Booking created" history row doesn't
+ * block it by FK). Neither is confirmed. When the server doesn't confirm the delete (error, or 0 rows: RLS),
+ * the booking stays and the app keeps the fallback: "contact support with booking number BK-…" plus a
+ * resumable "Try again" that never creates a second booking. Set to false to disable the cleanup.
+ *
+ * The proper fix is server-side: one RPC that creates the booking, its items and its legs in a single
+ * transaction (backend ask 2), which removes both the orphan and the need for a client delete.
+ */
+export const ROLLBACK_INCOMPLETE_BOOKING = true;
 
 /* ----------------------------------------- logistics legs ----------------------------------------- */
 

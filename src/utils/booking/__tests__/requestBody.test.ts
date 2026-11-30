@@ -1,5 +1,6 @@
+import { ITEM_TYPE } from '@/constants/bookingEnums';
 import { initialWizardValues, type WizardValues } from '@/store/bookingWizardStore';
-import type { BookingCentre, CatalogPackage, CatalogService } from '@/services/bookingTypes';
+import type { BookingCentre, CatalogService } from '@/services/bookingTypes';
 import { buildLogisticsRows, buildPackageRows, buildServiceBooking, IncompleteBookingError } from '@/utils/booking/requestBody';
 import { canContinueService, canSubmitBooking, slotStepErrors } from '@/utils/booking/rules';
 
@@ -19,21 +20,21 @@ const CENTRE: BookingCentre = {
   longitude: null,
   phone: null,
 };
-const PACKAGES: CatalogPackage[] = [
-  { id: 'pkg-basic', name: 'Basic Service', description: null, price: 1599, discountedPrice: null, serviceNames: [] },
-  { id: 'pkg-adv', name: 'Advanced Service', description: null, price: 3192, discountedPrice: 2799, serviceNames: [] },
-];
 const SERVICES: CatalogService[] = [
   { id: 'svc-ac', name: 'AC Filter Replacement', description: null, price: 349, discountedPrice: 299, categoryId: 'c', categoryName: 'ESSENTIAL SERVICES' },
+  { id: 'svc-oil', name: 'Engine Oil Replacement', description: null, price: 1299, discountedPrice: null, categoryId: 'c', categoryName: 'ESSENTIAL SERVICES' },
 ];
 
-/** The web's booking (docs/api/web-booking-findings.md §4): Basic Service, both, cod, drop confirm later. */
+/**
+ * The web's booking (docs/api/web-booking-findings.md §4: both, cod, drop confirm later), with a custom
+ * service in place of the web's package (the app no longer offers Packages).
+ */
 const WEB: WizardValues = {
   ...initialWizardValues,
   vehicleId: 'vehicle-uuid',
   odometer: '1200',
-  requestType: 'packages',
-  packageIds: ['pkg-basic'],
+  requestType: 'custom',
+  serviceIds: ['svc-ac'],
   centerId: 'branch-uuid',
   slotDate: '2026-11-30',
   slotStart: '09:30',
@@ -45,7 +46,7 @@ const WEB: WizardValues = {
 };
 
 describe('request bodies = the web\'s, exactly', () => {
-  it('1) service_bookings (packages): concern null, talk_to_technician false, no status / customer_id', () => {
+  it('1) service_bookings (custom service): concern null, talk_to_technician false, no status / customer_id', () => {
     const body = buildServiceBooking(WEB, CENTRE);
     expect(JSON.stringify(body)).toBe(
       JSON.stringify({
@@ -64,11 +65,11 @@ describe('request bodies = the web\'s, exactly', () => {
     );
   });
 
-  it('2) booking_packages: one row per package, price = discounted ?? price', () => {
-    expect(buildPackageRows('booking-uuid', WEB, PACKAGES, SERVICES)).toStrictEqual([
-      { booking_id: 'booking-uuid', item_type: 'package', package_id: 'pkg-basic', package_name: 'Basic Service', price: 1599 },
+  it('2) booking_packages: one row per custom service, in the order chosen, price = discounted ?? price', () => {
+    expect(buildPackageRows('b', { ...WEB, serviceIds: ['svc-oil', 'svc-ac'] }, SERVICES).map(r => [r.service_id, r.price])).toEqual([
+      ['svc-oil', 1299],
+      ['svc-ac', 299],
     ]);
-    expect(buildPackageRows('b', { ...WEB, packageIds: ['pkg-adv', 'pkg-basic'] }, PACKAGES, SERVICES).map(r => r.price)).toEqual([2799, 1599]);
   });
 
   it('3) booking_logistics: pickup + drop "confirm later" (the web\'s placeholder text, the pickup phone, no coordinates)', () => {
@@ -83,21 +84,30 @@ describe('request bodies = the web\'s, exactly', () => {
   it('concern: concern_text trimmed + talk_to_technician; NO booking_packages row', () => {
     const v: WizardValues = { ...WEB, requestType: 'concern', concernText: '  Brakes squeak  ', talkToTechnician: true };
     expect(buildServiceBooking(v, CENTRE)).toMatchObject({ concern_text: 'Brakes squeak', talk_to_technician: true });
-    expect(buildPackageRows('b', v, PACKAGES, SERVICES)).toEqual([]);
+    expect(buildPackageRows('b', v, SERVICES)).toEqual([]);
     // Talk to Technician alone: no text → null.
     expect(buildServiceBooking({ ...v, concernText: '' }, CENTRE)).toMatchObject({ concern_text: null, talk_to_technician: true });
   });
 
-  it('a concern typed before switching to Packages is not sent; neither is Talk to Technician', () => {
-    const v: WizardValues = { ...WEB, concernText: 'left over', talkToTechnician: true };
+  it('a concern typed before switching to Custom service is not sent', () => {
+    const v: WizardValues = { ...WEB, concernText: 'left over' };
     expect(buildServiceBooking(v, CENTRE)).toMatchObject({ concern_text: null, talk_to_technician: false });
   });
 
-  it('custom services: item_type "service" + service_id (UNVERIFIED), package_id null', () => {
-    const v: WizardValues = { ...WEB, requestType: 'custom', serviceIds: ['svc-ac'] };
-    expect(buildPackageRows('b', v, PACKAGES, SERVICES)).toStrictEqual([
-      { booking_id: 'b', item_type: 'service', package_id: null, package_name: 'AC Filter Replacement', price: 299, service_id: 'svc-ac' },
+  it('Talk to Technician (step 3) is sent with every request type', () => {
+    for (const requestType of ['concern', 'custom'] as const) {
+      const v: WizardValues = { ...WEB, requestType, concernText: 'Brakes squeak', serviceIds: ['svc-ac'], talkToTechnician: true };
+      expect(buildServiceBooking(v, CENTRE).talk_to_technician).toBe(true);
+      expect(buildServiceBooking({ ...v, talkToTechnician: false }, CENTRE).talk_to_technician).toBe(false);
+    }
+  });
+
+  it('custom services: item_type from the ONE constant (ITEM_TYPE.service, UNVERIFIED) + service_id, package_id null', () => {
+    expect(buildPackageRows('b', WEB, SERVICES)).toStrictEqual([
+      { booking_id: 'b', item_type: ITEM_TYPE.service, package_id: null, package_name: 'AC Filter Replacement', price: 299, service_id: 'svc-ac' },
     ]);
+    // Services deselected after switching to a concern are not sent.
+    expect(buildPackageRows('b', { ...WEB, requestType: 'concern' }, SERVICES)).toEqual([]);
   });
 
   it('modes: self → no legs; pickup → pickup leg only; drop → drop leg with its own address; same as pickup', () => {
@@ -123,16 +133,15 @@ describe('request bodies = the web\'s, exactly', () => {
 
 describe('step rules', () => {
   it('step 2 Next per request type', () => {
-    const base = { packageIds: [], serviceIds: [], concernText: '', talkToTechnician: false };
-    expect(canContinueService({ ...base, requestType: 'packages' })).toBe(false);
-    expect(canContinueService({ ...base, requestType: 'packages', packageIds: ['p'] })).toBe(true);
-    expect(canContinueService({ ...base, requestType: 'custom', packageIds: ['p'] })).toBe(false);
+    const base = { serviceIds: [], concernText: '' };
+    expect(canContinueService({ ...base, requestType: 'custom' })).toBe(false);
     expect(canContinueService({ ...base, requestType: 'custom', serviceIds: ['s'] })).toBe(true);
     expect(canContinueService({ ...base, requestType: 'concern' })).toBe(false);
     expect(canContinueService({ ...base, requestType: 'concern', concernText: '   ' })).toBe(false);
     expect(canContinueService({ ...base, requestType: 'concern', concernText: 'x' })).toBe(true);
     expect(canContinueService({ ...base, requestType: 'concern', concernText: 'x'.repeat(501) })).toBe(false);
-    expect(canContinueService({ ...base, requestType: 'concern', talkToTechnician: true })).toBe(true);
+    // Talk to Technician moved to step 3: it no longer stands in for a concern.
+    expect(canContinueService({ ...base, requestType: 'concern', talkToTechnician: true } as Parameters<typeof canContinueService>[0])).toBe(false);
   });
 
   it('step 4: slot, pickup text ≥ 5 + 10-digit phone, drop address / same / later', () => {

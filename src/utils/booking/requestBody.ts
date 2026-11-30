@@ -7,7 +7,7 @@ import {
   modeHasPickup,
   PAYMENT_PREFERENCE_VALUE,
 } from '@/constants/bookingEnums';
-import type { BookingCentre, CatalogPackage, CatalogService } from '@/services/bookingTypes';
+import type { BookingCentre, CatalogService } from '@/services/bookingTypes';
 import type { WizardValues } from '@/store/bookingWizardStore';
 import { effectivePrice } from './price';
 import { parseOdometer } from './odometer';
@@ -58,7 +58,10 @@ const need = <T,>(v: T | null | undefined, what: string): T => {
   return v;
 };
 
-/** 1) service_bookings. The concern is sent only for "Raise your concern" (null otherwise, as the web). */
+/**
+ * 1) service_bookings. The concern is sent only for "Raise your concern" (null otherwise, as the web).
+ * "Talk to Technician" is chosen on step 3 and sent with any request type (the web: only with a concern).
+ */
 export function buildServiceBooking(v: WizardValues, centre: BookingCentre): ServiceBookingInsert {
   const concern = v.requestType === 'concern' ? v.concernText.trim() : '';
   return {
@@ -67,7 +70,7 @@ export function buildServiceBooking(v: WizardValues, centre: BookingCentre): Ser
     vendor_id: centre.vendorId,
     vbranch_id: centre.branchId,
     concern_text: concern || null,
-    talk_to_technician: v.requestType === 'concern' && v.talkToTechnician,
+    talk_to_technician: v.talkToTechnician,
     slot_date: need(v.slotDate, 'slot date'),
     slot_start: need(v.slotStart, 'slot start'),
     slot_end: need(v.slotEnd, 'slot end'),
@@ -77,24 +80,11 @@ export function buildServiceBooking(v: WizardValues, centre: BookingCentre): Ser
 }
 
 /**
- * 2) booking_packages: one row per selected package (verified shape) or custom service (item_type
- * "service" + service_id: UNVERIFIED). A concern-only booking has no rows (the concern lives on the
- * booking). Price = discounted ?? price, client-sent as the web does.
+ * 2) booking_packages: one row per selected custom service (item_type ITEM_TYPE.service + service_id:
+ * UNVERIFIED, see bookingEnums). A concern-only booking has no rows (the concern lives on the booking).
+ * Price = discounted ?? price, client-sent as the web does. (Packages are no longer offered by the app.)
  */
-export function buildPackageRows(
-  bookingId: string,
-  v: WizardValues,
-  packages: readonly CatalogPackage[],
-  services: readonly CatalogService[],
-): BookingPackageInsert[] {
-  if (v.requestType === 'packages') {
-    return v.packageIds.flatMap(id => {
-      const p = packages.find(x => x.id === id);
-      return p
-        ? [{ booking_id: bookingId, item_type: ITEM_TYPE.package, package_id: p.id, package_name: p.name, price: effectivePrice(p) }]
-        : [];
-    });
-  }
+export function buildPackageRows(bookingId: string, v: WizardValues, services: readonly CatalogService[]): BookingPackageInsert[] {
   if (v.requestType === 'custom') {
     return v.serviceIds.flatMap(id => {
       const s = services.find(x => x.id === id);
