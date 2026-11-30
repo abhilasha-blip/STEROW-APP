@@ -17,22 +17,24 @@ import { useRefetchProfileCompletionOnFocus } from '@/hooks/api/useProfileComple
 import type { HomeStackScreenProps } from '@/navigation/types';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import DashboardHeader from '../dashboard/components/DashboardHeader';
-import DashboardTile from '../dashboard/components/DashboardTile';
+import DashboardTile, { type DashboardTileProps } from '../dashboard/components/DashboardTile';
 import HealthBanner from '../dashboard/components/HealthBanner';
 import ProfilePendingBanner from '../dashboard/components/ProfilePendingBanner';
 import QuickLinks from '../dashboard/components/QuickLinks';
 import TaskRow from '../dashboard/components/TaskRow';
 import VehicleCard from '../dashboard/components/VehicleCard';
 import PageGlows from '../dashboard/components/PageGlows';
-import { GAP, PROFILE_OVERLAP, sidePadding } from '../dashboard/layout';
+import { GAP, PROFILE_OVERLAP, sidePadding, tileWidth } from '../dashboard/layout';
 import { MotionProvider } from '../dashboard/motion';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from '@/store/auth.store';
 
 const t = strings.dashboard;
 
-/** TODO(backend): challans have no API yet, so the tile shows 0 (neutral, never the red alert). */
-const CHALLANS_PENDING = 0;
+/** TODO(backend): challans have no API yet, so the tile shows 0 (neutral: the red dot only shows above 0). */
+const CHALLANS_PENDING: number = 0;
+
+type TileDef = Omit<DashboardTileProps, 'index' | 'width'> & { testID: string };
 
 const fmt = (n: number | null) => (n === null ? t.unknownCount : String(n));
 
@@ -77,6 +79,67 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
       navigation.navigate('Onboarding', { screen: nextStep });
     }
   }, [navigation, nextStep]);
+  const toVehicles = React.useCallback(() => navigation.navigate('MyVehicles'), [navigation]);
+  const toShareAccess = React.useCallback(() => navigation.navigate('ShareAccess'), [navigation]);
+  const toBookService = React.useCallback(() => navigation.navigate('BookService'), [navigation]);
+  const toServiceHistory = React.useCallback(() => comingSoon(t.tiles.serviceHistory), [comingSoon]);
+  const toDocuments = React.useCallback(() => navigation.navigate('MyDocuments'), [navigation]);
+  const toChallans = React.useCallback(() => comingSoon(t.tiles.challans), [comingSoon]);
+  const tileW = tileWidth(width);
+  // Order: Vehicles, Share Access, Book Service (only with booking access, as before), Service History,
+  // My Documents, Challans. Counts are the real ones ("–" when unknown).
+  const bookTile: TileDef = {
+    testID: 'tile-book-service',
+    icon: BookService,
+    tint: 'book',
+    title: t.tiles.bookService,
+    count: t.records(fmt(data.counts.bookings)),
+    onPress: toBookService,
+  };
+  const tiles: TileDef[] = [
+    {
+      testID: 'tile-vehicles',
+      icon: Car,
+      tint: 'vehicles',
+      title: t.tiles.vehicles,
+      count: t.available(vehicleCount),
+      onPress: toVehicles,
+    },
+    {
+      testID: 'tile-share-access',
+      icon: ShareAccess,
+      tint: 'share',
+      title: t.tiles.shareAccess,
+      count: t.available(fmt(data.counts.shares)),
+      onPress: toShareAccess,
+    },
+    ...(access.canBook ? [bookTile] : []),
+    {
+      testID: 'tile-service-history',
+      icon: Wrench,
+      tint: 'history',
+      title: t.tiles.serviceHistory,
+      count: t.records(fmt(data.counts.serviceHistory)),
+      onPress: toServiceHistory,
+    },
+    {
+      testID: 'tile-documents',
+      icon: Folder,
+      tint: 'docs',
+      title: t.tiles.documents,
+      count: t.available(fmt(data.counts.documents)),
+      onPress: toDocuments,
+    },
+    {
+      testID: 'tile-challans',
+      icon: File,
+      tint: 'challans',
+      title: t.tiles.challans,
+      count: t.pending(String(CHALLANS_PENDING)),
+      alert: CHALLANS_PENDING > 0,
+      onPress: toChallans,
+    },
+  ];
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     await queryClient.invalidateQueries({ predicate: q => q.queryKey.includes(uid ?? '') });
@@ -120,7 +183,7 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
             {!hasVehicle && (
               <VehicleCard
                 testID="vehicle-placeholder"
-                style={styles.block}
+                style={[styles.block, styles.placeholder]}
                 placeholder
                 title={t.noVehicleTitle}
                 subtitle={t.noVehicleSubtitle}
@@ -130,56 +193,9 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
 
             {hasVehicle || data.loading ? (
               <View testID="dashboard-tiles" style={styles.grid}>
-                <View style={styles.gridRow}>
-                  <DashboardTile
-                    testID="tile-vehicles"
-                    icon={Car}
-                    title={t.tiles.vehicles}
-                    count={t.available(vehicleCount)}
-                    onPress={() => navigation.navigate('MyVehicles')}
-                  />
-                  <DashboardTile
-                    testID="tile-share-access"
-                    icon={ShareAccess}
-                    title={t.tiles.shareAccess}
-                    count={t.available(fmt(data.counts.shares))}
-                    onPress={() => navigation.navigate('ShareAccess')}
-                  />
-                </View>
-                <View style={styles.gridRow}>
-                  {access.canBook && (
-                    <DashboardTile
-                      testID="tile-book-service"
-                      icon={BookService}
-                      title={t.tiles.bookService}
-                      count={t.records(fmt(data.counts.bookings))}
-                      onPress={() => navigation.navigate('BookService')}
-                    />
-                  )}
-                  <DashboardTile
-                    testID="tile-service-history"
-                    icon={Wrench}
-                    title={t.tiles.serviceHistory}
-                    count={t.records(fmt(data.counts.serviceHistory))}
-                    onPress={() => comingSoon(t.tiles.serviceHistory)}
-                  />
-                </View>
-                <View style={styles.gridRow}>
-                  <DashboardTile
-                    testID="tile-documents"
-                    icon={Folder}
-                    title={t.tiles.documents}
-                    count={t.available(fmt(data.counts.documents))}
-                    onPress={() => navigation.navigate('MyDocuments')}
-                  />
-                  <DashboardTile
-                    testID="tile-challans"
-                    icon={File}
-                    title={t.tiles.challans}
-                    count={t.pending(String(CHALLANS_PENDING))}
-                    onPress={() => comingSoon(t.tiles.challans)}
-                  />
-                </View>
+                {tiles.map((tile, i) => (
+                  <DashboardTile key={tile.testID} {...tile} index={i} width={tileW} />
+                ))}
               </View>
             ) : (
               <View testID="dashboard-tasks" style={styles.tasks}>
@@ -234,7 +250,8 @@ const makeStyles = ({ colors }: Theme) =>
     content: { marginTop: -PROFILE_OVERLAP },
     noOverlap: { marginTop: GAP - 4 },
     block: { marginTop: GAP },
-    grid: { marginTop: GAP, gap: GAP },
-    gridRow: { flexDirection: 'row', gap: GAP },
+    // The shared VehicleCard (My Vehicles / My Documents keep theirs) in the Spotlight card style.
+    placeholder: { borderRadius: 22, borderColor: colors.spotlight.border, backgroundColor: colors.spotlight.card },
+    grid: { marginTop: GAP, flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
     tasks: { marginTop: GAP, gap: GAP },
   });
