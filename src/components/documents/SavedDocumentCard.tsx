@@ -1,14 +1,13 @@
 import React, { memo, useCallback, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { SvgProps } from 'react-native-svg';
 import DocImage from '@/assets/icons/dashboard/doc-image.svg';
-import { toUserError } from '@/api/errorMessages';
-import { documentFileUrl, type MyDocument } from '@/api/services/myDocuments.service';
+import type { MyDocument } from '@/api/services/myDocuments.service';
 import AppText from '@/components/AppText';
-import { useToast } from '@/components/Toast';
 import { strings } from '@/constants/strings';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { formatExpiry, getDocumentStatus } from '@/utils/documentStatus';
+import DocumentViewer, { type ViewableDocument } from './DocumentViewer';
 import StatusPill, { STATUS_LABEL } from './StatusPill';
 
 const t = strings.savedDocument;
@@ -34,27 +33,19 @@ export function savedDocumentRows(doc: MyDocument): SavedDocumentRow[] {
   }
 }
 
-/** Opens a saved document's file through a fresh signed URL; a failure is a toast. */
-export function useOpenDocument() {
-  const toast = useToast();
-  const [opening, setOpening] = useState(false);
-  const open = useCallback(
-    async (doc: MyDocument) => {
-      setOpening(true);
-      try {
-        const url = await documentFileUrl(doc);
-        if (url) {
-          await Linking.openURL(url);
-        }
-      } catch (e) {
-        toast.error(toUserError(e).userMessage);
-      } finally {
-        setOpening(false);
-      }
-    },
-    [toast],
-  );
-  return { open, opening };
+/**
+ * "View" for a saved document: the in-app DocumentViewer (never the browser). `open` shows it; render
+ * `viewer` once in the screen. The signed URL is created inside the viewer, right before the file loads.
+ */
+export function useDocumentViewer() {
+  const [doc, setDoc] = useState<ViewableDocument | null>(null);
+  const open = useCallback((d: MyDocument, title: string = strings.myDocuments.names[d.key]) => {
+    if (d.documentPath) {
+      setDoc({ bucket: d.bucket, path: d.documentPath, title });
+    }
+  }, []);
+  const close = useCallback(() => setDoc(null), []);
+  return { open, viewer: <DocumentViewer doc={doc} onClose={close} /> };
 }
 
 export type SavedDocumentDetailsProps = {
@@ -84,7 +75,7 @@ export const SavedDocumentDetails = memo(function SavedDocumentDetailsView({
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const status = getDocumentStatus(doc.expiry);
-  const { open, opening } = useOpenDocument();
+  const { open, viewer } = useDocumentViewer();
   const name = title ?? strings.myDocuments.names[doc.key];
   return (
     <View testID={testID} style={style}>
@@ -107,17 +98,12 @@ export const SavedDocumentDetails = memo(function SavedDocumentDetailsView({
         {!!doc.documentPath && (
           <Pressable
             testID={`${testID}-view`}
-            onPress={() => open(doc)}
-            disabled={opening}
+            onPress={() => open(doc, name)}
             accessibilityRole="button"
             accessibilityLabel={t.viewA11y(name)}
             style={({ pressed }) => [styles.view, pressed && styles.pressed]}
           >
-            {opening ? (
-              <ActivityIndicator size="small" color={colors.input.lightSpinner} />
-            ) : (
-              <DocImage width={18} height={18} color={colors.text.link} />
-            )}
+            <DocImage width={18} height={18} color={colors.text.link} />
             <AppText variant="tileAction" color="text.link">
               {t.view}
             </AppText>
@@ -127,6 +113,7 @@ export const SavedDocumentDetails = memo(function SavedDocumentDetailsView({
       <AppText testID={`${testID}-helper`} variant="hint" color="text.onLightMuted" style={styles.helper}>
         {replaceable ? t.expired : t.locked}
       </AppText>
+      {viewer}
     </View>
   );
 });

@@ -1,17 +1,16 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import ChevronRight from '@/assets/icons/dashboard/chevron-right.svg';
 import DocImage from '@/assets/icons/dashboard/doc-image.svg';
 import DocPdf from '@/assets/icons/dashboard/doc-pdf.svg';
 import Upload from '@/assets/icons/dashboard/upload.svg';
-import { toUserError } from '@/api/errorMessages';
-import { documentFileUrl, type MyDocument } from '@/api/services/myDocuments.service';
+import type { MyDocument } from '@/api/services/myDocuments.service';
 import AppText from '@/components/AppText';
+import { useDocumentViewer } from '@/components/documents/SavedDocumentCard';
 import StatusPill, { STATUS_LABEL } from '@/components/documents/StatusPill';
 import VehiclePickerSheet from '@/components/documents/VehiclePickerSheet';
 import LightScreen from '@/components/LightScreen';
 import PrimaryButton from '@/components/PrimaryButton';
-import { useToast } from '@/components/Toast';
 import { strings } from '@/constants/strings';
 import { useMyVehicles } from '@/hooks/api/useDocumentsStep';
 import { useMyDocuments } from '@/hooks/api/useMyDocuments';
@@ -31,7 +30,6 @@ const t = strings.myDocuments;
  */
 export default function MyDocumentsScreen({ navigation, route }: HomeStackScreenProps<'MyDocuments'>) {
   const uid = useAuthStore(s => s.user?.id);
-  const toast = useToast();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const vehicles = useMyVehicles(uid);
@@ -45,16 +43,8 @@ export default function MyDocumentsScreen({ navigation, route }: HomeStackScreen
   const vehicle = vehicles.data?.find(v => v.id === vehicleId);
   const docs = useMyDocuments(uid, vehicleId);
 
-  const open = async (doc: MyDocument) => {
-    try {
-      const url = await documentFileUrl(doc);
-      if (url) {
-        await Linking.openURL(url);
-      }
-    } catch (e) {
-      toast.error(toUserError(e).userMessage);
-    }
-  };
+  // Tapping a document opens it in the app (DocumentViewer), never in the browser.
+  const { open, viewer } = useDocumentViewer();
 
   return (
     <LightScreen
@@ -134,6 +124,7 @@ export default function MyDocumentsScreen({ navigation, route }: HomeStackScreen
         }}
         onClose={() => setPicker(false)}
       />
+      {viewer}
     </LightScreen>
   );
 }

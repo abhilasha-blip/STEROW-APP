@@ -278,6 +278,16 @@ export const strings = {
     add: 'Add vehicle',
     empty: 'No vehicles yet.',
   },
+  /** Full-screen document viewer (My Documents, saved document cards). */
+  documentViewer: {
+    close: 'Close',
+    loading: 'Opening document…',
+    loadFailed: "Couldn't open this document. Check your connection and try again.",
+    retry: 'Try again',
+    imageA11y: (title: string) => `${title}. Pinch or double tap to zoom.`,
+    pdfTitle: 'PDF document',
+    pdfUnavailable: "PDF preview isn't available in the app yet. Image documents open here.",
+  },
   /** Book a Service (design/book-service). */
   bookService: {
     title: 'Book a Service',

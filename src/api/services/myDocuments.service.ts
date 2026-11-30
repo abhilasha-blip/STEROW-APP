@@ -5,7 +5,6 @@ import { unwrap } from '../rest';
 import { parseOrThrow } from '../schemas/auth.schemas';
 import { getSupabase } from '../supabase';
 import { DOCUMENT_TABLES } from './vehicleDocuments.service';
-import { getSignedUrl } from './storage.service';
 
 const { REST, STORAGE } = ENDPOINTS.SUPABASE;
 
@@ -89,10 +88,6 @@ export async function listMyDocuments(vehicleId: string, uid: string): Promise<M
   }
   return docs;
 }
-
-/** A temporary URL to open a document's file. */
-export const documentFileUrl = (doc: MyDocument) =>
-  doc.documentPath ? getSignedUrl(doc.bucket, doc.documentPath) : Promise.resolve(null);
 
 /**
  * The saved document per type (the newest row; the list is newest first): what decides whether a card is

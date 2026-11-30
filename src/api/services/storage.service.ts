@@ -62,6 +62,28 @@ export async function getSignedUrl(bucket: string, path: string, now: () => numb
   return url;
 }
 
+/**
+ * Documents are viewed through a short-lived URL created right before opening (never the cached one
+ * above): 5 minutes covers loading the file; the viewer asks for a new one when it expires.
+ */
+export const VIEW_URL_TTL_S = 300;
+
+/**
+ * A fresh signed URL for the in-app document viewer, with when it stops working. Not cached, not
+ * persisted, not logged: the caller keeps it in memory while the viewer is open and drops it on close.
+ */
+export async function createViewUrl(
+  bucket: string,
+  path: string,
+  now: () => number = Date.now,
+): Promise<{ url: string; expiresAt: number }> {
+  const { data, error } = await getSupabase().storage.from(bucket).createSignedUrl(path, VIEW_URL_TTL_S);
+  if (error) {
+    throw storageError(error);
+  }
+  return { url: parseOrThrow(Signed, data, `storage sign ${bucket}`).signedUrl, expiresAt: now() + VIEW_URL_TTL_S * 1000 };
+}
+
 /** Test-only. */
 export function __clearSignedUrlCache(): void {
   cache.clear();

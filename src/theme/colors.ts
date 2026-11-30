@@ -198,6 +198,15 @@ export const colors = {
     /** "Reading your document…" overlay on the upload tile. */
     readingOverlay: alpha(palette.white, 0.85),
   },
+  /** Full-screen document viewer (images / PDFs): dark backdrop so the document stands out. */
+  viewer: {
+    background: palette.black,
+    text: palette.mist50,
+    muted: alpha(palette.mist50, 0.7),
+    closeButton: alpha(palette.white, 0.16),
+    spinner: palette.mist50,
+    error: palette.red400,
+  },
   /** Book a Service flow (design/book-service step1–4.1). */
   booking: {
     background: palette.mist50,

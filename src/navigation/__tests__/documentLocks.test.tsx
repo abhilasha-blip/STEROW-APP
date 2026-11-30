@@ -70,16 +70,71 @@ describe('document cards: locked until the saved document expires (per vehicle)'
     }
   });
 
-  it('View opens the file through a signed URL', async () => {
-    const { Linking } = require('react-native');
-    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
-    setVdocs('vdocs_insurance', [
-      { id: 'i1', vehicle_id: 'v-1', policy_no: 'POL-1', insurer: 'X', end_date: ACTIVE, document_path: 'u/vdocs_insurance/a.pdf' },
-    ]);
-    await openUploadDocuments();
-    await fireEvent.press(await screen.findByTestId('document-insurance-saved-view'));
-    await waitFor(() => expect(openURL).toHaveBeenCalledWith(expect.stringContaining('/object/sign/vehicle-docs/u/vdocs_insurance/a.pdf')));
-    openURL.mockRestore();
+  describe('View: the in-app viewer, never the browser', () => {
+    const v = strings.documentViewer;
+    const signs = () => requestLog.filter(r => r.method === 'POST' && r.url.includes('/object/sign/vehicle-docs/'));
+    let openURL: jest.SpyInstance;
+    beforeEach(() => {
+      openURL = jest.spyOn(require('react-native').Linking, 'openURL');
+    });
+    afterEach(() => {
+      expect(openURL).not.toHaveBeenCalled();
+      openURL.mockRestore();
+    });
+
+    async function viewInsurance(path: string) {
+      setVdocs('vdocs_insurance', [{ id: 'i1', vehicle_id: 'v-1', policy_no: 'POL-1', insurer: 'X', end_date: ACTIVE, document_path: path }]);
+      await openUploadDocuments();
+      await fireEvent.press(await screen.findByTestId('document-insurance-saved-view'));
+      return screen.findByTestId('document-viewer');
+    }
+
+    it('image: a fresh 5-minute signed URL right before loading (not reused), loading state, pinch-zoom image, Close', async () => {
+      await viewInsurance('u/vdocs_insurance/a.jpg');
+      expect(screen.getByTestId('document-viewer-loading')).toBeTruthy();
+      const image = await screen.findByTestId('document-viewer-zoom-image');
+      expect(image.props.source.uri).toContain('/object/sign/vehicle-docs/u/vdocs_insurance/a.jpg');
+      expect(signs()).toHaveLength(1);
+      expect(signs()[0].body).toEqual({ expiresIn: 300 });
+      expect(image.props.accessibilityLabel).toBe(v.imageA11y(md.names.insurance));
+      await act(async () => image.props.onLoad());
+      expect(screen.queryByTestId('document-viewer-loading')).toBeNull();
+      await fireEvent.press(screen.getByTestId('document-viewer-close'));
+      await waitFor(() => expect(screen.queryByTestId('document-viewer')).toBeNull());
+      // Opening again signs again (nothing is cached or kept).
+      await fireEvent.press(screen.getByTestId('document-insurance-saved-view'));
+      await screen.findByTestId('document-viewer-zoom-image');
+      expect(signs()).toHaveLength(2);
+    });
+
+    it('a load failure (e.g. the URL expired) re-signs once by itself; a second failure → error + "Try again" → a new URL', async () => {
+      await viewInsurance('u/vdocs_insurance/a.png');
+      const image = await screen.findByTestId('document-viewer-zoom-image');
+      await act(async () => image.props.onError({ nativeEvent: { error: 'expired' } }));
+      await waitFor(() => expect(signs()).toHaveLength(2));
+      const again = await screen.findByTestId('document-viewer-zoom-image');
+      await act(async () => again.props.onError({ nativeEvent: { error: 'expired' } }));
+      expect(await screen.findByTestId('document-viewer-error')).toHaveTextContent(v.loadFailed, { exact: false });
+      expect(signs()).toHaveLength(2);
+      await fireEvent.press(screen.getByTestId('document-viewer-retry'));
+      expect(await screen.findByTestId('document-viewer-zoom-image')).toBeTruthy();
+      expect(signs()).toHaveLength(3);
+    });
+
+    it('signing fails → the error state with "Try again"', async () => {
+      server.use(http.post(`${urls.storageRoot}/object/sign/*`, () => HttpResponse.json({ message: 'Object not found' }, { status: 400 })));
+      await viewInsurance('u/vdocs_insurance/a.jpg');
+      expect(await screen.findByTestId('document-viewer-error')).toBeTruthy();
+      expect(screen.getByTestId('document-viewer-retry')).toBeTruthy();
+    });
+
+    it('PDF: no PDF renderer installed → an in-app notice (no browser, no signed URL)', async () => {
+      await viewInsurance('u/vdocs_insurance/a.pdf');
+      expect(screen.getByTestId('document-viewer-pdf-unavailable')).toHaveTextContent(v.pdfUnavailable, { exact: false });
+      expect(signs()).toHaveLength(0);
+      await fireEvent.press(screen.getByTestId('document-viewer-close'));
+      await waitFor(() => expect(screen.queryByTestId('document-viewer')).toBeNull());
+    });
   });
 
   it('Expiring soon → also read-only, with the "Expiring soon" pill', async () => {
