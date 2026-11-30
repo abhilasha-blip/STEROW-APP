@@ -1,5 +1,6 @@
 import React, { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import type { SvgProps } from 'react-native-svg';
 import ArrowRight from '@/assets/icons/arrow-right.svg';
 import Bag from '@/assets/icons/dashboard/bag.svg';
@@ -9,6 +10,9 @@ import Store from '@/assets/icons/dashboard/store.svg';
 import AppText from '@/components/AppText';
 import { strings } from '@/constants/strings';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
+import { GAP, HEADER_ROW, MAX_FONT_SCALE } from '../layout';
+import { STAGGER, useEntrance } from '../motion';
+import { Nudge } from './Effects';
 
 const t = strings.dashboard.quickLinks;
 
@@ -21,71 +25,121 @@ const LINKS: { key: QuickLinkKey; icon: React.FC<SvgProps>; disabled?: boolean }
   { key: 'driverCommunity', icon: Driver },
 ];
 
-/** dashboard.svg "Quick Links" (brown 20) + "View all →", four 82.5×86 white cards (r16, soft shadow). */
-function QuickLinks({ onOpen, onViewAll }: { onOpen: (key: QuickLinkKey) => void; onViewAll: () => void }) {
+const CARD_W = 150;
+const CARD_H = 112;
+
+/**
+ * Spotlight v2 "Quick Links" (same links and routes as before): a 44pt header row with "View all >" and a
+ * horizontal row of 150×112 cards that snaps card by card. Bleeds to the screen edges (`side` = the
+ * page's side padding, so the first card lines up with the content).
+ */
+function QuickLinks({
+  side,
+  onOpen,
+  onViewAll,
+}: {
+  side: number;
+  onOpen: (key: QuickLinkKey) => void;
+  onViewAll: () => void;
+}) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const enter = useEntrance(STAGGER.quickLinks);
+  const c = colors.spotlight;
   return (
-    <View>
+    <Animated.View style={enter}>
       <View style={styles.header}>
-        <AppText variant="sectionTitle" color="dashboard.sectionTitle" accessibilityRole="header">
+        <AppText variant="spotSection" color="spotlight.text" accessibilityRole="header" maxFontSizeMultiplier={MAX_FONT_SCALE}>
           {t.title}
         </AppText>
-        <Pressable testID="quick-links-all" onPress={onViewAll} hitSlop={8} accessibilityRole="button" style={styles.viewAll}>
-          <AppText variant="cardTitle" color="dashboard.count">
+        <Pressable
+          testID="quick-links-all"
+          onPress={onViewAll}
+          accessibilityRole="button"
+          accessibilityLabel={t.viewAll}
+          style={styles.viewAll}
+        >
+          <AppText variant="spotButton" color="dashboard.count" maxFontSizeMultiplier={MAX_FONT_SCALE}>
             {t.viewAll}
           </AppText>
-          <ArrowRight width={14} height={12} color={colors.dashboard.count} />
+          <Nudge delay={1100}>
+            <ArrowRight width={14} height={12} color={c.accent} />
+          </Nudge>
         </Pressable>
       </View>
-      <View style={styles.row}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={CARD_W + GAP}
+        decelerationRate="fast"
+        style={{ marginHorizontal: -side }}
+        contentContainerStyle={[styles.row, { paddingHorizontal: side }]}
+      >
         {LINKS.map(({ key, icon: Icon, disabled }) => (
-          <Pressable
-            key={key}
-            testID={`quick-link-${key}`}
-            disabled={disabled}
-            onPress={() => onOpen(key)}
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !!disabled }}
-            accessibilityLabel={t[key].replace('\n', ' ')}
-            style={({ pressed }) => [styles.card, pressed && styles.pressed]}
-          >
-            <Icon width={24} height={24} color={disabled ? colors.dashboard.disabledText : colors.dashboard.tileIcon} />
-            <AppText
-              variant="tiny"
-              color={disabled ? 'dashboard.disabledText' : 'dashboard.tileTitle'}
-              style={styles.label}
-              numberOfLines={2}
+          <View key={key} style={styles.shadow}>
+            <Pressable
+              testID={`quick-link-${key}`}
+              disabled={disabled}
+              onPress={() => onOpen(key)}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !!disabled }}
+              accessibilityLabel={t[key].replace('\n', ' ')}
+              android_ripple={{ color: c.ripple }}
+              style={({ pressed }) => [styles.card, pressed && styles.pressed]}
             >
-              {t[key]}
-            </AppText>
-          </Pressable>
+              <View style={[styles.bubble, disabled && styles.bubbleDisabled]}>
+                <Icon width={20} height={20} color={disabled ? c.tileDisabled : c.accent} />
+              </View>
+              <AppText
+                variant="spotName"
+                color={disabled ? 'spotlight.tileDisabled' : 'spotlight.text'}
+                numberOfLines={2}
+                maxFontSizeMultiplier={MAX_FONT_SCALE}
+              >
+                {t[key]}
+              </AppText>
+            </Pressable>
+          </View>
         ))}
-      </View>
-    </View>
+      </ScrollView>
+    </Animated.View>
   );
 }
 
 export default memo(QuickLinks);
 
-const makeStyles = ({ colors, radius }: Theme) =>
+const makeStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    viewAll: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-    row: { flexDirection: 'row', gap: 8, marginTop: 20 },
-    card: {
-      flex: 1,
-      height: 86,
-      borderRadius: radius.lg,
-      backgroundColor: colors.dashboard.quickLink,
-      alignItems: 'center',
-      paddingTop: 20,
-      shadowColor: colors.surface.shadow,
-      shadowOpacity: 0.04,
-      shadowRadius: 8,
-      shadowOffset: { width: 0, height: 4 },
+    header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: HEADER_ROW },
+    viewAll: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44, paddingLeft: 12 },
+    row: { gap: GAP, paddingTop: 4, paddingBottom: 12 },
+    shadow: {
+      width: CARD_W,
+      borderRadius: 22,
+      backgroundColor: colors.spotlight.card,
+      shadowColor: colors.spotlight.shadow,
+      shadowOpacity: 0.07,
+      shadowRadius: 12,
+      shadowOffset: { width: 0, height: 6 },
       elevation: 2,
     },
-    label: { marginTop: 8, textAlign: 'center' },
-    pressed: { opacity: 0.85 },
+    card: {
+      minHeight: CARD_H,
+      padding: 16,
+      justifyContent: 'space-between',
+      borderRadius: 22,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: colors.spotlight.border,
+    },
+    bubble: {
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.spotlight.accentSoft,
+    },
+    bubbleDisabled: { opacity: 0.6 },
+    pressed: { opacity: 0.9 },
   });

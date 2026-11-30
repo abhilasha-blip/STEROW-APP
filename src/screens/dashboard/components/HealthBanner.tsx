@@ -1,105 +1,155 @@
 import React, { memo } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedProps } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import ArrowRight from '@/assets/icons/arrow-right.svg';
-import CheckCircle from '@/assets/icons/check-circle.svg';
 import AppText from '@/components/AppText';
 import { strings } from '@/constants/strings';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
-import ProgressRing from './ProgressRing';
+import { MAX_FONT_SCALE, sidePadding } from '../layout';
+import { STAGGER, useEntrance, useLoop } from '../motion';
+import { Nudge, PulseRing, Shine } from './Effects';
 
-const BANNER = require('@/assets/images/dashboard/health-banner.jpg');
 const t = strings.dashboard.health;
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+/** ECG trace in a 100×40 box. */
+const ECG_POINTS: [number, number][] = [
+  [0, 22], [20, 22], [26, 15], [32, 22], [40, 22], [46, 4], [53, 37], [59, 22], [68, 22], [74, 16], [80, 22], [100, 22],
+];
+export const ECG_PATH = ECG_POINTS.map(([x, y], i) => `${i ? 'L' : 'M'}${x} ${y}`).join(' ');
+export const ECG_LENGTH = Math.ceil(
+  ECG_POINTS.slice(1).reduce((sum, [x, y], i) => sum + Math.hypot(x - ECG_POINTS[i][0], y - ECG_POINTS[i][1]), 0),
+);
+const ECG_W = 100;
+const ECG_H = 40;
+/** The graphic column: up to 112pt, 30% of the card on narrow phones (the text + button keep the rest). */
+const GRAPHIC_MAX = 112;
+const CTA_H = 44;
+
+/** The line draws in, then out from its start (one dash of the full length sliding by: dash offset only). */
+const EcgLine = memo(function EcgLineImpl({ width, color, track }: { width: number; color: string; track: string }) {
+  // Rest (reduce motion / not focused): 0.5 = fully drawn.
+  const p = useLoop(2200, { delay: 400, rest: 0.5 });
+  const animatedProps = useAnimatedProps(() => ({ strokeDashoffset: ECG_LENGTH * (1 - 2 * p.value) }));
+  return (
+    <Svg testID="health-ecg" width={width} height={(width * ECG_H) / ECG_W} viewBox={`0 0 ${ECG_W} ${ECG_H}`}>
+      <Path d={ECG_PATH} stroke={track} strokeWidth={2} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+      <AnimatedPath
+        d={ECG_PATH}
+        stroke={color}
+        strokeWidth={2.5}
+        fill="none"
+        strokeLinejoin="round"
+        strokeLinecap="round"
+        strokeDasharray={[ECG_LENGTH, ECG_LENGTH]}
+        animatedProps={animatedProps}
+      />
+    </Svg>
+  );
+});
+
 /**
- * dashboard.svg "Check your vehicle health" banner: 354×160 (r20) photo + dark gradient + the health ring.
- * TODO(backend): there is no vehicle health score API yet, so `percent` is null and the ring is hidden
- * (never a made-up score).
+ * Spotlight v2 "Check your vehicle health" banner (same text and route as before): navy card (r26, ≥176pt),
+ * text + lime "Check Now" (44pt, shine, nudging arrow) on the left; on the right, in its own column, two
+ * radar rings and the ECG line. TODO(backend): no health score API yet, so `percent` is null and no score
+ * or "Healthy" label is shown (never a made-up score).
  */
 function HealthBanner({ percent = null, onPress }: { percent?: number | null; onPress: () => void }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const enter = useEntrance(STAGGER.banner);
+  const { width } = useWindowDimensions();
+  const graphic = Math.min(GRAPHIC_MAX, Math.round((width - 2 * sidePadding(width)) * 0.3));
+  const radar = Math.round(graphic * 0.78);
+  const c = colors.spotlight;
   return (
-    <Pressable
-      testID="health-banner"
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={percent === null ? t.a11yNoScore : t.a11y(percent)}
-      style={({ pressed }) => [styles.banner, pressed && styles.pressed]}
-    >
-      <Image source={BANNER} style={StyleSheet.absoluteFill} resizeMode="cover" />
-      <Svg style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id="shade" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={colors.dashboard.healthOverlay} stopOpacity={1} />
-            <Stop offset="1" stopColor={colors.dashboard.healthOverlay} stopOpacity={0.2} />
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#shade)" />
-      </Svg>
-      <View style={styles.text}>
-        <AppText variant="bannerTitle" color="dashboard.onImage">
-          {t.title}
-        </AppText>
-        <AppText variant="tiny" color="dashboard.onImage" style={styles.body}>
-          {t.body}
-        </AppText>
-        <View style={styles.cta}>
-          <AppText variant="cardTitle" color="dashboard.banner">
-            {t.cta}
+    <Animated.View style={[styles.shadow, enter]}>
+      <Pressable
+        testID="health-banner"
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={percent === null ? t.a11yNoScore : t.a11y(percent)}
+        android_ripple={{ color: c.heroButtonBorder }}
+        style={({ pressed }) => [styles.banner, pressed && styles.pressed]}
+      >
+        <View style={styles.text}>
+          <AppText variant="spotBannerTitle" color="spotlight.onHero" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {t.title}
           </AppText>
-          <ArrowRight width={14} height={12} color={colors.dashboard.banner} />
-        </View>
-      </View>
-      {percent !== null && (
-        <View style={styles.ringCircle}>
-          <ProgressRing
-            size={92}
-            strokeWidth={10}
-            percent={percent}
-            trackColor={colors.dashboard.healthRingTrack}
-            fillColor={colors.dashboard.healthRingFill}
-          >
-            <AppText variant="ringValue" color="dashboard.onImage">{`${percent}%`}</AppText>
-            <AppText variant="tinyStrong" color="dashboard.onImage">
-              {t.healthy}
+          <AppText variant="spotBody" color="spotlight.bannerMuted" style={styles.body} maxFontSizeMultiplier={MAX_FONT_SCALE}>
+            {t.body}
+          </AppText>
+          <View style={styles.cta}>
+            <Shine id="healthShine" travel={130} color={c.shineOnButton} duration={2800} delay={1400} band={30} />
+            <AppText variant="spotButton" color="spotlight.onLime" maxFontSizeMultiplier={MAX_FONT_SCALE} style={styles.ctaLabel}>
+              {t.cta}
             </AppText>
-          </ProgressRing>
-          <View style={styles.check}>
-            <CheckCircle width={22} height={22} color={colors.dashboard.healthCheck} />
+            <Nudge delay={700}>
+              <ArrowRight width={14} height={12} color={c.onLime} />
+            </Nudge>
           </View>
         </View>
-      )}
-    </Pressable>
+        <View testID="health-graphic" style={[styles.graphic, { width: graphic }]} pointerEvents="none">
+          <PulseRing size={radar} duration={2400} scaleTo={1.35} opacityFrom={0.45} style={styles.radar} />
+          <PulseRing size={radar} duration={2400} delay={1200} scaleTo={1.35} opacityFrom={0.45} style={styles.radar} />
+          <EcgLine width={graphic - 8} color={c.ecg} track={c.ecgTrack} />
+          {percent !== null && (
+            <View style={styles.score}>
+              <AppText variant="spotBannerTitle" color="spotlight.onHero" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {`${percent}%`}
+              </AppText>
+              <AppText variant="spotCount" color="spotlight.lime" maxFontSizeMultiplier={MAX_FONT_SCALE}>
+                {t.healthy}
+              </AppText>
+            </View>
+          )}
+        </View>
+      </Pressable>
+    </Animated.View>
   );
 }
 
 export default memo(HealthBanner);
 
-const makeStyles = ({ colors, radius }: Theme) =>
+const makeStyles = ({ colors }: Theme) =>
   StyleSheet.create({
+    shadow: {
+      borderRadius: 26,
+      backgroundColor: colors.spotlight.navy,
+      shadowColor: colors.spotlight.shadow,
+      shadowOpacity: 0.18,
+      shadowRadius: 18,
+      shadowOffset: { width: 0, height: 10 },
+      elevation: 5,
+    },
     banner: {
-      height: 160,
-      borderRadius: radius.sheet,
+      minHeight: 176,
+      borderRadius: 26,
       overflow: 'hidden',
       flexDirection: 'row',
       alignItems: 'center',
-      paddingLeft: 20,
-      paddingRight: 24,
-      backgroundColor: colors.dashboard.headerBase,
+      gap: 12,
+      padding: 20,
+      backgroundColor: colors.spotlight.navy,
     },
-    text: { flex: 1 },
-    body: { marginTop: 8 },
-    cta: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
-    ringCircle: {
-      width: 104,
-      height: 104,
-      borderRadius: 52,
+    text: { flex: 1, minWidth: 0 },
+    body: { marginTop: 6 },
+    cta: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.dashboard.healthRingCircle,
-      borderWidth: 1,
-      borderColor: colors.dashboard.healthRingBorder,
+      gap: 8,
+      minHeight: CTA_H,
+      marginTop: 14,
+      paddingHorizontal: 18,
+      borderRadius: CTA_H / 2,
+      overflow: 'hidden',
+      backgroundColor: colors.spotlight.lime,
     },
-    check: { position: 'absolute', top: 2, right: 2 },
-    pressed: { opacity: 0.9 },
+    ctaLabel: { flexShrink: 1 },
+    graphic: { alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' },
+    radar: { borderWidth: 1.5, borderColor: colors.spotlight.radar },
+    score: { alignItems: 'center', marginTop: 4 },
+    pressed: { opacity: 0.94 },
   });

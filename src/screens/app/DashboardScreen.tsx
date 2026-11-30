@@ -20,7 +20,7 @@ import DashboardHeader from '../dashboard/components/DashboardHeader';
 import DashboardTile, { type DashboardTileProps } from '../dashboard/components/DashboardTile';
 import HealthBanner from '../dashboard/components/HealthBanner';
 import ProfilePendingBanner from '../dashboard/components/ProfilePendingBanner';
-import QuickLinks from '../dashboard/components/QuickLinks';
+import QuickLinks, { type QuickLinkKey } from '../dashboard/components/QuickLinks';
 import TaskRow from '../dashboard/components/TaskRow';
 import VehicleCard from '../dashboard/components/VehicleCard';
 import PageGlows from '../dashboard/components/PageGlows';
@@ -140,6 +140,12 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
       onPress: toChallans,
     },
   ];
+  const onHealth = React.useCallback(() => comingSoon(t.health.title.replace('\n', ' ')), [comingSoon]);
+  const onQuickLink = React.useCallback(
+    (key: QuickLinkKey) => comingSoon(t.quickLinks[key].replace('\n', ' ')),
+    [comingSoon],
+  );
+  const onViewAllLinks = React.useCallback(() => comingSoon(t.quickLinks.title), [comingSoon]);
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);
     await queryClient.invalidateQueries({ predicate: q => q.queryKey.includes(uid ?? '') });
@@ -224,13 +230,10 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
             )}
 
             <View style={styles.block}>
-              <HealthBanner onPress={() => comingSoon(t.health.title.replace('\n', ' '))} />
+              <HealthBanner onPress={onHealth} />
             </View>
-            <View style={styles.block}>
-              <QuickLinks
-                onOpen={key => comingSoon(t.quickLinks[key].replace('\n', ' '))}
-                onViewAll={() => comingSoon(t.quickLinks.title)}
-              />
+            <View style={styles.section}>
+              <QuickLinks side={side} onOpen={onQuickLink} onViewAll={onViewAllLinks} />
             </View>
           </View>
         </ScrollView>
@@ -250,6 +253,7 @@ const makeStyles = ({ colors }: Theme) =>
     content: { marginTop: -PROFILE_OVERLAP },
     noOverlap: { marginTop: GAP - 4 },
     block: { marginTop: GAP },
+    section: { marginTop: GAP + 8 },
     // The shared VehicleCard (My Vehicles / My Documents keep theirs) in the Spotlight card style.
     placeholder: { borderRadius: 22, borderColor: colors.spotlight.border, backgroundColor: colors.spotlight.card },
     grid: { marginTop: GAP, flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
