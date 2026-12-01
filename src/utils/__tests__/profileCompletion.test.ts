@@ -2,7 +2,7 @@ import { getProfileCompletion, type CompletionDl, type CompletionUser } from '@/
 
 const fullUser: CompletionUser = { fullName: 'Test User', email: 'a@b.co', avatarPath: 'uid/avatar.png' };
 const fullDl: CompletionDl = { dlNumber: 'TS0120110012345', documentPath: 'uid/dl.jpg' };
-const withDoc = [{ documentCount: 0 }, { documentCount: 2 }];
+const withDoc = [{ documentExpiries: [] }, { documentExpiries: [null, null] }];
 
 describe('getProfileCompletion', () => {
   it('100%: every item done → nothing missing, no next step', () => {
@@ -35,7 +35,7 @@ describe('getProfileCompletion', () => {
     // name + mobile + licence = 3/6
     expect(getProfileCompletion({ fullName: 'A B' }, fullDl, []).percent).toBe(50);
     // name + email + mobile + licence = 4/6 (the old banner's "always 67%" user, now precise)
-    expect(getProfileCompletion({ fullName: 'A B', email: 'a@b.co' }, fullDl, [{ documentCount: 0 }]).percent).toBe(67);
+    expect(getProfileCompletion({ fullName: 'A B', email: 'a@b.co' }, fullDl, [{ documentExpiries: [] }]).percent).toBe(67);
     // name + mobile = 2/6
     expect(getProfileCompletion({ fullName: 'A B' }, null, []).percent).toBe(33);
   });
@@ -46,7 +46,7 @@ describe('getProfileCompletion', () => {
   });
 
   it('a vehicle only counts with a document; whitespace-only fields are missing', () => {
-    expect(getProfileCompletion(fullUser, fullDl, [{ documentCount: 0 }]).missing).toEqual(['vehicleDocument']);
+    expect(getProfileCompletion(fullUser, fullDl, [{ documentExpiries: [] }]).missing).toEqual(['vehicleDocument']);
     expect(getProfileCompletion({ ...fullUser, fullName: '   ' }, fullDl, withDoc).missing).toEqual(['fullName']);
   });
 

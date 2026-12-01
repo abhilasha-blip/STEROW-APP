@@ -69,23 +69,37 @@ export async function fetchDashboardCounts(uid: string): Promise<ServerCounts> {
   return { documents, bookings, serviceHistory };
 }
 
-const VehicleIdRows = z.array(z.object({ vehicle_id: z.string() }));
+const VehicleDocRows = z.array(z.object({ vehicle_id: z.string() }).catchall(z.unknown()));
+
+/** The expiry column of each vehicle-document table (as in myDocuments.service). FASTag has none. */
+const VDOC_EXPIRY: Record<(typeof VDOCS)[number], string | null> = {
+  [REST.VDOCS_RC]: 'valid_upto',
+  [REST.VDOCS_INSURANCE]: 'end_date',
+  [REST.VDOCS_POLLUTION]: 'validity_expiry_date',
+  [REST.VDOCS_FASTAG]: null,
+};
 
 /**
- * Documents per vehicle (RC, insurance, PUC, FASTag rows) for the given vehicles: the profile-completion
- * "vehicle with a document" item. Vehicles without a document are 0.
+ * Documents per vehicle (RC, insurance, PUC, FASTag rows) for the given vehicles, as one expiry date per
+ * document ("YYYY-MM-DD", or null when the table has no expiry / none was entered): the profile-completion
+ * "vehicle with a document that hasn't expired" item. Vehicles without a document map to [].
+ * Whether a date has passed is decided at read time (getProfileCompletion), never here.
  */
-export async function fetchVehicleDocumentCounts(vehicleIds: readonly string[]): Promise<Record<string, number>> {
-  const counts: Record<string, number> = Object.fromEntries(vehicleIds.map(id => [id, 0]));
+export async function fetchVehicleDocumentExpiries(vehicleIds: readonly string[]): Promise<Record<string, (string | null)[]>> {
+  const out: Record<string, (string | null)[]> = Object.fromEntries(vehicleIds.map(id => [id, []]));
   if (!vehicleIds.length) {
-    return counts;
+    return out;
   }
   const supabase = getSupabase();
-  const tables = await Promise.all(
-    VDOCS.map(async t => parseOrThrow(VehicleIdRows, unwrap(await supabase.from(t).select('vehicle_id').in('vehicle_id', [...vehicleIds])).data, t)),
+  await Promise.all(
+    VDOCS.map(async t => {
+      const col = VDOC_EXPIRY[t];
+      const res = await supabase.from(t).select(col ? `vehicle_id,${col}` : 'vehicle_id').in('vehicle_id', [...vehicleIds]);
+      for (const row of parseOrThrow(VehicleDocRows, unwrap(res).data, t)) {
+        const v = col ? row[col] : null;
+        (out[row.vehicle_id] ??= []).push(typeof v === 'string' && v ? v.slice(0, 10) : null);
+      }
+    }),
   );
-  for (const row of tables.flat()) {
-    counts[row.vehicle_id] = (counts[row.vehicle_id] ?? 0) + 1;
-  }
-  return counts;
+  return out;
 }

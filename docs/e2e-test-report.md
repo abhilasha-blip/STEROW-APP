@@ -1,6 +1,8 @@
 # End-to-end test report: Book a Service, Add Vehicle, Upload Document, Profile %
 
 > 2026-11-30 · branch `fix/phone-input-lag-and-e2e` · iOS simulator iPhone 18 Pro (iOS 27.2, Debug build + Metro)
+> **Update 2026-12-01:** approved change "expired documents don't count toward the profile %" (commit
+> `feat(profile): ignore expired documents in completion percentage`): §3 B, ISS-09, G-17/G-18, M-B, U-06.
 > Network: **mocked (MSW)** for every automated case. **No create / update / delete / upload request was
 > sent to the demo backend.** Tokens, phone numbers, signed URLs and personal data are fake or redacted.
 
@@ -30,7 +32,8 @@ Test files added (all in the project's Jest + RNTL + MSW style):
 | `src/navigation/__tests__/addVehicle.e2eEdges.test.tsx` | AV-* |
 | `src/utils/__tests__/uploadDocument.e2eEdges.test.ts` | UD-DLN, UD-F, UD-P, UD-SEC |
 | `src/navigation/__tests__/uploadDocuments.e2eEdges.test.tsx` | UD-UP-* |
-| `src/navigation/__tests__/profileCompletion.e2eEdges.test.tsx` | PP-* |
+| `src/navigation/__tests__/profileCompletion.e2eEdges.test.tsx` | PP-V, PP-SY, PP-EXP-01..07, 09..19 |
+| `src/utils/__tests__/profileCompletion.timezones.test.ts` | PP-EXP-08 (one child Jest process per timezone) |
 
 ---
 
@@ -44,8 +47,8 @@ Test files added (all in the project's Jest + RNTL + MSW style):
 | A. Book a Service | 41 | 28 | 5 | 8 | 0 | M-A (8 steps) | real bookings, location, mic, kill/background |
 | C. Add Vehicle | 27 | 22 | 3 | 2 | 0 | M-C (5 steps) | cross-user plate, kill during save, Android keyboard |
 | D. Upload Document + DL | 31 | 19 | 7 | 5 | 0 | M-D (10 steps) | camera, Photos/Files pickers, permissions, real files, real DL error |
-| B. Profile % | 9 | 7 | 0 | 2 | 0 | M-B (4 steps) | multi-account / web edits |
-| **Automated total** | **112** | **80** | **15** | **17** | **1** | | all 112 tests are green; "Fail"/"Gap" tests pin the current behaviour |
+| B. Profile % | 25 | 24 | 0 | 1 | 0 | M-B (7 steps) | multi-account / web edits, device clock on a real phone |
+| **Automated total** | **128** | **97** | **15** | **16** | **1** | | all 112 tests are green; "Fail"/"Gap" tests pin the current behaviour |
 | Simulator (SIM-01..11) | 10 | 5 | 3 | 2 | 1 | | SIM-11 typing: no tap automation |
 | Inferred from code only | 4 | 4 | — | — | — | | X-01, X-05, X-07, PP-RST |
 | Cross-cutting manual | — | — | — | — | — | M-X (9 steps) | small screens, Android, VoiceOver/TalkBack, system UI in dark mode, network shaping, memory warning |
@@ -57,6 +60,7 @@ Test files added (all in the project's Jest + RNTL + MSW style):
 | Full run 1 | 79 | 829 | 827 | 2 (`documentAutofill`, `bookService.flow`) |
 | Full run 2 | 79 | 829 | 827 | 2 (`documentAutofill`: "Reading your document…" / `dl-upload-busy` spinners not found in time) |
 | Those two suites alone | 2 | 41 | 41 | 0 |
+| Full run 3 (after the expiry change, 2026-12-01) | 80 | 845 | 844 | 1 (`FileUploadCard`: 8/8 when run alone; not touched by the change) |
 
 The two failing suites are **pre-existing and unchanged by this work**. They wait for a short-lived "Reading…"
 spinner and miss it when the machine is under memory pressure (8 GB Mac, swap nearly full). They are listed
@@ -68,7 +72,7 @@ as a test-stability gap (G-16), not as product bugs.
 |---|---|---|
 | Blocker | 0 | — |
 | High | 2 | ISS-01 (DL success shown as failure), ISS-02 (duplicate booking on lost response) |
-| Medium | 8 | ISS-03, 04, 05, 06, 07, 08, 09, 15 |
+| Medium | 8 | ISS-03, 04, 05, 06, 07, 08, 09 (**fixed 2026-12-01**, approved change), 15 |
 | Low | 7 | ISS-10, 11, 12, 13, 14, 16, 17 |
 
 ---
@@ -211,8 +215,8 @@ Steps are abbreviated; the test file holds the exact steps. "Integration" = the 
 
 ### B. Your profile is pending (percentage)
 
-**How it is computed today** (`src/utils/profileCompletion.ts:1-67`, documented in the file header; inputs in
-`src/hooks/api/useDashboard.ts:76-81`):
+**How it is computed** (`src/utils/profileCompletion.ts`, documented in the file header; inputs in
+`src/hooks/api/useDashboard.ts`). **Changed 2026-12-01 (approved): expired documents no longer count.**
 
 | Item | Done when | Weight |
 |---|---|---|
@@ -220,13 +224,32 @@ Steps are abbreviated; the test file holds the exact steps. "Integration" = the 
 | email | `user_details.email` non-blank | 1/6 |
 | photo | `user_details.avatar_url` (the storage path) non-blank | 1/6 |
 | mobile | always (verified by OTP) | 1/6 |
-| drivingLicence | DL row has a number **and** a document path. **Expiry is ignored** | 1/6 |
-| vehicleDocument | at least one active vehicle has ≥ 1 row in any of RC / insurance / PUC / FASTag. **Expiry is ignored** | 1/6 |
+| drivingLicence | DL row has a number **and** a document path **and `valid_upto` is not before today** | 1/6 |
+| vehicleDocument | at least one active vehicle has ≥ 1 RC / insurance / PUC / FASTag row **that is not expired** (RC `valid_upto`, insurance `end_date`, PUC `validity_expiry_date`; FASTag has no expiry column) | 1/6 |
 
-`percent = Math.round(done / 6 × 100)` → only **17, 33, 50, 67, 83, 100** are possible. **0 % is impossible by
-design** (mobile always counts). The banner is hidden while loading and at 100 %. "Complete Now" opens the
-onboarding step of the first missing item in the order profile → licence → documents (`profileCompletion.ts:36-43`,
-`DashboardScreen.tsx:79-84`). Roles/permissions don't affect it.
+**Expiry rule:**
+- **Expired** means the expiry date is before today in the user's **local** time. It uses the same `getDocumentStatus` rule (`utils/documentStatus.ts`) as the "Expired" pill on My Documents. A document expiring today still counts until local midnight.
+- **No expiry** (FASTag, or no date entered) counts.
+- An **unparseable or impossible** date (e.g. `2020-02-30`) counts, as it did before, and logs one warning per value. The warning has no date in it.
+- A timestamp is read as its calendar date.
+
+**When it is computed:**
+- At read time, from the cached rows plus `new Date()`. The percentage is never stored.
+- It uses **device time**, because the app has no server clock, and the user can change the device clock (G-18).
+- A new `useLocalDay` hook re-renders the dashboard, My Profile and the drawer at local midnight while the app is open, when the app comes back to the foreground (AppState `active`), and when a screen gains focus.
+
+**What uses it, and what doesn't:**
+- It only changes the percentage, the pending bar and the "Complete" target.
+- Onboarding routing reads its own DL-row / vehicle-count query (`onboardingProgress.service.ts`), and booking access reads permissions (`useBookingAccess`). Neither reads this value, so **access to features is unchanged** (PP-EXP-15).
+
+**Other rules:**
+- `percent = Math.round(done / 6 × 100)` → only **17, 33, 50, 67, 83, 100** are possible. **0 % is impossible by design** (mobile always counts). The weights and rounding are unchanged.
+- The banner is hidden while loading and at 100 %.
+- "Complete Now" opens the onboarding step of the first missing **or expired** item, in the order profile → licence → documents:
+  - an expired licence → 2/3, which already shows the expired licence above an empty form;
+  - a vehicle whose documents have **all** expired → 3/3 with **that vehicle selected**, where the existing "expired" hint and Upload / Add Manually are shown.
+  - No new screens or copy.
+- Roles/permissions don't affect it.
 
 | ID | Feature | Scenario | Steps | Expected | Actual | Result | How verified |
 |---|---|---|---|---|---|---|---|
@@ -236,9 +259,25 @@ onboarding step of the first missing item in the order profile → licence → d
 | PP-SY-02 | Sync | Save fails | storage 500 → back | Stays 83% | 83% | Pass | tests only |
 | PP-SY-03 | Sync | Refetch offline | reads fail on focus | Last value kept | 83% kept | Pass | tests only |
 | PP-SY-04 | Sync | Item cleared elsewhere | photo removed → focus | Banner back at 83% | As expected | Pass | tests only |
-| PP-EXP-00 | Expiry | Control: no vehicle document | — | 83% | 83% | Pass | tests only |
-| PP-EXP-01 | Expiry | Expired DL | valid_upto 2020 | Counted as missing (product decision) | Counted as done → 100% | Gap | tests only |
-| PP-EXP-02 | Expiry | Only document expired | insurance 2020 | Same question | Counted as done | Gap | tests only |
+| PP-EXP-01 | Expiry | DL valid / expiring today / expired yesterday | unit, fixed "today" | 100 / 100 / 83 (→ 2/3) | As expected | Pass | tests only (unit) |
+| PP-EXP-02 | Expiry | No expiry (DL without date, FASTag) | null / undefined / "" | Counts | Counts, no warning | Pass | tests only (unit) |
+| PP-EXP-03 | Expiry | Unparseable / impossible date | "not-a-date", "15/06/2020", "2020-02-30", "2020-13-01" | Counts as before + a warning | Counts; exactly one warning per value, no date logged | Pass | tests only (unit) |
+| PP-EXP-04 | Expiry | Timestamp expiry | "…T23:59:59Z" | Read as its calendar date | As expected | Pass | tests only (unit) |
+| PP-EXP-05 | Expiry | Each vehicle document expired alone | only document expired; with a valid one; with FASTag | 83% / 100% / 100% | As expected | Pass | tests only (unit) |
+| PP-EXP-06 | Expiry | All expired | DL + all vehicle documents | 67%, Complete → 2/3 | As expected | Pass | tests only (unit) |
+| PP-EXP-07 | Expiry | Mix across vehicles | v-1 expired + v-2 today; v-1 none + v-2 expired | 100%; 83% → v-2 | As expected | Pass | tests only (unit) |
+| PP-EXP-08 | Expiry | Timezones + DST | Asia/Kolkata, New York (23 h and 25 h days), Auckland (DST end), UTC−12; a child Jest per zone, zone offset asserted | Flips exactly at local midnight | As expected; a wrong-zone run fails (checked) | Pass | tests only (unit, real TZ) |
+| PP-EXP-09 | Values | Bounds | 2,000 random mixes incl. expired / garbage dates | Integer in {17…100} | As expected | Pass | tests only (unit) |
+| PP-EXP-10 | Data | Expiry column per table | service read | RC valid_upto, insurance end_date, PUC validity_expiry_date, FASTag none | As expected | Pass | tests only |
+| PP-EXP-11 | Complete | Expired DL | 83% bar → Complete | 2/3 with the expired licence above an empty form | As expected | Pass | tests only (integration) |
+| PP-EXP-12 | Complete | Second vehicle's only document expired | 83% bar → Complete | 3/3 with **that** vehicle, existing "expired" hint + Upload | As expected | Pass | tests only (integration) |
+| PP-EXP-13 | Expiry | DL + document expiring today | launch | 100%, no bar | As expected | Pass | tests only (integration) |
+| PP-EXP-14 | Renewal | Replace the expired RC on My Documents | 83% → upload → back | Bar gone, no manual refresh | As expected | Pass | tests only (integration) |
+| PP-EXP-15 | Gating | Everything expired | launch | Dashboard (no onboarding redirect), Book Service tile shown, start route Dashboard; 67% | As expected | Pass | tests only (integration) |
+| PP-EXP-16 | Elsewhere | Expired documents in counts / list | Documents tile; My Documents | Not changed (by request) | Tile "2 Available" includes 2 expired; list shows them with the Expired pill | Gap (G-17) | tests only (integration) |
+| PP-EXP-17 | Clock | App open across midnight, reads failing (stale cache) | 23:59 → +62 s | Bar appears at 83% | As expected | Pass | tests only (fake timers) |
+| PP-EXP-18 | Clock | Back from background on a later day | AppState "active" | Re-checked at once | As expected | Pass | tests only (fake timers) |
+| PP-EXP-19 | Clock | Date changes while on another screen | back to the dashboard | Re-checked on focus | As expected (the dashboard re-rendered on focus before this change too) | Pass | tests only (fake timers) |
 | (existing) | Banner | 0/17/67/83/100, ring + a11y label, Complete Now → 1/3, 2/3, 3/3, refocus refresh (dashboard.test, profileCompletion.test) | — | — | All pass | Pass | tests only |
 | PP-RST | Sync | App restart, logout/login, stale cache | — | Fresh values | Cache is cleared on sign-out (`auth.store.ts:86`); in-memory only | Pass (inferred) | inferred from code |
 | SIM-PP | Banner | 17 / 83 / complete / My Profile | `-qaScenario dashboard-completion-*` | Correct % and ring | SIM-06 | Pass | simulator |
@@ -389,12 +428,12 @@ Severity scale: **Blocker** (unusable / data loss) · **High** (wrong outcome on
 - **Suggested fix:** recompute the slot days when the screen gains focus and just before submit, refuse a
   started slot with a message, and agree a minimum lead time with the backend (§7, U-04).
 
-### ISS-09 · "Your profile is pending" counts expired documents as complete
+### ISS-09 · "Your profile is pending" counts expired documents as complete: **FIXED 2026-12-01**
 - **Severity:** Medium · **Type:** gap (product rule) · **Blocks release:** no
-- **How verified:** verified by tests only (PP-EXP-01/02, against control PP-EXP-00).
-- **Root cause:** `src/utils/profileCompletion.ts:57-58` checks the presence of a document, not its expiry.
-- **Suggested fix:** product decision (§7, U-06). If expired should not count, pass the expiry into
-  `getProfileCompletion` and treat expired as missing, with "Complete Now" going to the renewal screen.
+- **Status:** fixed by the approved change (`feat(profile): ignore expired documents in completion percentage`).
+  Expired DL / vehicle documents no longer count; "Complete" opens the expired item's existing replace screen.
+- **How verified:** verified by tests only (PP-EXP-01..19). Not yet seen on the simulator or a device (M-B 5–7).
+- **Was:** `profileCompletion.ts` checked only that a document existed, not its expiry.
 
 ### ISS-10 · Add Vehicle: changing make keeps the previous variant's fuel and transmission
 - **Severity:** Low · **Type:** bug · **How verified:** verified by tests only (AV-MM-01) · **Blocks release:** no
@@ -484,10 +523,13 @@ Severity scale: **Blocker** (unusable / data loss) · **High** (wrong outcome on
 | G-13 | Book a Service | No "slot no longer available" message at submit (ISS-08) | inferred from code |
 | G-14 | Uploads | No progress indicator beyond the button spinner (no %); no cancel | inferred from code (`FileUploadCard`, `PrimaryButton loading`) |
 | G-15 | Session expiry mid-flow | Book a Service / uploads show "Your session has expired" as a toast only; the redirect relies on Supabase `onAuthStateChange` → sign-out (`auth.store.ts`) | inferred from code |
-| G-16 | Tests | `documentAutofill.test.tsx` (and once `bookService.flow.test.tsx`) fail under memory pressure: they wait for a short-lived spinner. Give those waits a longer timeout or assert on the end state | tests only (2 full runs) |
+| G-16 | Tests | `documentAutofill.test.tsx` (and once `bookService.flow.test.tsx`, once `FileUploadCard.test.tsx`) fail under memory pressure: they wait for a short-lived spinner. Give those waits a longer timeout or assert on the end state | tests only (3 full runs) |
+| G-17 | Dashboard / My Documents | Expired documents still count as "Available": the Documents tile counts every vdocs row + the DL with a HEAD count (`dashboard.service.ts`, `fetchDashboardCounts`), so an expired DL + expired insurance show "2 Available". My Documents lists them with the "Expired" pill, which is labelled correctly. **Left unchanged on purpose** (not part of the approved change) | tests only (PP-EXP-16) |
+| G-18 | Profile % | "Today" is the **device** clock; the app has no server time. Moving the device date back makes an expired document count again, and moving it forward makes a valid one look expired. Only the percentage and the bar are affected, never access | inferred from code (`useLocalDay.ts`, `profileCompletion.ts`) |
 
 ### Undocumented rules (now written down in this report)
-- Profile %: six equal items, mobile always done, expiry ignored, values 17–100 only (§3 B).
+- Profile %: six equal items, mobile always done, values 17–100 only; since 2026-12-01 expired documents don't
+  count (local date, expiring today still counts, no / unparseable expiry counts) (§3 B).
 - A document "counts" for 3/3 and the profile when it has a file (RC) or its required details
   (`documents.schema.ts:46-51`: insurance policyNo + insurer, PUC certificateNo, FASTag fastagId).
 - Book a Service slots: IST, 7-day horizon, 1-hour slots, started slots hidden only when the schedule loads.
@@ -549,6 +591,11 @@ documents into bug reports.
 2. At 100% → the banner is gone; remove the photo on My Profile → back to 83%.
 3. Pull to refresh on the dashboard after changing data on the web → the % updates.
 4. Log out → log in as another test user → no stale %.
+5. Expired: a test account whose DL `valid_upto` is yesterday → 83% bar → Complete → 2/3 shows the expired
+   licence above an empty form → upload a renewed licence → back on the dashboard the bar is gone.
+6. Midnight: a document expiring today, app open on the dashboard → set the device clock to 23:59 → wait past
+   midnight → the bar appears without touching the app. Repeat with the app in the background → bring it back.
+7. Timezone: change the device timezone to one where it is already tomorrow → bring the app back → re-checked.
 
 **M-X · Cross-cutting**
 1. iPhone SE (3rd gen) simulator and a 360×640 Android emulator (one at a time on this Mac): every screen
@@ -574,7 +621,7 @@ documents into bug reports.
 | U-03 | Does the backend de-duplicate bookings, or accept an idempotency key / client id? Slot capacity rules (existing ask in `docs/qa/book-service-gaps.md` (c)3) | Backend answer; a real-backend check would **create bookings**: needs your approval |
 | U-04 | Minimum lead time before a slot; does the server reject started slots? | Backend answer |
 | U-05 | Are several rows per document type per vehicle allowed (ISS-03 created two RC rows in the mock)? Is there a unique constraint? | Backend answer |
-| U-06 | Should expired DL / documents count toward the profile % (ISS-09)? | Product decision |
+| U-06 | ~~Should expired DL / documents count toward the profile % (ISS-09)?~~ **Decided 2026-12-01: they don't**; implemented | — |
 | U-07 | Same plate by another user: is `vehicle_number` unique globally (23505) or per owner? | Backend answer (mock only here) |
 | U-08 | Storage policy / 401 exact messages on the real bucket (mocked from storage-js shapes) | Backend answer |
 | U-09 | A DL preview is a 1-hour signed URL kept in form state; if the reload after 59 min produces a new URL, `toDrivingLicenceStepSave` (`useDrivingLicenceStep.ts:26`) would treat the old https URL as a new local file | inferred from code only: worth one test against the real expiry |
@@ -598,6 +645,7 @@ dropped connection, on staging if possible), U-05 (two RC rows for one vehicle),
 7. **ISS-07:** lock Close/back while submitting.
 8. **ISS-08:** re-check the slot at submit; agree a lead time.
 9. **ISS-13:** Retry links for the previous reading and the vehicle catalog.
-10. **ISS-09:** product decision on expired documents in the profile %.
+10. ~~**ISS-09:** product decision on expired documents in the profile %.~~ Done (2026-12-01). Follow-up if
+    wanted: G-17 (exclude expired documents from the "Available" count).
 11. **ISS-10, ISS-12, ISS-14** and the gaps G-01..G-09 (validation polish).
 12. **ISS-15:** cap input font scaling or let fields grow. **ISS-16:** status bar on dark headers, stepper labels.

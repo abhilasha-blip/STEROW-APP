@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
-import { fetchDashboardCounts, fetchVehicleDocumentCounts } from '@/api/services/dashboard.service';
+import { fetchDashboardCounts, fetchVehicleDocumentExpiries } from '@/api/services/dashboard.service';
 import { makeSession, SERVICE_HISTORY_COUNT, setCounts, setOnboardingBackend, setVdocs, UID } from '../../../../test/msw/fixtures';
 import { requestLog, server } from '../../../../test/msw/server';
 import { urls } from '../../../../test/msw/urls';
@@ -48,14 +48,14 @@ describe('dashboard.service', () => {
   it('documents per vehicle: rows from the four vdocs tables for the given vehicles (0 when none)', async () => {
     setVdocs('vdocs_insurance', [{ id: 'i1', vehicle_id: 'v-1' }, { id: 'i2', vehicle_id: 'v-9' }]);
     setVdocs('vdocs_regcertificate', [{ id: 'r1', vehicle_id: 'v-1' }]);
-    await expect(fetchVehicleDocumentCounts(['v-1', 'v-2'])).resolves.toEqual({ 'v-1': 2, 'v-2': 0 });
+    await expect(fetchVehicleDocumentExpiries(['v-1', 'v-2'])).resolves.toEqual({ 'v-1': [null, null], 'v-2': [] });
     const gets = requestLog.filter(r => r.method === 'GET' && r.url.includes('vdocs_')).map(r => decodeURIComponent(r.url));
     expect(gets).toHaveLength(4);
     expect(gets.every(u => u.includes('vehicle_id=in.(v-1,v-2)'))).toBe(true);
   });
 
   it('documents per vehicle: no vehicles → no request', async () => {
-    await expect(fetchVehicleDocumentCounts([])).resolves.toEqual({});
+    await expect(fetchVehicleDocumentExpiries([])).resolves.toEqual({});
     expect(requestLog.some(r => r.url.includes('vdocs_'))).toBe(false);
   });
 });

@@ -77,11 +77,15 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
   const onSos = React.useCallback(() => comingSoon(strings.dashboard.sosA11y), [comingSoon]);
   const onOpenVehicle = React.useCallback((_: MyVehicle) => navigation.navigate('MyVehicles'), [navigation]);
   const nextStep = data.completion.nextStep;
+  const nextVehicleId = data.completion.nextVehicleId;
   const onCompleteProfile = React.useCallback(() => {
-    if (nextStep) {
+    if (nextStep === 'Step3Documents' && nextVehicleId) {
+      // Every document of this vehicle has expired: 3/3 with it selected, where they can be replaced.
+      navigation.navigate('Onboarding', { screen: 'Step3Documents', params: { vehicleId: nextVehicleId } });
+    } else if (nextStep) {
       navigation.navigate('Onboarding', { screen: nextStep });
     }
-  }, [navigation, nextStep]);
+  }, [navigation, nextStep, nextVehicleId]);
   const toVehicles = React.useCallback(() => navigation.navigate('MyVehicles'), [navigation]);
   const toShareAccess = React.useCallback(() => navigation.navigate('ShareAccess'), [navigation]);
   const toBookService = React.useCallback(() => navigation.navigate('BookService'), [navigation]);

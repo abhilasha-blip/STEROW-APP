@@ -2,11 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import type { ApiError } from '@/api/errors';
 import {
   fetchDashboardCounts,
-  fetchVehicleDocumentCounts,
+  fetchVehicleDocumentExpiries,
   type DashboardCounts,
   type ServerCounts,
 } from '@/api/services/dashboard.service';
 import type { MyVehicle } from '@/api/services/vehicle.service';
+import { useLocalDay } from '@/hooks/useLocalDay';
 import { useAuthStore } from '@/store/auth.store';
 import { getProfileCompletion, type ProfileCompletion } from '@/utils/profileCompletion';
 import { useMyVehicles } from './useDocumentsStep';
@@ -37,12 +38,12 @@ export function useDashboardCounts(uid: string | undefined) {
   });
 }
 
-/** Documents per vehicle (profile completion: "at least one vehicle with a document"). */
-export function useVehicleDocumentCounts(uid: string | undefined, vehicleIds: readonly string[] | undefined) {
+/** Document expiries per vehicle (profile completion: "a vehicle with a document that hasn't expired"). */
+export function useVehicleDocumentExpiries(uid: string | undefined, vehicleIds: readonly string[] | undefined) {
   const ids = vehicleIds ?? [];
-  return useQuery<Record<string, number>, ApiError>({
-    queryKey: queryKeys.vehicleDocumentCounts(uid ?? '', ids),
-    queryFn: () => fetchVehicleDocumentCounts(ids),
+  return useQuery<Record<string, (string | null)[]>, ApiError>({
+    queryKey: queryKeys.vehicleDocumentExpiries(uid ?? '', ids),
+    queryFn: () => fetchVehicleDocumentExpiries(ids),
     enabled: !!uid && ids.length > 0,
     staleTime: 0,
   });
@@ -51,7 +52,8 @@ export function useVehicleDocumentCounts(uid: string | undefined, vehicleIds: re
 /**
  * Everything the dashboard shows that comes from the backend: user_details (name, email, avatar), the
  * licence, the active vehicles and the tile counts. Profile completion: getProfileCompletion (name,
- * email, photo, mobile, licence number + file, a vehicle with a document).
+ * email, photo, mobile, licence number + file, a vehicle with a document; expired documents don't count),
+ * computed on every render from the cached data and today's date, and re-rendered when the day changes.
  */
 export function useDashboard(): DashboardData {
   const storeUser = useAuthStore(s => s.user);
@@ -59,7 +61,8 @@ export function useDashboard(): DashboardData {
   const profile = useProfileStepData(uid);
   const dl = useDrivingLicenceStepData(uid);
   const vehicles = useMyVehicles(uid);
-  const vehicleDocs = useVehicleDocumentCounts(uid, vehicles.data?.map(v => v.id));
+  const vehicleDocs = useVehicleDocumentExpiries(uid, vehicles.data?.map(v => v.id));
+  useLocalDay(); // re-render at local midnight / on foreground so expiries are re-checked
   const counts = useDashboardCounts(uid);
   // The Share Access tile counts people, from the same query as the Share Access cards.
   const shared = useSharedPeople(uid);
@@ -76,7 +79,8 @@ export function useDashboard(): DashboardData {
     completion: getProfileCompletion(
       { fullName, email, avatarPath: profile.data?.avatarPath },
       dl.data,
-      (vehicles.data ?? []).map(v => ({ documentCount: vehicleDocs.data?.[v.id] ?? 0 })),
+      (vehicles.data ?? []).map(v => ({ id: v.id, documentExpiries: vehicleDocs.data?.[v.id] ?? [] })),
+      new Date(),
     ),
     loading: profile.isLoading || dl.isLoading || vehicles.isLoading || vehicleDocs.isLoading,
   };

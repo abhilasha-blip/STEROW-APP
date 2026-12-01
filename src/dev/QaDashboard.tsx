@@ -204,9 +204,9 @@ function seed(s: Scenario) {
   queryClient.setQueryData(queryKeys.profileStep(UID), s.profile ?? PROFILE);
   const ids = s.vehicles.map(v => v.id);
   const withDocs = s.vehiclesWithDocs ?? ids;
-  const docCountsKey = queryKeys.vehicleDocumentCounts(UID, ids);
-  queryClient.setQueryDefaults(docCountsKey, fresh);
-  queryClient.setQueryData(docCountsKey, Object.fromEntries(ids.map(id => [id, withDocs.includes(id) ? 1 : 0])));
+  const docExpiriesKey = queryKeys.vehicleDocumentExpiries(UID, ids);
+  queryClient.setQueryDefaults(docExpiriesKey, fresh);
+  queryClient.setQueryData(docExpiriesKey, Object.fromEntries(ids.map(id => [id, withDocs.includes(id) ? [null] : []])));
   queryClient.setQueryData(queryKeys.drivingLicenceStep(UID), s.dl);
   queryClient.setQueryData(queryKeys.myVehicles(UID), s.vehicles);
   queryClient.setQueryData(queryKeys.dashboardCounts(UID), s.counts);
