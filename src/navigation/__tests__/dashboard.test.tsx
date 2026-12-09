@@ -7,7 +7,7 @@ import { colors } from '@/theme/colors';
 import { markOnboardingSkipped } from '@/storage/onboardingFlags';
 import {
   UID,
-  SERVICE_HISTORY_COUNT,
+  ALL_BOOKINGS_COUNT,
   makeSession,
   resetMyVehicles,
   setCounts,
@@ -41,7 +41,7 @@ describe('Dashboard', () => {
   it('complete: hero with the vehicle pill, tile grid with real counts, health banner, quick links, tabs', async () => {
     setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 2 });
     resetMyVehicles([vehicleRow('v-1', 'TS09EV2345'), vehicleRow('v-2', 'TS09AB1234')]);
-    setCounts({ vdocs_insurance: 3, service_bookings: 5, [SERVICE_HISTORY_COUNT]: 4 });
+    setCounts({ vdocs_insurance: 3, service_bookings: 5, [ALL_BOOKINGS_COUNT]: 4 });
     // 100% profile: photo saved + a vehicle with a document (name, email, mobile, licence are in the fixtures).
     setUserDetails({ avatar_url: 'uid/avatar.png' });
     setVdocs('vdocs_insurance', [{ id: 'i1', vehicle_id: 'v-1' }]);
@@ -62,7 +62,7 @@ describe('Dashboard', () => {
     await waitFor(() => expect(screen.getByTestId('tile-vehicles')).toHaveTextContent(new RegExp(t.available('2'))));
     await waitFor(() => expect(screen.getByTestId('tile-documents')).toHaveTextContent(new RegExp(t.available('4')))); // 3 + DL
     await waitFor(() => expect(screen.getByTestId('tile-share-access')).toHaveTextContent(new RegExp(t.available('2'))));
-    expect(screen.getByTestId('tile-book-service')).toHaveTextContent(new RegExp(t.records('5')));
+    expect(screen.getByTestId('tile-book-service')).toHaveTextContent(new RegExp(t.active('5')));
     expect(screen.getByTestId('tile-service-history')).toHaveTextContent(new RegExp(t.records('4')));
     expect(screen.getByTestId('tile-challans')).toHaveTextContent(new RegExp(t.pending('0'))); // no API yet
     expect(screen.queryByTestId('profile-pending')).toBeNull(); // 100%
@@ -82,7 +82,7 @@ describe('Dashboard', () => {
     await waitFor(() => expect(screen.getByTestId('tile-documents')).toHaveTextContent(new RegExp(t.available('0'))));
     expect(screen.getByTestId('tile-vehicles')).toHaveTextContent(new RegExp(t.available('1')));
     await waitFor(() => expect(screen.getByTestId('tile-share-access')).toHaveTextContent(new RegExp(t.available('0'))));
-    expect(screen.getByTestId('tile-book-service')).toHaveTextContent(new RegExp(t.records('0')));
+    expect(screen.getByTestId('tile-book-service')).toHaveTextContent(new RegExp(t.active('0')));
     expect(screen.getByTestId('tile-service-history')).toHaveTextContent(new RegExp(t.records('0')));
     const challans = screen.getByTestId('tile-challans');
     expect(challans).toHaveTextContent(new RegExp(t.pending('0')));
@@ -173,6 +173,21 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('tab-DealersTab').props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByTestId('tab-HomeTab'));
     expect(screen.getByTestId('tab-HomeTab').props.accessibilityState).toMatchObject({ selected: true });
+  });
+
+  it('Service History (tile, and the no-vehicle task row) opens My Bookings, as the web\'s /service-history does', async () => {
+    setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
+    resetMyVehicles([vehicleRow('v-1', 'TS09EV2345')]);
+    await launch();
+    await fireEvent.press(await screen.findByTestId('tile-service-history'));
+    expect(await screen.findByTestId('my-bookings')).toBeTruthy();
+  });
+
+  it('no vehicle: the Service History task row opens My Bookings', async () => {
+    setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 0 });
+    await launch(['documents']);
+    await fireEvent.press(await screen.findByTestId('task-service-history'));
+    expect(await screen.findByTestId('my-bookings')).toBeTruthy();
   });
 
   describe('promo carousel (last section)', () => {

@@ -19,16 +19,17 @@ export type DashboardCounts = ServerCounts & {
 export type ServerCounts = {
   /** Vehicle documents (RC, insurance, PUC, FASTag rows) + the driving licence. */
   documents: number | null;
-  /** The user's open service bookings (requested … in service). */
+  /** The user's open service bookings (requested … in service): the Book Service tile's "N Active". */
   bookings: number | null;
-  /** The user's serviced bookings (service completed … delivered). */
-  serviceHistory: number | null;
+  /** Every booking of the user, any status: the Service History tile (= "N records" in My Bookings). */
+  allBookings: number | null;
 };
 
-/** service_bookings.status values (ENDPOINTS.md, Services - Bookings) after the service is done: the service history. */
-export const SERVICED_STATUSES = ['service_completed', 'invoiced', 'paid', 'out_for_delivery', 'delivered'] as const;
-/** Bookings that are neither serviced nor closed without a service. */
-const CLOSED_STATUSES = [...SERVICED_STATUSES, 'rejected', 'cancelled'];
+/**
+ * service_bookings.status values (ENDPOINTS.md, Services - Bookings) that end an "open" booking: serviced
+ * (service completed … delivered) or closed without a service. Unchanged rule; `at_center` stays open.
+ */
+const CLOSED_STATUSES = ['service_completed', 'invoiced', 'paid', 'out_for_delivery', 'delivered', 'rejected', 'cancelled'];
 
 const VDOCS = [REST.VDOCS_RC, REST.VDOCS_INSURANCE, REST.VDOCS_POLLUTION, REST.VDOCS_FASTAG] as const;
 
@@ -51,7 +52,7 @@ const orNull = async (what: string, read: () => Promise<number>) => {
 
 /** All counts in parallel (HEAD + count=exact), each scoped to the signed-in user. */
 export async function fetchDashboardCounts(uid: string): Promise<ServerCounts> {
-  const [documents, bookings, serviceHistory] = await Promise.all([
+  const [documents, bookings, allBookings] = await Promise.all([
     orNull('documents', async () => {
       const counts = await Promise.all([
         ...VDOCS.map(t => headCount(t)),
@@ -62,11 +63,9 @@ export async function fetchDashboardCounts(uid: string): Promise<ServerCounts> {
     orNull('bookings', () =>
       headCount(REST.SERVICE_BOOKINGS, q => q.eq('customer_id', uid).not('status', 'in', `(${CLOSED_STATUSES.join(',')})`)),
     ),
-    orNull('serviceHistory', () =>
-      headCount(REST.SERVICE_BOOKINGS, q => q.eq('customer_id', uid).in('status', [...SERVICED_STATUSES])),
-    ),
+    orNull('allBookings', () => headCount(REST.SERVICE_BOOKINGS, q => q.eq('customer_id', uid))),
   ]);
-  return { documents, bookings, serviceHistory };
+  return { documents, bookings, allBookings };
 }
 
 const VehicleDocRows = z.array(z.object({ vehicle_id: z.string() }).catchall(z.unknown()));

@@ -47,8 +47,10 @@ const fmt = (n: number | null) => (n === null ? t.unknownCount : String(n));
  * - incomplete (profile / licence / vehicle missing): lime "Your Profile info pending" banner first; with
  *   no vehicle, the "N/A" card + task list (variant 2) replaces the carousel + grid. (Variant 1, the grid
  *   with 0 counts, is shown for an incomplete profile that has a vehicle.)
- * Counts: vehicles, documents, shares, bookings and service history are real (0 when empty, "–" when a
- * count can't be read); challans have no API yet and show 0.
+ * Counts: vehicles, documents, shares, open bookings ("N Active") and all bookings (Service History,
+ * "N Records") are real (0 when empty, "–" when a count can't be read); challans have no API yet and show 0.
+ * Service History opens My Bookings (as the web's /service-history links to /my-bookings), so it needs the
+ * My Bookings view permission, like the drawer entry.
  */
 export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Home'>) {
   const styles = useThemedStyles(makeStyles);
@@ -89,7 +91,7 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
   const toVehicles = React.useCallback(() => navigation.navigate('MyVehicles'), [navigation]);
   const toShareAccess = React.useCallback(() => navigation.navigate('ShareAccess'), [navigation]);
   const toBookService = React.useCallback(() => navigation.navigate('BookService'), [navigation]);
-  const toServiceHistory = React.useCallback(() => comingSoon(t.tiles.serviceHistory), [comingSoon]);
+  const toServiceHistory = React.useCallback(() => navigation.navigate('MyBookings'), [navigation]);
   const toDocuments = React.useCallback(() => navigation.navigate('MyDocuments'), [navigation]);
   const toChallans = React.useCallback(() => comingSoon(t.tiles.challans), [comingSoon]);
   const tileW = tileWidth(width);
@@ -100,8 +102,16 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
     icon: BookService,
     tint: 'book',
     title: t.tiles.bookService,
-    count: t.records(fmt(data.counts.bookings)),
+    count: t.active(fmt(data.counts.bookings)),
     onPress: toBookService,
+  };
+  const historyTile: TileDef = {
+    testID: 'tile-service-history',
+    icon: Wrench,
+    tint: 'history',
+    title: t.tiles.serviceHistory,
+    count: t.records(fmt(data.counts.allBookings)),
+    onPress: toServiceHistory,
   };
   const tiles: TileDef[] = [
     {
@@ -121,14 +131,7 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
       onPress: toShareAccess,
     },
     ...(access.canBook ? [bookTile] : []),
-    {
-      testID: 'tile-service-history',
-      icon: Wrench,
-      tint: 'history',
-      title: t.tiles.serviceHistory,
-      count: t.records(fmt(data.counts.serviceHistory)),
-      onPress: toServiceHistory,
-    },
+    ...(access.canViewBookings ? [historyTile] : []),
     {
       testID: 'tile-documents',
       icon: Folder,
@@ -223,13 +226,15 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
             ) : (
               <Enter delay={STAGGER.tiles + STAGGER.tileStep}>
                 <View testID="dashboard-tasks" style={styles.tasks}>
-                  <TaskRow
-                    testID="task-service-history"
-                    icon={Wrench}
-                    title={t.tasks.serviceHistory}
-                    subtitle={t.tasks.serviceHistorySubtitle}
-                    onPress={() => comingSoon(t.tasks.serviceHistory)}
-                  />
+                  {access.canViewBookings && (
+                    <TaskRow
+                      testID="task-service-history"
+                      icon={Wrench}
+                      title={t.tasks.serviceHistory}
+                      subtitle={t.tasks.serviceHistorySubtitle}
+                      onPress={toServiceHistory}
+                    />
+                  )}
                   <TaskRow
                     testID="task-documents"
                     icon={Folder}

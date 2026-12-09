@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { fetchDashboardCounts, fetchVehicleDocumentExpiries } from '@/api/services/dashboard.service';
-import { makeSession, SERVICE_HISTORY_COUNT, setCounts, setOnboardingBackend, setVdocs, UID } from '../../../../test/msw/fixtures';
+import { makeSession, ALL_BOOKINGS_COUNT, setCounts, setOnboardingBackend, setVdocs, UID } from '../../../../test/msw/fixtures';
 import { requestLog, server } from '../../../../test/msw/server';
 import { urls } from '../../../../test/msw/urls';
 
@@ -12,31 +12,35 @@ beforeEach(async () => {
 });
 
 describe('dashboard.service', () => {
-  it('counts: documents = the four vdocs tables + the licence; open bookings; service history', async () => {
+  it('counts: documents = the four vdocs tables + the licence; open bookings; all bookings', async () => {
     setOnboardingBackend({ hasDrivingLicense: true });
     setCounts({
       vdocs_regcertificate: 1,
       vdocs_insurance: 2,
       vdocs_fastag: 1,
       service_bookings: 5,
-      [SERVICE_HISTORY_COUNT]: 3,
+      [ALL_BOOKINGS_COUNT]: 3,
     });
-    await expect(fetchDashboardCounts(UID)).resolves.toEqual({ documents: 5, bookings: 5, serviceHistory: 3 });
+    await expect(fetchDashboardCounts(UID)).resolves.toEqual({ documents: 5, bookings: 5, allBookings: 3 });
     const heads = requestLog.filter(r => r.method === 'HEAD');
     expect(heads).toHaveLength(7);
     expect(heads.every(r => r.headers.get('prefer')?.includes('count=exact'))).toBe(true);
     expect(heads.find(r => r.url.includes('user_driving_licenses'))?.url).toContain(`user_id=eq.${UID}`);
-    // Bookings: only the user's (customer_id), split by status. Shares are counted from Share Access's query.
+    // Bookings: only the user's (customer_id): open ones (not closed), and all of them (no status filter). Shares are counted from Share Access's query.
     expect(heads.some(r => r.url.includes('vehicle_shares'))).toBe(false);
     const bookings = heads.filter(r => r.url.includes('service_bookings')).map(r => decodeURIComponent(r.url));
     expect(bookings.every(u => u.includes(`customer_id=eq.${UID}`))).toBe(true);
     expect(bookings.some(u => u.includes('status=not.in.(') && u.includes('cancelled'))).toBe(true);
-    expect(bookings.some(u => u.includes('status=in.(service_completed'))).toBe(true);
+    expect(bookings).toHaveLength(2);
+    expect(bookings.filter(u => !u.includes('status=')).length).toBe(1);
+    // The unchanged "open" rule: at_center (and every other in-progress status) is not closed.
+    const open = bookings.find(u => u.includes('status=not.in.('))!;
+    expect(open).toContain('status=not.in.(service_completed,invoiced,paid,out_for_delivery,delivered,rejected,cancelled)');
   });
 
   it('no data: every count is 0', async () => {
     setOnboardingBackend({ hasDrivingLicense: false });
-    await expect(fetchDashboardCounts(UID)).resolves.toEqual({ documents: 0, bookings: 0, serviceHistory: 0 });
+    await expect(fetchDashboardCounts(UID)).resolves.toEqual({ documents: 0, bookings: 0, allBookings: 0 });
   });
 
   it('a failing count is null (shown as "–"); the others still load', async () => {

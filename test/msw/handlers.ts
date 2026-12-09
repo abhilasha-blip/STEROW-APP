@@ -23,7 +23,7 @@ import {
   resetMyVehicles,
   countsBackend,
   resetCounts,
-  SERVICE_HISTORY_COUNT,
+  ALL_BOOKINGS_COUNT,
   shareRows,
   setShareRows,
   vdocsRows,
@@ -183,7 +183,7 @@ export const handlers = [
     http.head(urls.table(table), async ({ request }) => {
       await log(request);
       const status = new URL(request.url).searchParams.get('status') ?? '';
-      const key = table === REST.SERVICE_BOOKINGS && status.startsWith('in.') ? SERVICE_HISTORY_COUNT : table;
+      const key = table === REST.SERVICE_BOOKINGS && !status ? ALL_BOOKINGS_COUNT : table;
       const n =
         countsBackend[key] ??
         (table === REST.USER_DRIVING_LICENSES ? (onboardingBackend.hasDrivingLicense ? 1 : 0) : 0);

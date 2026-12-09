@@ -37,8 +37,8 @@
 | Vehicles (carousel, Vehicles tile, selector) | `user_vehicles` active, names embedded |
 | My Documents tile, list | `vdocs_*` rows + `user_driving_licenses` |
 | Share Access tile, screen | `vehicle_shares` (owner_id = uid, is_active), grouped per member; tile = number of people |
-| Book Service tile | `service_bookings` count, customer_id = uid, open statuses |
-| Service History tile | `service_bookings` count, customer_id = uid, service_completed … delivered |
+| Book Service tile ("N Active") | `service_bookings` count, customer_id = uid, open statuses |
+| Service History tile ("N Records", opens My Bookings) | `service_bookings` count, customer_id = uid, every status (= "N records" in My Bookings) |
 | Challans | no API: "0 Pending" (neutral) |
 | Health score | no API: ring hidden (was a static 80%) |
 | Quick Links, bell, SOS | Coming soon |

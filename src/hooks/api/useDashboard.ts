@@ -28,7 +28,7 @@ export type DashboardData = {
   loading: boolean;
 };
 
-const EMPTY_COUNTS: ServerCounts = { documents: null, bookings: null, serviceHistory: null };
+const EMPTY_COUNTS: ServerCounts = { documents: null, bookings: null, allBookings: null };
 
 export function useDashboardCounts(uid: string | undefined) {
   return useQuery<ServerCounts, ApiError>({

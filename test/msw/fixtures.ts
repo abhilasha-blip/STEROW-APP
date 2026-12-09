@@ -131,8 +131,8 @@ export function resetCounts(): void {
   }
 }
 
-/** service_bookings HEAD with `status=in.(…serviced…)` (the Service History tile) reads this key. */
-export const SERVICE_HISTORY_COUNT = 'service_bookings:history';
+/** service_bookings HEAD with no status filter (every booking: the Service History tile) reads this key. */
+export const ALL_BOOKINGS_COUNT = 'service_bookings:all';
 
 /** vehicle_shares rows (GET, Share Access); reset before each test. Default: none. */
 export const shareRows: Record<string, unknown>[] = [];

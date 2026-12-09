@@ -50,8 +50,8 @@ type QaProfile = { fullName: string; email: string; avatarPath: string | null; a
 const PROFILE: QaProfile = { fullName: 'John Cooper', email: 'john.doe@example.com', avatarPath: 'qa/avatar.png', avatarUrl: null };
 const NO_PHOTO: QaProfile = { ...PROFILE, avatarPath: null };
 const DL = { dlNumber: 'DL0000000000000', documentPath: 'qa/dl.jpg', previewUrl: null, issuedOn: '2020-05-15', validUpto: '2040-05-15' };
-const COUNTS: DashboardCounts = { documents: 5, shares: 2, bookings: 1, serviceHistory: 3 };
-const ZERO_COUNTS: DashboardCounts = { documents: 0, shares: 0, bookings: 0, serviceHistory: 0 };
+const COUNTS: DashboardCounts = { documents: 5, shares: 2, bookings: 1, allBookings: 3 };
+const ZERO_COUNTS: DashboardCounts = { documents: 0, shares: 0, bookings: 0, allBookings: 0 };
 /** share-access.svg's two people (sample data for screenshots only). */
 const SHARED_PEOPLE: SharedPerson[] = [
   { id: 'p1', name: 'Rajesh Kumar', phone: '9876543210', role: 'driver', verified: true, vehicleIds: ['v1', 'v2'] },

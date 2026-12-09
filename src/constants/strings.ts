@@ -114,6 +114,8 @@ export const strings = {
     },
     available: (n: string) => `${n} Available`,
     records: (n: string) => `${n} Records`,
+    /** Book Service tile: open bookings. */
+    active: (n: string) => `${n} Active`,
     pending: (n: string) => `${n} Pending`,
     tasks: {
       serviceHistory: 'Service History',
