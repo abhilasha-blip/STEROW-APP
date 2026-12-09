@@ -295,14 +295,21 @@ export const colors = {
   /** Book a Service flow (design/book-service step1–4.1). */
   booking: {
     background: palette.mist50,
-    /** My Bookings status badges: pending (violet), in progress (orange), done (green), stopped (red). */
+    /**
+     * My Bookings status badges: pending (violet), in progress (orange), done (green), stopped (red).
+     * `statusX` = the dot, `statusXText` = the label (darker, >= 4.5:1 on `statusXBg`; tested).
+     */
     statusPending: palette.violet500,
+    statusPendingText: palette.violet500,
     statusPendingBg: alpha(palette.violet500, 0.1),
     statusProgress: palette.orange400,
+    statusProgressText: palette.orange800,
     statusProgressBg: alpha(palette.orange400, 0.14),
     statusDone: palette.green500,
+    statusDoneText: palette.green800,
     statusDoneBg: alpha(palette.green500, 0.14),
     statusStopped: palette.red500,
+    statusStoppedText: palette.red700,
     statusStoppedBg: alpha(palette.red500, 0.1),
     title: palette.brown900,
     subtitle: palette.grey500,

@@ -94,6 +94,10 @@ export const palette = {
   red500: '#FF474A',
   /** Verified badges, health check. */
   green500: '#34C759',
+  /** My Bookings status chip TEXT on their 14% / 10% tints (>= 4.5:1, WCAG AA; the bright shades fail). */
+  orange800: '#A34B07',
+  green800: '#127235',
+  red700: '#C62828',
 
   // Book a Service (design/book-service, 2026-11-24).
   /** Screen / card subtitles ("Select the vehicle you want to service"), upcoming step labels. */
