@@ -8,6 +8,7 @@ import bannerPhoto from '@/assets/images/loyalty/dealers-banner-photo.webp';
 import { queryClient } from '@/api/queryClient';
 import type { DealerBanner } from '@/features/dealers/dealerBanners';
 import type { DealerExtrasMap } from '@/features/dealers/useDealers';
+import type { DealerDetailData } from '@/features/dealers/useDealerDetail';
 import { queryKeys } from '@/hooks/api/queryKeys';
 import type { BookingCentre } from '@/services/bookingTypes';
 import type { BranchSchedule } from '@/utils/booking/slots';
@@ -151,4 +152,36 @@ export function seedDealers(opts: { centres?: BookingCentre[]; extras?: DealerEx
   set(loyaltyKeys.dealerExtras(), opts.extras ?? QA_DEALER_EXTRAS);
   set(loyaltyKeys.dealerBanners(), opts.banners ?? QA_DEALER_BANNERS);
   centres.forEach(c => set(queryKeys.branchSchedule(c.branchId), QA_DEALER_SCHEDULE));
+}
+
+/* ------------------------------------------ Dealers Details ------------------------------------------ */
+
+const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
+
+/** The frame's sections for d1 (placeholders). The rating average / count comes from QA_DEALER_EXTRAS. */
+export const QA_DEALER_DETAIL: DealerDetailData = {
+  services: [
+    { id: 's1', label: 'Periodic service', icon: 'periodic' },
+    { id: 's2', label: 'Repair & Maintenance', icon: 'repair' },
+    { id: 's3', label: 'Tyres & Wheel Care', icon: 'tyres' },
+    { id: 's4', label: 'Battery Service', icon: 'battery' },
+    { id: 's5', label: 'AC Service & Repair', icon: 'ac' },
+    { id: 's6', label: 'Diagnostics & Health Check', icon: 'diagnostics' },
+    { id: 's7', label: 'Wheel Alignment & Balancing', icon: 'tyres' },
+  ],
+  offers: [
+    { id: 'o1', title: '10% off', subtitle: 'on General Service' },
+    { id: 'o2', title: 'Free car health check', subtitle: 'Worth ₹499' },
+    { id: 'o3', title: '15% off', subtitle: 'on tyre & wheel care' },
+  ],
+  gallery: { photos: [1, 2, 3, 4].map(n => ({ id: `g${n}`, image: bannerPhoto })), total: 12 },
+  distribution: [72, 18, 6, 3, 1],
+  reviews: [
+    { id: 'rv1', name: 'Rajesh Kumar', at: daysAgo(14), rating: 5, text: 'Excellent service and professional staff, Quick turnaround and transparent billing. Highly recommended!' },
+    { id: 'rv2', name: 'Priya Sharma', at: daysAgo(30), rating: 4, text: 'Good work on the AC service.' },
+  ],
+};
+
+export function seedDealerDetail(branchId: string, data: DealerDetailData = QA_DEALER_DETAIL) {
+  set(loyaltyKeys.dealerDetail(branchId), data);
 }

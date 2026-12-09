@@ -194,6 +194,19 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('my-bookings')).toBeTruthy();
   });
 
+  it('Dealers tab: Service Dealers (booking_centers) → Dealers Details → Book Now starts the existing Book a Service flow', async () => {
+    setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
+    resetMyVehicles([vehicleRow('v-1', 'TS09EV2345')]);
+    await launch();
+    await fireEvent.press(screen.getByTestId('tab-DealersTab'));
+    await fireEvent.press(await screen.findByTestId('dealer-branch-1'));
+    expect(await screen.findByTestId('dealer-details')).toBeTruthy();
+    expect(screen.getByTestId('tab-DealersTab')).toBeTruthy(); // tabs stay on Details
+    expect(screen.queryByTestId('dealer-hero-rating')).toBeNull(); // no rating source: hidden, never invented
+    await fireEvent.press(screen.getByTestId('dealer-book'));
+    expect(await screen.findByTestId('book-vehicle')).toBeTruthy();
+  });
+
   describe('promo carousel (last section)', () => {
     it('with a vehicle: three slides; service slides open Book Service, Refer & Earn opens the drawer\'s Refer a Friend', async () => {
       setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });

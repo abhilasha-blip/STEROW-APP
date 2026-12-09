@@ -4,6 +4,7 @@ import type { DrawerScreenProps } from '@react-navigation/drawer';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { CountryCode } from '@/constants/countries';
 import type { OnboardingProfileInitialValues } from '@/screens/onboarding/useOnboardingProfileForm';
+import type { LatLng } from '@/utils/booking/haversine';
 
 export type AuthMode = 'signin' | 'signup';
 
@@ -73,8 +74,8 @@ export type BookServiceStackParamList = {
 /** The Dealers tab's stack: Service Dealers → Dealers Details (tabs stay visible). */
 export type DealersStackParamList = {
   DealersList: undefined;
-  /** One service centre (booking_centers branch_id). */
-  DealerDetails: { branchId: string };
+  /** One service centre (booking_centers branch_id); `from` = the list's location (for the distance). */
+  DealerDetails: { branchId: string; from?: LatLng | null };
 };
 
 /** Bottom tabs (Home, Rewards = My Rewards, Dealers, and two "Coming soon" tabs). */

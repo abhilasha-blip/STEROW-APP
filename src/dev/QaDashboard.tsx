@@ -27,7 +27,7 @@ import { useAuthStore } from '@/store/auth.store';
 import type { WizardValues } from '@/store/bookingWizardStore';
 import { QA_BOOKABLE, QA_CENTRES_WITH_COORDS, QA_DETAIL, qaSlot, seedBooking } from './QaBooking';
 import { QA_CATALOG } from './QaOnboarding';
-import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, QA_DEALERS_LONG, QA_DEALER_EXTRAS_LONG, QA_REWARDS_EMPTY, QA_REWARDS_LONG, seedDealers, seedReferral, seedRewards } from './QaLoyalty';
+import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, QA_DEALERS_LONG, QA_DEALER_EXTRAS_LONG, QA_REWARDS_EMPTY, QA_REWARDS_LONG, seedDealerDetail, seedDealers, seedReferral, seedRewards } from './QaLoyalty';
 import { createNavigationTheme, useTheme } from '@/theme';
 
 const UID = 'qa-user';
@@ -191,6 +191,25 @@ export const QA_DASHBOARD_SCENARIOS: Record<string, Scenario> = {
   'service-dealers': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'DealersTab', loyalty: () => seedDealers() },
   'service-dealers-long': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'DealersTab', loyalty: () => seedDealers({ centres: QA_DEALERS_LONG, extras: QA_DEALER_EXTRAS_LONG }) },
   'service-dealers-plain': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'DealersTab', loyalty: () => seedDealers({ extras: {}, banners: [] }) },
+  'dealer-details': {
+    vehicles: VEHICLES,
+    dl: DL,
+    counts: COUNTS,
+    tab: 'DealersTab',
+    tabParams: { screen: 'DealerDetails', params: { branchId: 'd1', from: { latitude: 17.4486, longitude: 78.3908 } } },
+    loyalty: () => {
+      seedDealers();
+      seedDealerDetail('d1');
+    },
+  },
+  'dealer-details-plain': {
+    vehicles: VEHICLES,
+    dl: DL,
+    counts: COUNTS,
+    tab: 'DealersTab',
+    tabParams: { screen: 'DealerDetails', params: { branchId: 'd3' } },
+    loyalty: () => seedDealers({ extras: {}, banners: [] }),
+  },
 };
 
 export function getQaDashboardScenarioName(): string | null {

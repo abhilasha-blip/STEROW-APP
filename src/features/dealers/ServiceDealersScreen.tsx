@@ -18,6 +18,7 @@ import { EmptyState, ErrorRetry } from '@/features/common/StateViews';
 import { useDeviceLocation } from '@/hooks/booking/useDeviceLocation';
 import type { DealersStackScreenProps } from '@/navigation/types';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
+import type { LatLng } from '@/utils/booking/haversine';
 import DealerBannerCard from './DealerBannerCard';
 import DealerCard from './DealerCard';
 import type { DealerBanner } from './dealerBanners';
@@ -28,7 +29,7 @@ const t = strings.dealers;
 /** Rendered in pages (the list is loaded once; infinite scroll only limits what is drawn). */
 export const DEALERS_PAGE_SIZE = 20;
 
-type Props = { onBack: () => void; onOpen?: (d: DealerView) => void; onBannerAction?: (b: DealerBanner) => void };
+type Props = { onBack: () => void; onOpen?: (d: DealerView, from: LatLng | null) => void; onBannerAction?: (b: DealerBanner) => void };
 
 /** Service Dealers (design/new-screens/frames/service-dealers.png). Centres: the existing booking_centers hook. */
 export function ServiceDealersView({ onBack, onOpen, onBannerAction }: Props) {
@@ -78,9 +79,9 @@ export function ServiceDealersView({ onBack, onOpen, onBannerAction }: Props) {
   const open = useCallback(
     (d: DealerView) => {
       setSelected(d.branchId);
-      onOpen?.(d);
+      onOpen?.(d, location.coords);
     },
-    [onOpen],
+    [onOpen, location.coords],
   );
   const renderItem = useCallback<ListRenderItem<DealerView>>(
     ({ item, index }) => (
@@ -258,7 +259,11 @@ const separator = StyleSheet.create({ gap: { height: 12 } });
 export default function ServiceDealersScreen({ navigation }: DealersStackScreenProps<'DealersList'>) {
   return (
     <ScreenMotion>
-      <ServiceDealersView onBack={() => navigation.goBack()} />
+      <ServiceDealersView
+        onBack={() => navigation.goBack()}
+        onOpen={(d, from) => navigation.navigate('DealerDetails', { branchId: d.branchId, from })}
+        onBannerAction={b => b.action === 'bookService' && navigation.navigate('HomeTab', { screen: 'BookService' })}
+      />
     </ScreenMotion>
   );
 }

@@ -7,6 +7,7 @@ import ComingSoonScreen from '@/screens/common/ComingSoonScreen';
 import BookServiceNavigator from '@/screens/bookService/BookServiceNavigator';
 import AddVehicleScreen from '@/screens/vehicles/AddVehicleScreen';
 import MyRewardsScreen from '@/features/rewards/MyRewardsScreen';
+import DealerDetailsScreen from '@/features/dealers/DealerDetailsScreen';
 import ServiceDealersScreen from '@/features/dealers/ServiceDealersScreen';
 import { useTheme } from '@/theme';
 import DrawerContent from './DrawerContent';
@@ -106,6 +107,7 @@ function DealersStack() {
       screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: colors.loyalty.background } }}
     >
       <Dealers.Screen name="DealersList" component={ServiceDealersScreen} />
+      <Dealers.Screen name="DealerDetails" component={DealerDetailsScreen} />
     </Dealers.Navigator>
   );
 }
