@@ -28,6 +28,8 @@ export const queryKeys = {
   branchSchedule: (branchId: string) => ['booking', 'catalog', 'schedule', branchId] as const,
   /** My Bookings (list pages + detail). */
   myBookings: (uid: string) => ['bookings', uid] as const,
+  /** One list per status filter ('all' = none); under myBookings so its invalidation refreshes every list. */
+  myBookingsList: (uid: string, status: string | null) => ['bookings', uid, 'list', status ?? 'all'] as const,
   bookingDetail: (uid: string, id: string) => ['bookings', uid, 'detail', id] as const,
   bookingAccess: (uid: string) => ['booking', 'access', uid] as const,
 } as const;

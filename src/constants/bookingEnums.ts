@@ -91,15 +91,37 @@ export const DROP_CONFIRM_LATER_TEXT = 'To be confirmed after service completion
 /* ---------------------------------------------- status ---------------------------------------------- */
 
 /**
- * Display labels (the web's Status filter, in its dropdown order). Only `requested` is a verified DB value;
- * the keys are the snake_case of the labels (TODO(backend): confirm). Unknown values are shown title-cased.
+ * service_bookings.status: the DB values from docs/api/ENDPOINTS.md row 102 (= docs/api/openapi.json), in
+ * that order, which is also the web's Status filter order; paired with the web's labels. Only `requested`
+ * has been seen in live data (TODO(backend): confirm the rest, especially `at_center`, see
+ * docs/qa/book-service-gaps.md). The app WRITES none of these except `requested` (on submit).
+ * Unknown values are shown title-cased.
  */
-export const BOOKING_STATUS_LABELS: Readonly<Record<string, string>> = {
+export const BOOKING_STATUSES = [
+  'requested',
+  'accepted',
+  'rejected',
+  'picked_up',
+  'at_center',
+  'estimate_sent',
+  'estimate_approved',
+  'estimate_rejected',
+  'in_service',
+  'service_completed',
+  'invoiced',
+  'paid',
+  'out_for_delivery',
+  'delivered',
+  'cancelled',
+] as const;
+export type BookingStatus = (typeof BOOKING_STATUSES)[number];
+
+export const BOOKING_STATUS_LABELS: Readonly<Record<BookingStatus, string>> = {
   requested: 'Requested',
   accepted: 'Accepted',
   rejected: 'Rejected',
   picked_up: 'Picked up',
-  at_service_center: 'At service center',
+  at_center: 'At service center',
   estimate_sent: 'Estimate sent',
   estimate_approved: 'Estimate approved',
   estimate_rejected: 'Estimate rejected',
@@ -111,6 +133,19 @@ export const BOOKING_STATUS_LABELS: Readonly<Record<string, string>> = {
   delivered: 'Delivered',
   cancelled: 'Cancelled',
 };
+
+/**
+ * booking_estimations.items[].status (docs/api/ENDPOINTS.md row 104) → the web's "Service progress" labels.
+ * Only "Todo" was seen on the web; the others are the snake_case values' plain labels.
+ */
+export const ESTIMATE_ITEM_STATUS_LABELS: Readonly<Record<string, string>> = {
+  todo: 'Todo',
+  in_progress: 'In progress',
+  on_hold: 'On hold',
+  done: 'Done',
+  to_be_discussed: 'To be discussed',
+};
+
 export const VERIFIED_STATUSES: readonly string[] = ['requested'];
 export const STATUS_REQUESTED = 'requested';
 
@@ -137,6 +172,8 @@ export const ACCEPT_WINDOW_MINUTES = 10;
 export const CONCERN_MAX_LENGTH = 500;
 export const PICKUP_TEXT_MIN_LENGTH = 5;
 export const BOOKINGS_PAGE_SIZE = 25;
+/** My Bookings search loads at most this many pages (500 bookings), then shows "Showing first N results". */
+export const BOOKINGS_SEARCH_MAX_PAGES = 20;
 
 /** Menu paths (rows of `menus`) whose permissions gate the two entries. */
 export const BOOK_SERVICE_MENU_PATH = '/my-services/book-service';

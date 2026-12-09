@@ -6,7 +6,7 @@
 import type { InfiniteData } from '@tanstack/react-query';
 import { queryClient } from '@/api/queryClient';
 import { queryKeys } from '@/hooks/api/queryKeys';
-import type { BookableVehicle, BookingCentre, BookingDetail, BookingListItem, CatalogService } from '@/services/bookingTypes';
+import type { BookableVehicle, BookingCentre, BookingDetail, BookingListItem, BookingPage, CatalogService } from '@/services/bookingTypes';
 import { initialWizardValues, useBookingWizardStore, type WizardValues } from '@/store/bookingWizardStore';
 import type { BranchSchedule } from '@/utils/booking/slots';
 import { addDays, istParts } from '@/utils/booking/time';
@@ -88,13 +88,17 @@ export const QA_DETAIL: BookingDetail = {
   concernText: null,
   talkToTechnician: false,
   odometer: 1200,
-  items: [{ id: 'i1', type: 'package', name: 'Basic Service', price: 1599 }],
+  items: [{ id: 'i1', type: 'package', name: 'Basic Service', price: 1599, includes: [] }],
   legs: [
     { leg: 'pickup', confirmLater: false, addressText: 'Kondapur, Hyderabad, Telangana, India', contactPhone: '9999999999', status: null },
     { leg: 'drop', confirmLater: true, addressText: 'To be confirmed after service completion', contactPhone: '9999999999', status: null },
   ],
   history: [{ id: 'h1', from: null, to: 'requested', note: 'Booking created', at: SAMPLE_CREATED() }],
   staff: [],
+  technicianId: null,
+  estimate: { ok: true, data: null },
+  inspections: { ok: true, data: [] },
+  invoices: { ok: true, data: [] },
 };
 
 /** Puts the backend-shaped data in the query cache (no network) and the wizard values in the store. */
@@ -111,7 +115,7 @@ export function seedBooking(uid: string, opts: { wizard?: Partial<WizardValues>;
   const centres = opts.centres ?? QA_CENTRES;
   set(queryKeys.bookingCentres(), centres);
   centres.forEach(c => set(queryKeys.branchSchedule(c.branchId), QA_SCHEDULE));
-  set(queryKeys.myBookings(uid), { pages: [{ items: QA_BOOKINGS, hasMore: false }], pageParams: [0] } satisfies InfiniteData<{ items: BookingListItem[]; hasMore: boolean }>);
+  set(queryKeys.myBookingsList(uid, null), { pages: [{ items: QA_BOOKINGS, hasMore: false, total: QA_BOOKINGS.length }], pageParams: [0] } satisfies InfiniteData<BookingPage>);
   set(queryKeys.bookingDetail(uid, QA_DETAIL.id), QA_DETAIL);
   set(queryKeys.bookingAccess(uid), { bookService: null, myBookings: null });
   useBookingWizardStore.setState({ ...initialWizardValues, ...opts.wizard });

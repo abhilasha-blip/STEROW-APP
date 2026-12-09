@@ -1,7 +1,11 @@
 import { haversineKm, distanceKm, formatDistance } from '@/utils/booking/haversine';
 import { formatKm, odometerError, parseOdometer, validateOdometer } from '@/utils/booking/odometer';
 import { effectivePrice, formatRupees, totalPrice } from '@/utils/booking/price';
-import { categoryLabel, statusLabel, titleCase } from '@/utils/booking/status';
+import { BOOKING_STATUSES, BOOKING_STATUS_LABELS } from '@/constants/bookingEnums';
+import { categoryLabel, estimateItemStatusLabel, statusLabel, titleCase } from '@/utils/booking/status';
+import { matchesBookingSearch } from '@/utils/booking/search';
+import { istDateTime } from '@/utils/booking/time';
+import type { BookingListItem } from '@/services/bookingTypes';
 import { searchCentres, sortCentres, servesMake } from '@/utils/booking/centres';
 import type { BookingCentre } from '@/services/bookingTypes';
 
@@ -66,12 +70,25 @@ describe('status / labels', () => {
     ['requested', 'Requested'],
     ['REQUESTED', 'Requested'],
     ['picked_up', 'Picked up'],
-    ['At service center', 'At service center'],
+    ['at_center', 'At service center'], // ENDPOINTS.md's value (was keyed at_service_center)
+    ['AT_CENTER', 'At service center'],
     ['estimate-sent', 'Estimate sent'],
     ['on_hold_parts', 'On Hold Parts'],
     ['', ''],
   ])('%s → %s (unknown values title-cased, never a crash)', (raw, label) => {
     expect(statusLabel(raw)).toBe(label);
+  });
+  it('every ENDPOINTS.md status has a web label, in the web filter order', () => {
+    expect(BOOKING_STATUSES.map(v => statusLabel(v))).toEqual([
+      'Requested', 'Accepted', 'Rejected', 'Picked up', 'At service center', 'Estimate sent', 'Estimate approved',
+      'Estimate rejected', 'In service', 'Service completed', 'Invoiced', 'Paid', 'Out for delivery', 'Delivered', 'Cancelled',
+    ]);
+    expect(Object.keys(BOOKING_STATUS_LABELS)).toEqual([...BOOKING_STATUSES]);
+  });
+  it('estimate item statuses → Service progress labels', () => {
+    expect(['todo', 'in_progress', 'on_hold', 'done', 'to_be_discussed', 'waiting_parts', null].map(estimateItemStatusLabel)).toEqual([
+      'Todo', 'In progress', 'On hold', 'Done', 'To be discussed', 'Waiting Parts', '',
+    ]);
   });
   it('categories title-cased; "INTERIROR" shown as "Interior"', () => {
     expect(categoryLabel('ESSENTIAL SERVICES')).toBe('Essential Services');
@@ -133,5 +150,27 @@ describe('centres: search and sort', () => {
     expect(servesMake(kun, 'hyundai')).toBe(true);
     expect(servesMake(mg, null)).toBe(true);
     expect(sortCentres(all, 'name', null, 'MG').map(v => v.centre.branchId)).toEqual(['bosch', 'mg', 'kun']);
+  });
+});
+
+describe('My Bookings search', () => {
+  const item: BookingListItem = {
+    id: 'b1', bookingNo: 'BK-9327B3C8', status: 'requested', vehicleId: 'v1', vehicleNumber: 'TS 09 EV 2345', vehicleLabel: 'MG ZS EV',
+    centreName: 'Kun Hyundai', branchName: 'Kondapur', branchAddress: null, slotDate: null, slotStart: null, slotEnd: null, createdAt: '',
+  };
+  it.each([['', true], ['  ', true], ['bk-9327', true], ['ts09ev', true], ['zs ev', true], ['hyundai', true], ['KONDA', true], ['Gachibowli', false], ['requested', false]])(
+    '"%s" → %s',
+    (q, ok) => expect(matchesBookingSearch(item, q)).toBe(ok),
+  );
+  it('missing labels never match (no crash)', () => {
+    expect(matchesBookingSearch({ ...item, vehicleNumber: null, vehicleLabel: null, centreName: null, branchName: null }, 'ts09')).toBe(false);
+  });
+});
+
+describe('istDateTime', () => {
+  it('shows Asia/Kolkata wall time', () => {
+    expect(istDateTime('2026-12-01T06:00:58Z')).toBe('01 Dec 2026, 11:30 AM');
+    expect(istDateTime('2026-11-30T20:00:00+00:00')).toBe('01 Dec 2026, 1:30 AM'); // next day in IST
+    expect(istDateTime('nonsense')).toBe('');
   });
 });

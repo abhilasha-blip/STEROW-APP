@@ -66,13 +66,42 @@
    1 active vehicle.
 8. **Cleanup:** vehicle `TEST0001` and booking `BK-71390C91` (from the web capture), plus the app's live
    test booking **`BK-048183B3`** (2026-11-26, same vehicle / centre / slot; status `requested`).
+9. **Status values / `at_center` (2026-12-04).** The app now takes the 15 `service_bookings.status` values
+   from `docs/api/ENDPOINTS.md` row 102 (= `openapi.json`), paired with the web's labels
+   (`BOOKING_STATUSES` / `BOOKING_STATUS_LABELS` in `src/constants/bookingEnums.ts`). Only `requested` has
+   been seen live. The label map used to say `at_service_center`; it now says **`at_center`** ("At service
+   center"). Please confirm `at_center` is the value actually stored, and the rest of the list.
+   Where the value is used: **reads only**: the status label (`bookingEnums.ts`), the chip colour group
+   (`BookingStatusBadge.tsx`), the My Bookings status filter (`status=eq.<value>`), and the dashboard's
+   open-bookings count (`dashboard.service.ts`; `at_center` isn't in the closed list, so it counts as
+   open: the rule is unchanged). **Writes:** none. The app only ever writes `requested` (on submit), so
+   nothing to hold back until this is confirmed.
+10. **Web Cancel not observed. Confirm the customer cancel rules and window with the backend.** The
+    2026-12-04 web observation opened two bookings, both older than 10 minutes, and saw no Cancel; an
+    earlier capture showed a 10-minute free-cancellation window. The app keeps its disabled Cancel, the
+    cancel sheet and the 10-minute countdown unchanged until the rules and the call are known
+    (`cancel_reason`, `cancelled_at` exist on `service_bookings`).
+11. **Second open booking on the same vehicle.** The web shows no warning or block up to "Submit booking";
+    what the server does on submit is unknown. The app doesn't block it either. Proposal (not built): a
+    non-blocking note on step 1, "This vehicle already has an open booking (BK-…)", once the server rule
+    is known.
+12. **Booking detail, read-only sections (2026-12-04).** The app reads `booking_estimations` (newest),
+    `booking_inspections` and `booking_invoices_payments` as the web does. UNVERIFIED: the shape of
+    `booking_estimations.items[]` (the app reads `name` / `service_name` / `title`, `price` / `amount`,
+    `status`), and which column feeds each web row (the app shows Services = `parts_amount`, Labour =
+    `labour_amount`, Service tax = `taxes`, Spare parts = `spare_parts_amount`, Parts tax =
+    `spare_parts_tax`). Also open: why "Change drop address" shows on a Paid booking on the web (the app
+    shows it on Requested only), whether a past-slot Requested booking expires, the "Estimate approved →
+    Accepted" step, and the service tax that differs between the estimate and the invoice. If RLS blocks
+    one of these reads, only that section shows "Couldn't load this section."
 
 ## (d) Skipped / changed, and why
 
 | Item | Why |
 |---|---|
-| Cancel / reschedule / change drop / re-route | Calls unknown (ask 1); disabled "Coming soon"; no guessed PATCH / RPC |
-| Estimates, invoices, payments, inspections, photos | Out of scope; placeholders "No estimate yet." / "No inspections yet." |
+| Cancel / reschedule / change drop / re-route | Calls unknown (ask 1); disabled "Coming soon"; no guessed PATCH / RPC. Reschedule, "Choose another service center" and "Change drop address" show only on Requested; Cancel as before (ask 10) |
+| Estimates, invoices, payments, inspections | Read-only since 2026-12-04 (ask 12): no inspection form, no estimate approve / reject, no View / Download invoice |
+| Service gallery, User Feedbacks | Not built: the web's file list wasn't captured; feedback is a write |
 | Voice language picker, voice notes upload | No backend for them (ask 5); Speak fills the textarea (en-IN) |
 | Reactotron | Not installed in this project; raw submit errors go to the dev-only logger instead |
 | Google Places | Works only with `GOOGLE_PLACES_API_KEY` (optional, not committed); without it the search box is hidden and the textarea + current location remain. No key was available, so Places was tested with msw only |

@@ -12,8 +12,13 @@ import {
   BookingRow,
   BookingVehicleRow,
   CreatedBooking,
+  EstimateItem,
+  EstimationRow,
+  InspectionRow,
+  InvoiceRow,
   LatestOdometer,
   MenuRow,
+  PackageRow,
   StaffRow,
   StatusHistoryRow,
 } from '@/api/schemas/booking';
@@ -25,7 +30,17 @@ import type {
   ServiceBookingInsert,
 } from '@/utils/booking/requestBody';
 import { logger } from '@/utils/logger';
-import type { BookableVehicle, BookingDetail, BookingListItem, StaffMember } from './bookingTypes';
+import type {
+  BookableVehicle,
+  BookingDetail,
+  BookingListItem,
+  BookingPage,
+  Estimate,
+  Inspection,
+  Invoice,
+  Loadable,
+  StaffMember,
+} from './bookingTypes';
 
 const { REST, RPC } = ENDPOINTS.SUPABASE;
 
@@ -240,22 +255,105 @@ function toListItem(r: z.infer<typeof BookingRow>, label: z.infer<typeof Booking
   };
 }
 
-/** One page (25) of the user's bookings, newest first, with their labels (vehicle, centre). */
-async function listBookings(uid: string, page: number): Promise<{ items: BookingListItem[]; hasMore: boolean }> {
+/**
+ * One page (25) of the user's bookings, newest first, with their labels (vehicle, centre) and the exact
+ * count for the filter (`Prefer: count=exact`, as the web). `status`: a DB value (BOOKING_STATUSES) or null
+ * for all.
+ */
+async function listBookings(uid: string, page: number, status: string | null = null): Promise<BookingPage> {
   const from = page * BOOKINGS_PAGE_SIZE;
   const supabase = getSupabase();
+  let q = supabase.from(REST.SERVICE_BOOKINGS).select('*', { count: 'exact' }).eq('customer_id', uid);
+  if (status) {
+    q = q.eq('status', status);
+  }
   const [rows, labels] = await Promise.all([
-    supabase
-      .from(REST.SERVICE_BOOKINGS)
-      .select('*')
-      .eq('customer_id', uid)
-      .order('created_at', { ascending: false })
-      .range(from, from + BOOKINGS_PAGE_SIZE - 1),
+    q.order('created_at', { ascending: false }).range(from, from + BOOKINGS_PAGE_SIZE - 1),
     supabase.rpc(RPC.BOOKING_LABELS, {}),
   ]);
-  const list = parseOrThrow(z.array(BookingRow), unwrap(rows).data ?? [], REST.SERVICE_BOOKINGS);
+  const res = unwrap(rows);
+  const list = parseOrThrow(z.array(BookingRow), res.data ?? [], REST.SERVICE_BOOKINGS);
   const byId = asLabels(unwrap(labels).data);
-  return { items: list.map(r => toListItem(r, byId.get(r.id))), hasMore: list.length === BOOKINGS_PAGE_SIZE };
+  return {
+    items: list.map(r => toListItem(r, byId.get(r.id))),
+    hasMore: list.length === BOOKINGS_PAGE_SIZE,
+    total: typeof res.count === 'number' ? res.count : null,
+  };
+}
+
+/** A section read on its own: an error or an unreadable shape is logged and only fails that section. */
+function section<T, R>(what: string, res: { data: unknown; error: unknown }, schema: z.ZodType<T>, map: (rows: T) => R): Loadable<R> {
+  if (res.error) {
+    logger.warn(`${what} failed`, res.error);
+    return { ok: false };
+  }
+  const parsed = schema.safeParse(res.data ?? []);
+  if (!parsed.success) {
+    logger.warn(`${what}: unexpected shape`);
+    return { ok: false };
+  }
+  return { ok: true, data: map(parsed.data) };
+}
+
+function toEstimate(r: z.infer<typeof EstimationRow>): Estimate {
+  const lines = r.items.flatMap(raw => {
+    const p = EstimateItem.safeParse(raw);
+    if (!p.success) {
+      return [];
+    }
+    const i = p.data;
+    const name = i.name ?? i.service_name ?? i.title ?? i.description ?? '';
+    return name ? [{ name, price: i.price ?? i.amount, status: i.status }] : [];
+  });
+  return {
+    id: r.id,
+    lines,
+    services: r.parts_amount,
+    labour: r.labour_amount,
+    serviceTax: r.taxes,
+    spareParts: r.spare_parts_amount,
+    partsTax: r.spare_parts_tax,
+    platformFee: r.platform_fee,
+    total: r.total_amount,
+    notes: r.notes,
+    changeNote: r.change_note,
+    status: r.status,
+    createdAt: r.created_at,
+  };
+}
+
+const toInspection = (r: z.infer<typeof InspectionRow>): Inspection => ({
+  id: r.id,
+  stage: r.stage,
+  odometer: r.odometer,
+  fuelLevel: r.fuel_level,
+  notes: r.notes,
+  at: r.created_at,
+});
+
+const toInvoice = (r: z.infer<typeof InvoiceRow>): Invoice => ({
+  id: r.id,
+  invoiceNo: r.invoice_no,
+  amount: r.amount,
+  taxes: r.taxes,
+  spareParts: r.spare_parts_amount,
+  partsTax: r.spare_parts_tax,
+  platformFee: r.platform_fee,
+  total: r.total_amount,
+  paymentStatus: r.payment_status,
+  paymentMethod: r.payment_method,
+  paidAt: r.paid_at,
+});
+
+/** Package id → its services (`booking_package_catalog`, the web's call); best effort, {} on any failure. */
+async function packageServices(): Promise<Map<string, string[]>> {
+  const res = await getSupabase().rpc(RPC.BOOKING_PACKAGE_CATALOG, {});
+  const parsed = z.array(PackageRow).safeParse(res.data ?? []);
+  if (res.error || !parsed.success) {
+    logger.warn('booking_package_catalog failed', res.error ?? undefined);
+    return new Map();
+  }
+  return new Map(parsed.data.map(p => [p.id, p.service_names]));
 }
 
 function staffOf(rows: z.infer<typeof StaffRow>[], bookingId: string): StaffMember[] {
@@ -265,16 +363,22 @@ function staffOf(rows: z.infer<typeof StaffRow>[], bookingId: string): StaffMemb
     .filter(s => s.name);
 }
 
-/** Booking detail: the row + labels + items + legs + status history (oldest first) + staff (best effort). */
+/**
+ * Booking detail: the row + labels + items + legs + status history (oldest first) + staff (best effort),
+ * and the read-only Estimate (newest), Inspections and Invoice & payment, each failing on its own.
+ */
 async function bookingDetail(id: string): Promise<BookingDetail> {
   const supabase = getSupabase();
-  const [row, labels, items, legs, history, staff] = await Promise.all([
+  const [row, labels, items, legs, history, staff, estimations, inspections, invoices] = await Promise.all([
     supabase.from(REST.SERVICE_BOOKINGS).select('*').eq('id', id).single(),
     supabase.rpc(RPC.BOOKING_LABELS, {}),
     supabase.from(REST.BOOKING_PACKAGES).select('*').eq('booking_id', id).order('created_at'),
     supabase.from(REST.BOOKING_LOGISTICS).select('*').eq('booking_id', id),
     supabase.from(REST.BOOKING_STATUS_HISTORY).select('*').eq('booking_id', id).order('created_at', { ascending: true }),
     supabase.rpc(RPC.BOOKING_STAFF, {}),
+    supabase.from(REST.BOOKING_ESTIMATIONS).select('*').eq('booking_id', id).order('created_at', { ascending: false }),
+    supabase.from(REST.BOOKING_INSPECTIONS).select('*').eq('booking_id', id).order('created_at', { ascending: true }),
+    supabase.from(REST.BOOKING_INVOICES_PAYMENTS).select('*').eq('booking_id', id).order('created_at', { ascending: true }),
   ]);
   const r = parseOrThrow(BookingRow, unwrap(row).data, REST.SERVICE_BOOKINGS);
   const base = toListItem(r, asLabels(unwrap(labels).data).get(r.id));
@@ -285,6 +389,8 @@ async function bookingDetail(id: string): Promise<BookingDetail> {
     const parsed = z.array(StaffRow).safeParse(staff.data ?? []);
     staffRows = parsed.success ? parsed.data : [];
   }
+  const itemRows = parseOrThrow(z.array(BookingPackageRow), unwrap(items).data ?? [], REST.BOOKING_PACKAGES);
+  const includes = itemRows.some(i => i.package_id) ? await packageServices() : new Map<string, string[]>();
   return {
     ...base,
     vendorId: r.vendor_id,
@@ -294,11 +400,13 @@ async function bookingDetail(id: string): Promise<BookingDetail> {
     concernText: r.concern_text,
     talkToTechnician: r.talk_to_technician,
     odometer: r.booking_odometer,
-    items: parseOrThrow(z.array(BookingPackageRow), unwrap(items).data ?? [], REST.BOOKING_PACKAGES).map(i => ({
+    technicianId: r.technician_id,
+    items: itemRows.map(i => ({
       id: i.id,
       type: i.item_type,
       name: i.package_name ?? '',
       price: i.price,
+      includes: (i.package_id && includes.get(i.package_id)) || [],
     })),
     legs: parseOrThrow(z.array(BookingLogisticsRow), unwrap(legs).data ?? [], REST.BOOKING_LOGISTICS).map(l => ({
       leg: l.leg,
@@ -315,6 +423,9 @@ async function bookingDetail(id: string): Promise<BookingDetail> {
       at: h.created_at,
     })),
     staff: staffOf(staffRows, id),
+    estimate: section(REST.BOOKING_ESTIMATIONS, estimations, z.array(EstimationRow), rows => (rows[0] ? toEstimate(rows[0]) : null)),
+    inspections: section(REST.BOOKING_INSPECTIONS, inspections, z.array(InspectionRow), rows => rows.map(toInspection)),
+    invoices: section(REST.BOOKING_INVOICES_PAYMENTS, invoices, z.array(InvoiceRow), rows => rows.map(toInvoice)),
   };
 }
 

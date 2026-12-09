@@ -107,6 +107,7 @@ export const BookingRow = z.object({
   concern_text: nullableStr,
   talk_to_technician: z.boolean().nullable().optional().transform(v => v ?? false),
   booking_odometer: nullableNum,
+  technician_id: nullableStr,
   created_at: z.string(),
 });
 export type BookingRow = z.infer<typeof BookingRow>;
@@ -156,6 +157,77 @@ export const StatusHistoryRow = z.object({
   created_at: z.string(),
 });
 export type StatusHistoryRow = z.infer<typeof StatusHistoryRow>;
+
+/**
+ * Read-only detail sections (columns from the web capture of 2026-12-04). Amounts may come back as numeric
+ * strings (Postgres numeric), so they're read leniently; anything unreadable is null, never a crash.
+ */
+const amount = z.union([z.number(), z.string()]).nullable().optional().transform(v => {
+  if (v === null || v === undefined || v === '') {
+    return null;
+  }
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+});
+
+/** `booking_estimations.items[]`: shape not captured (only `status`, per ENDPOINTS.md row 104). */
+export const EstimateItem = z
+  .object({
+    name: nullableStr,
+    service_name: nullableStr,
+    title: nullableStr,
+    description: nullableStr,
+    price: amount,
+    amount,
+    status: nullableStr,
+  })
+  .passthrough();
+
+export const EstimationRow = z.object({
+  id: z.string(),
+  booking_id: z.string(),
+  items: z.array(z.unknown()).nullable().optional().transform(v => v ?? []),
+  labour_amount: amount,
+  parts_amount: amount,
+  taxes: amount,
+  total_amount: amount,
+  spare_parts_amount: amount,
+  spare_parts_tax: amount,
+  platform_fee: amount,
+  notes: nullableStr,
+  change_note: nullableStr,
+  status: nullableStr,
+  created_at: z.string(),
+});
+export type EstimationRow = z.infer<typeof EstimationRow>;
+
+export const InspectionRow = z.object({
+  id: z.string(),
+  booking_id: z.string(),
+  stage: nullableStr,
+  odometer: amount,
+  fuel_level: z.union([z.string(), z.number()]).nullable().optional().transform(v => (v === null || v === undefined || v === '' ? null : String(v))),
+  notes: nullableStr,
+  created_at: z.string(),
+});
+export type InspectionRow = z.infer<typeof InspectionRow>;
+
+export const InvoiceRow = z.object({
+  id: z.string(),
+  booking_id: z.string(),
+  invoice_no: nullableStr,
+  amount,
+  taxes: amount,
+  total_amount: amount,
+  spare_parts_amount: amount,
+  spare_parts_tax: amount,
+  platform_fee: amount,
+  payment_status: nullableStr,
+  payment_method: nullableStr,
+  paid_at: nullableStr,
+  created_at: z.string(),
+});
+export type InvoiceRow = z.infer<typeof InvoiceRow>;
 
 /** `rpc/booking_staff`: shape unseen (`[]` until assigned): anything with a role and a name. */
 export const StaffRow = z

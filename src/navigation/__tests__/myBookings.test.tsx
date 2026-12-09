@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { strings } from '@/constants/strings';
+import { BOOKINGS_SEARCH_MAX_PAGES } from '@/constants/bookingEnums';
 import { remainingLabel } from '@/hooks/booking/useAcceptCountdown';
 import { BOOKING_ID, BOOKING_NO, bookingBackend } from '../../../test/msw/booking';
 import { makeSession, resetMyVehicles, setOnboardingBackend, UID, vehicleRow } from '../../../test/msw/fixtures';
@@ -30,8 +31,24 @@ const row = (i: number, status = 'requested', createdAt = new Date().toISOString
   concern_text: null,
   talk_to_technician: false,
   booking_odometer: 1200,
+  technician_id: null,
   created_at: createdAt,
 });
+
+const label = (i: number, over: Record<string, unknown> = {}) => ({
+  booking_id: i === 0 ? BOOKING_ID : `b-${i}`,
+  vehicle_number: 'TS09EV2345',
+  vehicle_label: 'MG ZS EV',
+  center_name: 'Kun Hyundai Service Centre',
+  branch_name: 'Kondapur',
+  ...over,
+});
+
+async function openDetail() {
+  await openMyBookings();
+  await fireEvent.press(await screen.findByTestId(`booking-${BOOKING_ID}`));
+  await screen.findByTestId('booking-detail');
+}
 
 async function signedIn() {
   setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
@@ -53,10 +70,12 @@ describe('My Bookings', () => {
   it('empty state', async () => {
     await openMyBookings();
     expect(await screen.findByTestId('my-bookings-empty')).toHaveTextContent(t.emptyTitle, { exact: false });
+    expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(0));
+    expect(screen.getByTestId('my-bookings')).toHaveTextContent(t.subtitle, { exact: false });
   });
 
-  it('cards: booking no, vehicle, centre, date + slot, status; 25 per page with "Load more"', async () => {
-    bookingBackend.bookings = Array.from({ length: 30 }, (_, i) => row(i));
+  it('cards: booking no, vehicle, centre, booked date + time, slot, status; "N records"; 25 per page with "Load more"', async () => {
+    bookingBackend.bookings = Array.from({ length: 30 }, (_, i) => row(i, 'requested', i === 0 ? '2026-12-01T06:00:58Z' : undefined));
     bookingBackend.labels = [{ booking_id: BOOKING_ID, vehicle_number: 'TS09EV2345', vehicle_label: 'MG ZS EV', center_name: 'Kun Hyundai Service Centre', branch_name: 'Kondapur' }];
     await openMyBookings();
     const card = await screen.findByTestId(`booking-${BOOKING_ID}`);
@@ -64,7 +83,9 @@ describe('My Bookings', () => {
     expect(card).toHaveTextContent(/TS09EV2345 · MG ZS EV/);
     expect(card).toHaveTextContent(/Kun Hyundai Service Centre - Kondapur/);
     expect(card).toHaveTextContent(/30 Nov 2026 · 9:30 AM – 10:30 AM/);
+    expect(within(card).getByTestId(`booking-${BOOKING_ID}-date`)).toHaveTextContent(`${t.date}: 01 Dec 2026, 11:30 AM`); // IST
     expect(within(card).getByTestId(`booking-${BOOKING_ID}-status`)).toHaveTextContent('Requested');
+    expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(30)); // the server's exact count
     await fireEvent.press(screen.getByTestId('my-bookings-more'));
     // Page 2 starts at 25 and is the last one (5 rows): no more "Load more".
     await waitFor(() => expect(screen.queryByTestId('my-bookings-more')).toBeNull());
@@ -77,29 +98,160 @@ describe('My Bookings', () => {
     expect(await screen.findByTestId(`booking-${BOOKING_ID}-status`)).toHaveTextContent('Awaiting Parts');
   });
 
-  it('detail: waiting banner with countdown, services, legs, staff, the status log; actions disabled "Coming soon"', async () => {
+  it('detail: "Center hasn\'t accepted yet" with the countdown, services, legs, staff, the log; Requested actions disabled "Coming soon"', async () => {
     bookingBackend.bookings = [row(0)];
-    bookingBackend.labels = [{ booking_id: BOOKING_ID, vehicle_number: 'TS09EV2345', vehicle_label: 'MG ZS EV', center_name: 'Kun Hyundai Service Centre', branch_name: 'Kondapur', branch_address: 'Road 1, Kondapur' }];
+    bookingBackend.labels = [label(0, { branch_address: 'Road 1, Kondapur' })];
     bookingBackend.packageRows = [{ id: 'p1', booking_id: BOOKING_ID, item_type: 'package', package_id: 'pkg-basic', package_name: 'Basic Service', price: 1599 }];
+    bookingBackend.packages = [{ id: 'pkg-basic', name: 'Basic Service', description: null, price: 1599, discounted_price: null, service_names: ['Engine oil', 'Oil filter'] }];
     bookingBackend.legs = [
       { booking_id: BOOKING_ID, leg: 'pickup', confirm_later: false, address_text: 'Kondapur, Hyderabad', contact_phone: '9999999999' },
       { booking_id: BOOKING_ID, leg: 'drop', confirm_later: true, address_text: 'To be confirmed after service completion', contact_phone: '9999999999' },
     ];
-    bookingBackend.history = [{ id: 'h1', booking_id: BOOKING_ID, from_status: null, to_status: 'requested', note: 'Booking created', created_at: new Date().toISOString() }];
-    await openMyBookings();
-    await fireEvent.press(await screen.findByTestId(`booking-${BOOKING_ID}`));
-    await screen.findByTestId('booking-detail');
-    expect(await screen.findByTestId('booking-waiting')).toHaveTextContent(/Waiting for the center to accept · \d:\d\d/);
-    expect(screen.getByTestId('booking-detail-services')).toHaveTextContent(/Basic Service₹1,599/);
+    bookingBackend.history = [{ id: 'h1', booking_id: BOOKING_ID, from_status: null, to_status: 'requested', note: 'Booking created', created_at: '2026-12-01T06:00:58Z' }];
+    await openDetail();
+    expect(await screen.findByTestId('booking-waiting')).toHaveTextContent(/Center hasn't accepted yet · \d:\d\d/);
+    expect(screen.getByTestId('booking-waiting')).toHaveTextContent(t.waitingHelp, { exact: false });
+    expect(screen.getByTestId('booking-detail-services')).toHaveTextContent(/📦 Basic Service₹1,599• Engine oil• Oil filter/);
     expect(screen.getByTestId('booking-detail-services')).toHaveTextContent(new RegExp(`${t.consultation}${t.notRequested}`));
+    expect(screen.getByTestId('booking-detail')).toHaveTextContent(new RegExp(`${t.odometer}1200 km`));
+    expect(screen.getByTestId('booking-detail')).toHaveTextContent(new RegExp(`${t.logisticsSummary}Pickup & Drop`));
     expect(screen.getByTestId('booking-detail-legs')).toHaveTextContent(new RegExp(t.confirmLater));
     expect(screen.getByTestId('booking-detail-legs')).toHaveTextContent(new RegExp(`${t.driver}${t.notAssigned}`));
-    expect(screen.getByTestId('booking-detail-timeline')).toHaveTextContent(/RequestedBooking created/);
+    expect(screen.getByTestId('booking-detail-timeline')).toHaveTextContent('Requested — Booking created01 Dec 2026, 11:30 AM', { exact: false });
     expect(screen.getByTestId('booking-detail-centre')).toHaveTextContent(/Road 1, Kondapur/);
-    for (const label of [t.reschedule, t.cancel, t.changeDrop]) {
-      expect(screen.getByTestId(`booking-action-${label}`).props.accessibilityState).toMatchObject({ disabled: true });
+    // No technician yet: the web's two estimate lines; no invoice section, no progress.
+    expect(screen.getByTestId('booking-detail-estimate')).toHaveTextContent(`${t.estimate}${t.estimateNeedsTechnician}${t.noEstimate}`);
+    expect(screen.getByTestId('booking-detail-inspections')).toHaveTextContent(t.noInspections, { exact: false });
+    expect(screen.queryByTestId('booking-detail-invoice')).toBeNull();
+    expect(screen.queryByTestId('booking-detail-progress')).toBeNull();
+    for (const action of [t.reschedule, t.changeCentre, t.cancel, t.changeDrop]) {
+      expect(screen.getByTestId(`booking-action-${action}`).props.accessibilityState).toMatchObject({ disabled: true });
     }
     expect(screen.getByTestId('booking-actions-soon')).toHaveTextContent(t.comingSoon);
+  });
+
+  it('detail (Paid): estimate, service progress, inspections, invoice; the from → to log; only Cancel stays', async () => {
+    bookingBackend.bookings = [{ ...row(0, 'paid'), technician_id: 't-1' }];
+    bookingBackend.labels = [label(0)];
+    bookingBackend.history = [
+      { id: 'h1', booking_id: BOOKING_ID, from_status: null, to_status: 'requested', note: 'Booking created', created_at: '2026-11-10T04:00:00Z' },
+      { id: 'h2', booking_id: BOOKING_ID, from_status: 'accepted', to_status: 'at_center', note: null, created_at: '2026-11-10T05:00:00Z' },
+      { id: 'h3', booking_id: BOOKING_ID, from_status: 'invoiced', to_status: 'paid', note: 'Paid by UPI', created_at: '2026-11-10T09:00:00Z' },
+    ];
+    bookingBackend.estimations = [
+      {
+        id: 'e1',
+        booking_id: BOOKING_ID,
+        items: [{ name: 'Engine oil', price: 1200, status: 'todo' }, { name: 'Brake check', price: '300.5', status: 'in_progress' }],
+        labour_amount: 500,
+        parts_amount: '2799',
+        taxes: 239.68,
+        total_amount: '3235.68',
+        spare_parts_amount: null,
+        status: 'approved',
+        notes: 'Tax 8%',
+        change_note: 'Revised by customer',
+        created_at: '2026-11-10T06:00:00Z',
+      },
+    ];
+    bookingBackend.inspections = [{ id: 'i1', booking_id: BOOKING_ID, stage: 'at_center', odometer: 22010, fuel_level: null, created_at: '2026-11-10T05:30:00Z' }];
+    bookingBackend.invoices = [{ id: 'inv1', booking_id: BOOKING_ID, invoice_no: 'INV-C3162310', amount: 3235.68, taxes: 0, total_amount: 3235.68, payment_status: 'paid', payment_method: 'UPI', created_at: '2026-11-10T08:00:00Z' }];
+    await openDetail();
+    expect(await screen.findByTestId('booking-detail-status')).toHaveTextContent('Paid');
+    expect(screen.queryByTestId('booking-waiting')).toBeNull();
+    const est = screen.getByTestId('booking-detail-estimate');
+    expect(est).toHaveTextContent(/1\. Engine oil₹1,200/);
+    expect(est).toHaveTextContent(/2\. Brake check₹300\.50/);
+    expect(within(est).getByTestId('booking-detail-estimate-totals')).toHaveTextContent('Services₹2,799Labour₹500Service tax₹239.68Total₹3,235.68');
+    expect(est).toHaveTextContent(/Tax 8% · Revised by customer/);
+    expect(within(est).getByTestId('booking-detail-estimate-status')).toHaveTextContent('approved');
+    expect(screen.getByTestId('booking-detail-progress')).toHaveTextContent(`${t.serviceProgress}Engine oilTodoBrake checkIn progress`);
+    expect(screen.getByTestId('booking-detail-inspections')).toHaveTextContent(/At Center.*Odometer 22,010 · Fuel —.*10 Nov 2026, 11:00 AM/);
+    const inv = screen.getByTestId('booking-detail-invoice');
+    expect(inv).toHaveTextContent(/InvoiceINV-C3162310/);
+    expect(inv).toHaveTextContent(/Total₹3,235\.68/);
+    expect(within(inv).getByTestId('booking-detail-invoice-inv1-payment')).toHaveTextContent('paid · UPI');
+    const log = screen.getByTestId('booking-detail-timeline');
+    expect(log).toHaveTextContent(/Accepted → At service center/); // at_center → the web's label
+    expect(log).toHaveTextContent(/Invoiced → Paid — Paid by UPI/);
+    expect(screen.getByTestId(`booking-action-${t.cancel}`)).toBeTruthy();
+    for (const action of [t.reschedule, t.changeCentre, t.changeDrop]) {
+      expect(screen.queryByTestId(`booking-action-${action}`)).toBeNull();
+    }
+  });
+
+  it('detail: a section whose read fails shows its own error; the rest of the booking still loads', async () => {
+    bookingBackend.bookings = [row(0)];
+    bookingBackend.estimations = { status: 403, body: { code: '42501', message: 'permission denied' } };
+    bookingBackend.invoices = { status: 500, body: { message: 'boom' } };
+    await openDetail();
+    expect(await screen.findByTestId('booking-detail-estimate-error')).toHaveTextContent(t.sectionError, { exact: false });
+    expect(screen.getByTestId('booking-detail-invoice-error')).toBeTruthy();
+    expect(screen.getByTestId('booking-detail-inspections')).toHaveTextContent(t.noInspections, { exact: false });
+    expect(screen.getByTestId('booking-detail-status')).toHaveTextContent('Requested');
+  });
+
+  it('detail: no items and no concern → "None"', async () => {
+    bookingBackend.bookings = [row(0)];
+    await openDetail();
+    expect(await screen.findByTestId('booking-detail-services-none')).toHaveTextContent(t.none);
+  });
+
+  it('status filter: on the server (status=eq.<DB value>), "N records" from its count; "No records" → clear', async () => {
+    bookingBackend.bookings = [row(0, 'requested'), row(1, 'paid'), row(2, 'at_center')];
+    await openMyBookings();
+    await screen.findByTestId(`booking-${BOOKING_ID}`);
+    expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(3));
+    await fireEvent.press(screen.getByTestId('my-bookings-status'));
+    await fireEvent.press(await screen.findByTestId('my-bookings-status-option-at_center'));
+    await waitFor(() => expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(1)));
+    expect(screen.getByTestId('booking-b-2-status')).toHaveTextContent('At service center');
+    expect(screen.queryByTestId(`booking-${BOOKING_ID}`)).toBeNull();
+    expect(bookingBackend.listStatuses).toContain('eq.at_center');
+    await fireEvent.press(screen.getByTestId('my-bookings-status'));
+    // 16 options: the sheet has a search box (rows past the first screen are virtualised).
+    await fireEvent.changeText(await screen.findByTestId('my-bookings-status-search'), 'deliv');
+    await fireEvent.press(await screen.findByTestId('my-bookings-status-option-delivered'));
+    expect(await screen.findByTestId('my-bookings-no-records')).toHaveTextContent(t.noRecords, { exact: false });
+    await fireEvent.press(screen.getByTestId('my-bookings-clear'));
+    await waitFor(() => expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(3)));
+    expect(screen.getByTestId(`booking-${BOOKING_ID}`)).toBeTruthy(); // "All" again (served from its cached list)
+  });
+
+  it('search: booking no, plate (spaces ignored), vehicle, centre, branch; covers every page; "No records"', async () => {
+    bookingBackend.bookings = Array.from({ length: 30 }, (_, i) => row(i));
+    bookingBackend.labels = [label(0), label(29, { vehicle_number: 'KA01AB9999', vehicle_label: 'Honda City', center_name: 'Speedy Motors', branch_name: 'Indiranagar' })];
+    await openMyBookings();
+    await screen.findByTestId(`booking-${BOOKING_ID}`);
+    // b-29 is on page 2 (not loaded yet): searching loads it.
+    await fireEvent.changeText(screen.getByTestId('my-bookings-search'), 'ka 01 ab');
+    expect(await screen.findByTestId('booking-b-29')).toBeTruthy();
+    expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(1));
+    expect(screen.queryByTestId(`booking-${BOOKING_ID}`)).toBeNull();
+    for (const q of ['honda', 'speedy', 'INDIRA', 'BK-00000029']) {
+      await fireEvent.changeText(screen.getByTestId('my-bookings-search'), q);
+      expect(await screen.findByTestId('booking-b-29')).toBeTruthy();
+    }
+    await fireEvent.changeText(screen.getByTestId('my-bookings-search'), 'kondapur');
+    expect(await screen.findByTestId(`booking-${BOOKING_ID}`)).toBeTruthy();
+    await fireEvent.changeText(screen.getByTestId('my-bookings-search'), 'nothing like this');
+    expect(await screen.findByTestId('my-bookings-no-records')).toBeTruthy();
+    expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(0));
+    expect(screen.queryByTestId('my-bookings-capped')).toBeNull();
+    await fireEvent.press(screen.getByTestId('my-bookings-clear'));
+    expect(await screen.findByTestId(`booking-${BOOKING_ID}`)).toBeTruthy();
+  });
+
+  it(`search loads at most ${BOOKINGS_SEARCH_MAX_PAGES} pages, then says "Showing first N results"`, async () => {
+    const n = 25 * BOOKINGS_SEARCH_MAX_PAGES + 5;
+    bookingBackend.bookings = Array.from({ length: n }, (_, i) => row(i));
+    await openMyBookings();
+    await screen.findByTestId(`booking-${BOOKING_ID}`);
+    await fireEvent.changeText(screen.getByTestId('my-bookings-search'), 'BK-');
+    const capped = await screen.findByTestId('my-bookings-capped', {}, { timeout: 10000 });
+    expect(capped).toHaveTextContent(t.searchCapped(25 * BOOKINGS_SEARCH_MAX_PAGES));
+    expect(new Set(bookingBackend.listPages).size).toBe(BOOKINGS_SEARCH_MAX_PAGES);
+    expect(bookingBackend.listPages).not.toContain(25 * BOOKINGS_SEARCH_MAX_PAGES);
   });
 
   it('countdown: created_at + 10 minutes, then gone', () => {
@@ -124,6 +276,7 @@ describe('permissions (my_permissions via menus)', () => {
     server.use(http.post(urls.myPermissions, () => HttpResponse.json([perm('m-book', true, false), perm('m-bookings', false, false)])));
     await signedIn();
     await waitFor(() => expect(screen.queryByTestId('tile-book-service')).toBeNull());
+    expect(screen.queryByTestId('tile-service-history')).toBeNull(); // opens My Bookings: needs its view
     await fireEvent.press(screen.getByTestId('dashboard-menu'));
     await screen.findByTestId('drawer');
     expect(screen.queryByTestId('drawer-services')).toBeNull();
@@ -135,6 +288,7 @@ describe('permissions (my_permissions via menus)', () => {
     server.use(http.post(urls.myPermissions, () => HttpResponse.json([perm('m-book', true, true), perm('m-bookings', true, false)])));
     await signedIn();
     expect(await screen.findByTestId('tile-book-service')).toBeTruthy();
+    expect(screen.getByTestId('tile-service-history')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('dashboard-menu'));
     expect(await screen.findByTestId('drawer-services')).toBeTruthy();
     expect(screen.getByTestId('drawer-bookings')).toBeTruthy();

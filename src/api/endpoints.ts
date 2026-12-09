@@ -47,6 +47,10 @@ export const ENDPOINTS = {
       BOOKING_PACKAGES: 'booking_packages',
       BOOKING_LOGISTICS: 'booking_logistics',
       BOOKING_STATUS_HISTORY: 'booking_status_history',
+      /** Booking detail, read-only (the web's Estimate / Service progress, Inspections, Invoice & payment). */
+      BOOKING_ESTIMATIONS: 'booking_estimations',
+      BOOKING_INSPECTIONS: 'booking_inspections',
+      BOOKING_INVOICES_PAYMENTS: 'booking_invoices_payments',
       /** Menu rows (`id`, `path`): my_permissions rows refer to them by `menu_id`. */
       MENUS: 'menus',
     },

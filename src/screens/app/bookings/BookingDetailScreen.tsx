@@ -4,54 +4,35 @@ import AppText from '@/components/AppText';
 import LightScreen from '@/components/LightScreen';
 import LinkButton from '@/components/LinkButton';
 import OutlineButton from '@/components/OutlineButton';
-import { STATUS_REQUESTED } from '@/constants/bookingEnums';
+import { ITEM_TYPE, STATUS_REQUESTED } from '@/constants/bookingEnums';
 import { strings } from '@/constants/strings';
 import { useAcceptCountdown } from '@/hooks/booking/useAcceptCountdown';
 import { useBookingCentres, useBookingDetail } from '@/hooks/booking/useBookingData';
 import type { HomeStackScreenProps } from '@/navigation/types';
+import type { StatusEvent } from '@/services/bookingTypes';
 import { useTheme, useThemedStyles } from '@/theme';
 import { formatRupees } from '@/utils/booking/price';
 import { statusKey, statusLabel, titleCase } from '@/utils/booking/status';
-import { longDate } from '@/utils/booking/time';
+import { istDateTime } from '@/utils/booking/time';
 import { makeBookingsStyles } from './bookingsStyles';
 import BookingStatusBadge from './components/BookingStatusBadge';
 import CancelBookingSheet from './components/CancelBookingSheet';
+import { EstimateSection, InspectionsSection, InvoiceSection, Row, Section, ServiceProgressSection } from './components/DetailSections';
 import { slotText } from './MyBookingsScreen';
 
 const t = strings.myBookings;
 
-function Row({ label, value, testID }: { label: string; value: string; testID?: string }) {
-  const styles = useThemedStyles(makeBookingsStyles);
-  return (
-    <View style={styles.row} testID={testID}>
-      <AppText variant="rowSubtitle" color="booking.subtitle" style={styles.label}>
-        {label}
-      </AppText>
-      <AppText variant="body" color="booking.text" style={styles.value}>
-        {value}
-      </AppText>
-    </View>
-  );
-}
-
-function Section({ title, children, testID }: { title: string; children: React.ReactNode; testID?: string }) {
-  const styles = useThemedStyles(makeBookingsStyles);
-  return (
-    <View style={styles.section} testID={testID}>
-      <AppText variant="sectionTitleSmall" color="booking.title" style={styles.sectionTitle}>
-        {title}
-      </AppText>
-      {children}
-    </View>
-  );
-}
+/** The web's log line: "Requested — Booking created", "Accepted → In service". */
+export const timelineText = (h: StatusEvent) =>
+  `${h.from ? `${statusLabel(h.from)} → ${statusLabel(h.to)}` : statusLabel(h.to)}${h.note ? ` — ${h.note}` : ''}`;
 
 /**
- * Booking detail (/bookings/:id on the web; no Figma yet): status, the "waiting for the center" countdown
- * (client-side, created_at + 10 min), vehicle, centre (tap to call), slot, logistics, payment, requested
- * services or the concern, pickup / drop legs, driver / technician, the status log (oldest first), and
- * placeholders for estimate and inspections. Reschedule / Cancel / Change drop address are disabled
- * ("Coming soon") until the backend confirms their calls.
+ * Booking detail (/bookings/:id on the web; no Figma yet): status, "Center hasn't accepted yet" with the
+ * countdown (client-side, created_at + 10 min), vehicle, centre (tap to call), slot, logistics, payment,
+ * requested services or the concern, pickup / drop legs, driver / technician, then the read-only
+ * Inspections, Estimate, Service progress and Invoice & payment, and the status log (oldest first).
+ * Actions are disabled ("Coming soon") until the backend confirms their calls: Reschedule, Choose another
+ * service center and Change drop address only while Requested; Cancel as before.
  */
 export default function BookingDetailScreen({ navigation, route }: HomeStackScreenProps<'BookingDetail'>) {
   const { colors } = useTheme();
@@ -64,6 +45,9 @@ export default function BookingDetailScreen({ navigation, route }: HomeStackScre
   const countdown = useAcceptCountdown(b?.createdAt ?? null, requested);
   const centre = centres.data?.find(c => c.branchId === b?.branchId);
   const phone = centre?.phone ?? null;
+  const retry = () => {
+    q.refetch();
+  };
 
   return (
     <LightScreen testID="booking-detail" title={b ? t.detailTitle(b.bookingNo) : t.title} onBack={() => navigation.goBack()} aboveTabs>
@@ -125,14 +109,26 @@ export default function BookingDetailScreen({ navigation, route }: HomeStackScre
 
           <Section title={t.slot}>
             <Row label={t.slot} value={slotText(b) || '—'} />
-            <Row label={t.logistics} value={(b.logisticsMode && (t.modes[b.logisticsMode] ?? titleCase(b.logisticsMode))) || '—'} />
+            <Row label={t.logisticsSummary} value={(b.logisticsMode && (t.modes[b.logisticsMode] ?? titleCase(b.logisticsMode))) || '—'} />
             <Row label={t.payment} value={(b.paymentPreference && (t.payments[b.paymentPreference] ?? titleCase(b.paymentPreference))) || '—'} />
           </Section>
 
           <Section title={t.requestedServices} testID="booking-detail-services">
             {b.items.map(i => (
-              <Row key={i.id} label={i.name} value={i.price !== null ? formatRupees(i.price) : ''} />
+              <View key={i.id}>
+                <Row label={i.type === ITEM_TYPE.package ? `📦 ${i.name}` : i.name} value={i.price !== null ? formatRupees(i.price) : ''} />
+                {i.includes.map(name => (
+                  <AppText key={name} variant="rowSubtitle" color="booking.subtitle" style={styles.subRow}>
+                    {`• ${name}`}
+                  </AppText>
+                ))}
+              </View>
             ))}
+            {b.items.length === 0 && !b.concernText && (
+              <AppText testID="booking-detail-services-none" variant="body" color="booking.subtitle">
+                {t.none}
+              </AppText>
+            )}
             {!!b.concernText && <Row label={t.concern} value={b.concernText} testID="booking-detail-concern" />}
             <Row label={t.consultation} value={b.talkToTechnician ? t.talkToTechnician : t.notRequested} />
           </Section>
@@ -160,40 +156,29 @@ export default function BookingDetailScreen({ navigation, route }: HomeStackScre
             })}
           </Section>
 
+          <InspectionsSection inspections={b.inspections} onRetry={retry} />
+          <EstimateSection estimate={b.estimate} technicianId={b.technicianId} onRetry={retry} />
+          <ServiceProgressSection estimate={b.estimate} />
+          <InvoiceSection invoices={b.invoices} onRetry={retry} />
+
           <Section title={t.timeline} testID="booking-detail-timeline">
             {b.history.map(h => (
               <View key={h.id} style={styles.timelineItem}>
                 <View style={styles.timelineDot} />
                 <View style={styles.timelineBody}>
                   <AppText variant="rowTitle" color="booking.title">
-                    {statusLabel(h.to)}
+                    {timelineText(h)}
                   </AppText>
-                  {!!h.note && (
-                    <AppText variant="rowSubtitle" color="booking.subtitle">
-                      {h.note}
-                    </AppText>
-                  )}
                   <AppText variant="hint" color="booking.meta">
-                    {longDate(h.at)}
+                    {istDateTime(h.at)}
                   </AppText>
                 </View>
               </View>
             ))}
           </Section>
 
-          <Section title={t.estimate}>
-            <AppText variant="body" color="booking.subtitle">
-              {t.noEstimate}
-            </AppText>
-          </Section>
-          <Section title={t.inspections}>
-            <AppText variant="body" color="booking.subtitle">
-              {t.noInspections}
-            </AppText>
-          </Section>
-
           <View style={styles.actions}>
-            {[t.reschedule, t.cancel, t.changeDrop].map(label => (
+            {(requested ? [t.reschedule, t.changeCentre, t.cancel, t.changeDrop] : [t.cancel]).map(label => (
               <View key={label} style={styles.actionDisabled}>
                 <OutlineButton testID={`booking-action-${label}`} label={label} disabled onPress={() => setCancelOpen(true)} />
               </View>

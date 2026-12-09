@@ -55,12 +55,12 @@ export function useBranchSlots(branchId: string | null, now: () => Date = () => 
   return { ...schedule, days };
 }
 
-/** My Bookings: pages of 25, newest first. */
-export function useMyBookings() {
+/** My Bookings: pages of 25, newest first; `status` = a DB status value, or null for all. */
+export function useMyBookings(status: string | null = null) {
   const uid = useAuthStore(s => s.user?.id);
   return useInfiniteQuery({
-    queryKey: queryKeys.myBookings(uid ?? ''),
-    queryFn: ({ pageParam }) => bookingService.listBookings(uid as string, pageParam),
+    queryKey: queryKeys.myBookingsList(uid ?? '', status),
+    queryFn: ({ pageParam }) => bookingService.listBookings(uid as string, pageParam, status),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.hasMore ? pages.length : undefined),
     enabled: !!uid,

@@ -56,10 +56,49 @@ export type BookingListItem = {
   createdAt: string;
 };
 
-export type BookingItem = { id: string; type: string | null; name: string; price: number | null };
+/** `includes`: the package's services (from `booking_package_catalog`), [] when unknown or not a package. */
+export type BookingItem = { id: string; type: string | null; name: string; price: number | null; includes: string[] };
 export type LogisticsLeg = { leg: string; confirmLater: boolean; addressText: string | null; contactPhone: string | null; status: string | null };
 export type StatusEvent = { id: string; from: string | null; to: string; note: string | null; at: string };
 export type StaffMember = { role: string; name: string; phone: string | null };
+
+/** A section read on its own: when its call fails, only that section shows an error. */
+export type Loadable<T> = { ok: true; data: T } | { ok: false };
+
+export type EstimateLine = { name: string; price: number | null; status: string | null };
+export type Estimate = {
+  id: string;
+  lines: EstimateLine[];
+  /**
+   * TODO(backend): UNVERIFIED mapping of the web's rows to columns: Services = parts_amount, Labour =
+   * labour_amount, Service tax = taxes, Spare parts = spare_parts_amount, Parts tax = spare_parts_tax.
+   */
+  services: number | null;
+  labour: number | null;
+  serviceTax: number | null;
+  spareParts: number | null;
+  partsTax: number | null;
+  platformFee: number | null;
+  total: number | null;
+  notes: string | null;
+  changeNote: string | null;
+  status: string | null;
+  createdAt: string;
+};
+export type Inspection = { id: string; stage: string | null; odometer: number | null; fuelLevel: string | null; notes: string | null; at: string };
+export type Invoice = {
+  id: string;
+  invoiceNo: string | null;
+  amount: number | null;
+  taxes: number | null;
+  spareParts: number | null;
+  partsTax: number | null;
+  platformFee: number | null;
+  total: number | null;
+  paymentStatus: string | null;
+  paymentMethod: string | null;
+  paidAt: string | null;
+};
 
 export type BookingDetail = BookingListItem & {
   vendorId: string | null;
@@ -73,4 +112,12 @@ export type BookingDetail = BookingListItem & {
   legs: LogisticsLeg[];
   history: StatusEvent[];
   staff: StaffMember[];
+  technicianId: string | null;
+  /** Newest estimate (null = none yet). */
+  estimate: Loadable<Estimate | null>;
+  inspections: Loadable<Inspection[]>;
+  invoices: Loadable<Invoice[]>;
 };
+
+/** One page of My Bookings; `total` is the server's exact count for the current filter (null = unknown). */
+export type BookingPage = { items: BookingListItem[]; hasMore: boolean; total: number | null };

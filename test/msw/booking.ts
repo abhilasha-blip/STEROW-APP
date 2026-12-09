@@ -51,6 +51,12 @@ export const bookingBackend = {
   packageRows: [] as Record<string, unknown>[],
   legs: [] as Record<string, unknown>[],
   history: [] as Record<string, unknown>[],
+  /** Read-only detail sections; a { status, body } instead fails that read. */
+  estimations: [] as Record<string, unknown>[] | { status: number; body: object },
+  inspections: [] as Record<string, unknown>[] | { status: number; body: object },
+  invoices: [] as Record<string, unknown>[] | { status: number; body: object },
+  /** `booking_package_catalog` rows (the detail's "included services"). */
+  packages: [] as Record<string, unknown>[],
   menus: [] as Record<string, unknown>[],
   /** Next N failures of each insert (then success). */
   failBooking: [] as Fail[],
@@ -67,6 +73,8 @@ export const bookingBackend = {
   calls: [] as { table: string; body: unknown; status: number }[],
   /** Offsets of the service_bookings list requests. */
   listPages: [] as number[],
+  /** The `status` param of each list request ('' = none). */
+  listStatuses: [] as string[],
 };
 const initial = JSON.parse(JSON.stringify(bookingBackend));
 export function resetBookingBackend(): void {
@@ -125,13 +133,31 @@ export const bookingHandlers = [
       const row = bookingBackend.bookings.find(b => b.id === id);
       return row ? HttpResponse.json(row) : HttpResponse.json({ code: 'PGRST116', message: 'not found' }, { status: 406 });
     }
-    // supabase-js .range(from, to) → offset / limit.
+    // supabase-js .range(from, to) → offset / limit; `status=eq.x` filters; count=exact → Content-Range.
     const offset = Number(u.searchParams.get('offset') ?? 0);
     const limit = Number(u.searchParams.get('limit') ?? 1000);
+    const status = u.searchParams.get('status') ?? '';
     bookingBackend.listPages.push(offset);
-    return HttpResponse.json(bookingBackend.bookings.slice(offset, offset + limit));
+    bookingBackend.listStatuses.push(status);
+    const rows = status ? bookingBackend.bookings.filter(b => `eq.${b.status}` === status) : bookingBackend.bookings;
+    const page = rows.slice(offset, offset + limit);
+    const range = page.length ? `${offset}-${offset + page.length - 1}/${rows.length}` : `*/${rows.length}`;
+    return HttpResponse.json(page, { headers: { 'Content-Range': range } });
   }),
   http.get(urls.table(REST.BOOKING_PACKAGES), () => HttpResponse.json(bookingBackend.packageRows)),
   http.get(urls.table(REST.BOOKING_LOGISTICS), () => HttpResponse.json(bookingBackend.legs)),
   http.get(urls.table(REST.BOOKING_STATUS_HISTORY), () => HttpResponse.json(bookingBackend.history)),
+  ...(
+    [
+      [REST.BOOKING_ESTIMATIONS, 'estimations'],
+      [REST.BOOKING_INSPECTIONS, 'inspections'],
+      [REST.BOOKING_INVOICES_PAYMENTS, 'invoices'],
+    ] as const
+  ).map(([table, key]) =>
+    http.get(urls.table(table), () => {
+      const v = bookingBackend[key];
+      return Array.isArray(v) ? HttpResponse.json(v) : HttpResponse.json(v.body, { status: v.status });
+    }),
+  ),
+  http.post(rpc(RPC.BOOKING_PACKAGE_CATALOG), () => HttpResponse.json(bookingBackend.packages)),
 ];

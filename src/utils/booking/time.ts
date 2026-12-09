@@ -57,3 +57,16 @@ export function longDate(date: string): string {
   const [y, m, d] = date.slice(0, 10).split('-').map(Number);
   return `${pad(d)} ${MONTHS[m - 1]} ${y}`;
 }
+
+/**
+ * An ISO timestamp → "01 Dec 2026, 11:30 AM" in Asia/Kolkata (bookings are made and serviced there);
+ * '' when unreadable.
+ */
+export function istDateTime(iso: string): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) {
+    return '';
+  }
+  const { date, minutes } = istParts(new Date(t));
+  return `${longDate(date)}, ${to12h(fromMinutes(minutes))}`;
+}

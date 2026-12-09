@@ -1,16 +1,19 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import AppText from '@/components/AppText';
 import LightScreen from '@/components/LightScreen';
 import LinkButton from '@/components/LinkButton';
+import { BOOKINGS_SEARCH_MAX_PAGES } from '@/constants/bookingEnums';
 import { strings } from '@/constants/strings';
 import { useMyBookings } from '@/hooks/booking/useBookingData';
 import type { HomeStackScreenProps } from '@/navigation/types';
 import type { BookingListItem } from '@/services/bookingTypes';
 import { useTheme, useThemedStyles } from '@/theme';
-import { longDate, to12h } from '@/utils/booking/time';
+import { matchesBookingSearch } from '@/utils/booking/search';
+import { istDateTime, longDate, to12h } from '@/utils/booking/time';
 import { makeBookingsStyles } from './bookingsStyles';
+import BookingFilterBar from './components/BookingFilterBar';
 import BookingStatusBadge from './components/BookingStatusBadge';
 
 const t = strings.myBookings;
@@ -25,12 +28,13 @@ function BookingCard({ item, onOpen }: { item: BookingListItem; onOpen: () => vo
   const styles = useThemedStyles(makeBookingsStyles);
   const vehicle = [item.vehicleNumber, item.vehicleLabel].filter(Boolean).join(' · ');
   const centre = [item.centreName, item.branchName].filter(Boolean).join(' - ');
+  const booked = istDateTime(item.createdAt);
   return (
     <Pressable
       testID={`booking-${item.id}`}
       onPress={onOpen}
       accessibilityRole="button"
-      accessibilityLabel={`${item.bookingNo}, ${vehicle}, ${centre}, ${slotText(item)}`}
+      accessibilityLabel={`${item.bookingNo}, ${vehicle}, ${centre}, ${t.date} ${booked}, ${t.slot} ${slotText(item)}`}
       style={styles.card}
     >
       <View style={styles.cardHeader}>
@@ -49,23 +53,40 @@ function BookingCard({ item, onOpen }: { item: BookingListItem; onOpen: () => vo
           {centre}
         </AppText>
       )}
+      {!!booked && (
+        <AppText testID={`booking-${item.id}-date`} variant="rowSubtitle" color="booking.meta">
+          {`${t.date}: ${booked}`}
+        </AppText>
+      )}
       <AppText variant="rowSubtitle" color="booking.meta">
-        {slotText(item)}
+        {`${t.slot}: ${slotText(item) || '—'}`}
       </AppText>
     </Pressable>
   );
 }
 
 /**
- * My Bookings (no Figma yet; styles in bookingsStyles.ts): the user's bookings newest first with their
- * labels, 25 per page, pull to refresh, refetched whenever the screen is focused.
+ * My Bookings (the web's /my-bookings; no Figma yet; styles in bookingsStyles.ts): every booking, newest
+ * first, 25 per page, with the web's "Search records…" (on the device, over every page, at most
+ * BOOKINGS_SEARCH_MAX_PAGES), its Status filter (on the server) and "N records". Pull to refresh; refetched
+ * whenever the screen is focused. Also opened by the dashboard's Service History tile (as the web's
+ * /service-history links here).
  */
 export default function MyBookingsScreen({ navigation }: HomeStackScreenProps<'MyBookings'>) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeBookingsStyles);
-  const q = useMyBookings();
-  const items = q.data?.pages.flatMap(p => p.items) ?? [];
-  const { refetch } = q;
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState<string | null>(null);
+  const q = useMyBookings(status);
+  const { refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = q;
+  const pages = q.data?.pages ?? [];
+  const all = pages.flatMap(p => p.items);
+  const searching = query.trim().length > 0;
+  const items = searching ? all.filter(b => matchesBookingSearch(b, query)) : all;
+  const filtered = searching || status !== null;
+  const capped = searching && !!hasNextPage && pages.length >= BOOKINGS_SEARCH_MAX_PAGES;
+  const total = pages[0]?.total ?? null;
+  const count = searching ? items.length : total ?? all.length;
 
   useFocusEffect(
     useCallback(() => {
@@ -73,16 +94,32 @@ export default function MyBookingsScreen({ navigation }: HomeStackScreenProps<'M
     }, [refetch]),
   );
 
+  // Searching covers every booking: load the remaining pages (capped, so it can't run forever).
+  useEffect(() => {
+    if (searching && hasNextPage && !isFetchingNextPage && pages.length < BOOKINGS_SEARCH_MAX_PAGES) {
+      fetchNextPage();
+    }
+  }, [searching, hasNextPage, isFetchingNextPage, pages.length, fetchNextPage]);
+
+  const clear = () => {
+    setQuery('');
+    setStatus(null);
+  };
+
   return (
     <LightScreen testID="my-bookings" title={t.title} onBack={() => navigation.goBack()} aboveTabs scroll={false}>
+      <AppText variant="body" color="booking.subtitle">
+        {t.subtitle}
+      </AppText>
+      <BookingFilterBar query={query} onQuery={setQuery} status={status} onStatus={setStatus} />
       {q.isLoading ? (
         <ActivityIndicator testID="my-bookings-loading" color={colors.input.lightSpinner} style={styles.state} />
-      ) : q.isError && !items.length ? (
+      ) : q.isError && !all.length ? (
         <View testID="my-bookings-error" style={styles.state}>
           <AppText variant="body" color="booking.subtitle">
             {t.loadError}
           </AppText>
-          <LinkButton label={t.retry} onPress={() => q.refetch()} />
+          <LinkButton label={t.retry} onPress={() => refetch()} />
         </View>
       ) : (
         <FlatList
@@ -90,32 +127,49 @@ export default function MyBookingsScreen({ navigation }: HomeStackScreenProps<'M
           data={items}
           keyExtractor={b => b.id}
           contentContainerStyle={styles.listContent}
+          keyboardShouldPersistTaps="handled"
           renderItem={({ item }) => <BookingCard item={item} onOpen={() => navigation.navigate('BookingDetail', { id: item.id })} />}
-          refreshControl={<RefreshControl refreshing={q.isRefetching && !q.isFetchingNextPage} onRefresh={() => {
-                q.refetch();
+          refreshControl={<RefreshControl refreshing={q.isRefetching && !isFetchingNextPage} onRefresh={() => {
+                refetch();
               }} />}
           onEndReachedThreshold={0.4}
-          onEndReached={() => q.hasNextPage && !q.isFetchingNextPage && q.fetchNextPage()}
+          onEndReached={() => !searching && hasNextPage && !isFetchingNextPage && fetchNextPage()}
           ListHeaderComponent={
-            <AppText variant="body" color="booking.subtitle">
-              {t.subtitle}
-            </AppText>
-          }
-          ListEmptyComponent={
-            <View testID="my-bookings-empty" style={styles.state}>
-              <AppText variant="sectionTitleSmall" color="booking.text">
-                {t.emptyTitle}
+            <View style={styles.countRow}>
+              <AppText testID="my-bookings-count" variant="rowSubtitle" color="booking.subtitle">
+                {t.records(count)}
               </AppText>
-              <AppText variant="body" color="booking.subtitle" style={styles.center}>
-                {t.emptyBody}
-              </AppText>
+              {capped && (
+                <AppText testID="my-bookings-capped" variant="rowSubtitle" color="booking.subtitle">
+                  {t.searchCapped(items.length)}
+                </AppText>
+              )}
             </View>
           }
+          ListEmptyComponent={
+            searching && isFetchingNextPage ? undefined : filtered ? (
+              <View testID="my-bookings-no-records" style={styles.state}>
+                <AppText variant="sectionTitleSmall" color="booking.text">
+                  {t.noRecords}
+                </AppText>
+                <LinkButton testID="my-bookings-clear" label={t.clearFilters} onPress={clear} />
+              </View>
+            ) : (
+              <View testID="my-bookings-empty" style={styles.state}>
+                <AppText variant="sectionTitleSmall" color="booking.text">
+                  {t.emptyTitle}
+                </AppText>
+                <AppText variant="body" color="booking.subtitle" style={styles.center}>
+                  {t.emptyBody}
+                </AppText>
+              </View>
+            )
+          }
           ListFooterComponent={
-            q.isFetchingNextPage ? (
+            isFetchingNextPage ? (
               <ActivityIndicator color={colors.input.lightSpinner} style={styles.loadMore} />
-            ) : q.hasNextPage ? (
-              <LinkButton testID="my-bookings-more" label={t.loadMore} onPress={() => q.fetchNextPage()} style={styles.loadMore} />
+            ) : hasNextPage && !searching ? (
+              <LinkButton testID="my-bookings-more" label={t.loadMore} onPress={() => fetchNextPage()} style={styles.loadMore} />
             ) : undefined
           }
         />

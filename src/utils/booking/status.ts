@@ -1,4 +1,4 @@
-import { BOOKING_STATUS_LABELS, CATEGORY_LABEL_FIXES } from '@/constants/bookingEnums';
+import { BOOKING_STATUS_LABELS, CATEGORY_LABEL_FIXES, ESTIMATE_ITEM_STATUS_LABELS } from '@/constants/bookingEnums';
 
 /** "ESSENTIAL SERVICES" → "Essential Services"; "picked_up" → "Picked Up". */
 export function titleCase(raw: string): string {
@@ -19,7 +19,12 @@ export function statusLabel(raw: string | null | undefined): string {
     return '';
   }
   const key = raw.trim().toLowerCase().replace(/[\s-]+/g, '_');
-  return BOOKING_STATUS_LABELS[key] ?? titleCase(raw);
+  return (BOOKING_STATUS_LABELS as Readonly<Record<string, string>>)[key] ?? titleCase(raw);
 }
 
 export const statusKey = (raw: string | null | undefined) => (raw ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+
+/** An estimate item's status (todo, in_progress, …) → its "Service progress" label; unknown → title-cased. */
+export function estimateItemStatusLabel(raw: string | null | undefined): string {
+  return raw ? ESTIMATE_ITEM_STATUS_LABELS[statusKey(raw)] ?? titleCase(raw) : '';
+}
