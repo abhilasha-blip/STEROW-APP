@@ -34,8 +34,10 @@ type Row = {
   key: string;
   label: string;
   icon: React.FC<SvgProps>;
-  /** A built Home-stack screen; otherwise "Coming soon". */
+  /** A built Home-stack screen; otherwise "Coming soon" (unless `tab`). */
   screen?: Exclude<keyof HomeStackParamList, 'ComingSoon' | 'UploadDocuments' | 'BookingSuccess' | 'BookingDetail' | 'AddVehicle'>;
+  /** A bottom tab instead (My Rewards = the Rewards tab). */
+  tab?: 'RewardsTab';
 };
 
 /** side-drawer.svg rows, in order. */
@@ -47,7 +49,7 @@ export const DRAWER_ROWS: Row[] = [
   { key: 'bookings', label: t.myBookings, icon: Folder, screen: 'MyBookings' },
   { key: 'share', label: t.shareAccess, icon: ShareAccess, screen: 'ShareAccess' },
   { key: 'find', label: t.findMyVehicles, icon: FindVehicle },
-  { key: 'rewards', label: t.myRewards, icon: Gift },
+  { key: 'rewards', label: t.myRewards, icon: Gift, tab: 'RewardsTab' },
   { key: 'refer', label: t.referFriend, icon: Refer, screen: 'ReferFriend' },
   { key: 'feedback', label: t.feedback, icon: Feedback },
   { key: 'faqs', label: t.faqs, icon: Faq },
@@ -73,6 +75,10 @@ export default function DrawerContent({ navigation }: DrawerContentComponentProp
 
   const open = (row: Row) => {
     navigation.closeDrawer();
+    if (row.tab) {
+      navigation.navigate('Tabs', { screen: row.tab });
+      return;
+    }
     navigation.navigate('Tabs', {
       screen: 'HomeTab',
       params: row.screen ? { screen: row.screen } : { screen: 'ComingSoon', params: { title: row.label } },

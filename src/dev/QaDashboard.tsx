@@ -27,7 +27,7 @@ import { useAuthStore } from '@/store/auth.store';
 import type { WizardValues } from '@/store/bookingWizardStore';
 import { QA_BOOKABLE, QA_CENTRES_WITH_COORDS, QA_DETAIL, qaSlot, seedBooking } from './QaBooking';
 import { QA_CATALOG } from './QaOnboarding';
-import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, seedReferral } from './QaLoyalty';
+import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, QA_REWARDS_EMPTY, QA_REWARDS_LONG, seedReferral, seedRewards } from './QaLoyalty';
 import { createNavigationTheme, useTheme } from '@/theme';
 
 const UID = 'qa-user';
@@ -185,6 +185,9 @@ export const QA_DASHBOARD_SCENARIOS: Record<string, Scenario> = {
   'refer-friend': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'ReferFriend', loyalty: uid => seedReferral(uid) },
   'refer-friend-long': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'ReferFriend', loyalty: uid => seedReferral(uid, QA_REFERRAL_LONG) },
   'refer-friend-empty': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'ReferFriend', loyalty: uid => seedReferral(uid, QA_REFERRAL_EMPTY) },
+  'my-rewards': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'RewardsTab', loyalty: uid => seedRewards(uid) },
+  'my-rewards-long': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'RewardsTab', loyalty: uid => seedRewards(uid, QA_REWARDS_LONG) },
+  'my-rewards-empty': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'RewardsTab', loyalty: uid => seedRewards(uid, QA_REWARDS_EMPTY) },
 };
 
 export function getQaDashboardScenarioName(): string | null {

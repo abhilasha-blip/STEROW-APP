@@ -6,6 +6,7 @@ import DashboardScreen from '@/screens/app/DashboardScreen';
 import ComingSoonScreen from '@/screens/common/ComingSoonScreen';
 import BookServiceNavigator from '@/screens/bookService/BookServiceNavigator';
 import AddVehicleScreen from '@/screens/vehicles/AddVehicleScreen';
+import MyRewardsScreen from '@/features/rewards/MyRewardsScreen';
 import { useTheme } from '@/theme';
 import DrawerContent from './DrawerContent';
 import TabBar, { TABS } from './TabBar';
@@ -92,7 +93,6 @@ const comingSoonTab = (name: Exclude<keyof TabParamList, 'HomeTab'>) =>
     return <ComingSoonScreen title={TABS[name].label} />;
   };
 const ServicesTab = comingSoonTab('ServicesTab');
-const RewardsTab = comingSoonTab('RewardsTab');
 const DealersTab = comingSoonTab('DealersTab');
 const HelpTab = comingSoonTab('HelpTab');
 
@@ -122,7 +122,7 @@ function TabsNavigator({ navigation }: DrawerParamScreenProps<'Tabs'>) {
     <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={renderTabBar}>
       <Tabs.Screen name="HomeTab" component={HomeStack} options={inBooking ? HIDDEN_TAB_BAR : undefined} />
       <Tabs.Screen name="ServicesTab" component={ServicesTab} />
-      <Tabs.Screen name="RewardsTab" component={RewardsTab} />
+      <Tabs.Screen name="RewardsTab" component={MyRewardsScreen} />
       <Tabs.Screen name="DealersTab" component={DealersTab} />
       <Tabs.Screen name="HelpTab" component={HelpTab} />
     </Tabs.Navigator>

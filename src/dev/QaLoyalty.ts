@@ -7,6 +7,7 @@
 import { queryClient } from '@/api/queryClient';
 import { loyaltyKeys } from '@/features/common/queryKeys';
 import { EMPTY_REFERRAL, type ReferralData } from '@/features/referral/useReferral';
+import { EMPTY_REWARDS, type RewardsData } from '@/features/rewards/useRewards';
 
 const fresh = { staleTime: Infinity, gcTime: Infinity };
 const set = <T,>(key: readonly unknown[], data: T) => {
@@ -41,3 +42,36 @@ export function seedReferral(uid: string, data: ReferralData = QA_REFERRAL) {
 }
 
 export const QA_REFERRAL_EMPTY = EMPTY_REFERRAL;
+
+/* --------------------------------------------- My Rewards --------------------------------------------- */
+
+export const QA_REWARDS: RewardsData = {
+  totalPoints: 1350,
+  earned: 1530,
+  redeemed: 180,
+  history: [
+    { id: 'h1', date: '2026-11-24', title: 'Periodic service completed', amount: 180 },
+    { id: 'h2', date: '2026-11-20', title: 'Service centre review', amount: 50 },
+    { id: 'h3', date: '2026-11-18', title: 'Referral reward', amount: 250 },
+    { id: 'h4', date: '2026-11-14', title: 'Booking reward', amount: 120 },
+    { id: 'h5', date: '2026-11-10', title: 'Reward redeemed', amount: -180 },
+  ],
+};
+
+export const QA_REWARDS_LONG: RewardsData = {
+  totalPoints: 1234567,
+  earned: 1299999,
+  redeemed: 65432,
+  history: Array.from({ length: 30 }, (_, i) => ({
+    id: `hl${i}`,
+    date: `2026-11-${String(30 - (i % 28)).padStart(2, '0')}`,
+    title: i === 0 ? 'Periodic service completed at MG Service Center Gachibowli, Hyderabad' : `Booking reward ${i + 1}`,
+    amount: i % 4 === 3 ? -99999 : 123456,
+  })),
+};
+
+export const QA_REWARDS_EMPTY = EMPTY_REWARDS;
+
+export function seedRewards(uid: string, data: RewardsData = QA_REWARDS) {
+  set(loyaltyKeys.rewards(uid), data);
+}

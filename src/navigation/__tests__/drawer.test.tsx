@@ -60,6 +60,13 @@ describe('Side drawer', () => {
     expect(screen.getByTestId('tab-HomeTab')).toBeTruthy();
   });
 
+  it('"My Rewards" opens the Rewards tab', async () => {
+    await openDrawer();
+    await fireEvent.press(screen.getByTestId('drawer-rewards'));
+    expect(await screen.findByTestId('my-rewards')).toBeTruthy();
+    expect(screen.getByTestId('tab-RewardsTab').props.accessibilityState).toMatchObject({ selected: true });
+  });
+
   it('close (X) closes it; Logout signs out', async () => {
     await openDrawer();
     await fireEvent.press(screen.getByTestId('drawer-close'));

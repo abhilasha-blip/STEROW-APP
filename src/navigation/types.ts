@@ -70,7 +70,7 @@ export type BookServiceStackParamList = {
   BookSlot: undefined;
 };
 
-/** Bottom tabs (Home + four "Coming soon" tabs). */
+/** Bottom tabs (Home, Rewards = My Rewards, Dealers, and two "Coming soon" tabs). */
 export type TabParamList = {
   HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
   ServicesTab: undefined;
