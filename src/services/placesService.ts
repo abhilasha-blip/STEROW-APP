@@ -17,26 +17,27 @@ let keyOverride: string | null | undefined;
 const key = () => (keyOverride !== undefined ? keyOverride : getEnv().GOOGLE_PLACES_API_KEY) ?? null;
 
 const Status = z.object({ status: z.string(), error_message: z.string().optional() });
-const Autocomplete = Status.extend({
-  predictions: z.array(z.object({ place_id: z.string(), description: z.string() })).optional().default([]),
-});
-const Details = Status.extend({
-  result: z
-    .object({
-      formatted_address: z.string().optional(),
-      geometry: z.object({ location: z.object({ lat: z.number(), lng: z.number() }) }).optional(),
-    })
-    .optional(),
-});
 const Geocode = Status.extend({
   results: z.array(z.object({ formatted_address: z.string() })).optional().default([]),
 });
+// Places API (New): errors come back as { error: { status, message } } with a non-2xx code.
+const NewError = z.object({ error: z.object({ status: z.string().optional(), message: z.string().optional() }).optional() });
+const Autocomplete = NewError.extend({
+  suggestions: z
+    .array(z.object({ placePrediction: z.object({ placeId: z.string(), text: z.object({ text: z.string() }) }).optional() }))
+    .optional()
+    .default([]),
+});
+const Details = NewError.extend({
+  formattedAddress: z.string().optional(),
+  location: z.object({ latitude: z.number(), longitude: z.number() }).optional(),
+});
 
-async function getJson(base: string, params: Record<string, string>): Promise<unknown> {
+async function request(url: string, init: RequestInit = {}): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${base}?${new URLSearchParams({ ...params, key: key() ?? '' }).toString()}`, { signal: controller.signal });
+    const res = await fetch(url, { ...init, signal: controller.signal });
     return await res.json();
   } catch (e) {
     throw new ApiError({ kind: controller.signal.aborted ? 'timeout' : 'network', message: 'Places request failed', raw: e });
@@ -45,9 +46,20 @@ async function getJson(base: string, params: Record<string, string>): Promise<un
   }
 }
 
+/** Legacy-style GET (Geocoding API): key in the query string. */
+const getJson = (base: string, params: Record<string, string>) =>
+  request(`${base}?${new URLSearchParams({ ...params, key: key() ?? '' }).toString()}`);
+
 const ok = (s: { status: string; error_message?: string }) => {
   if (s.status !== 'OK' && s.status !== 'ZERO_RESULTS') {
     throw new ApiError({ kind: 'server', code: s.status, message: s.error_message ?? s.status });
+  }
+};
+
+const okNew = (r: z.infer<typeof NewError>) => {
+  if (r.error) {
+    const code = r.error.status ?? 'ERROR';
+    throw new ApiError({ kind: 'server', code, message: r.error.message ?? code });
   }
 };
 
@@ -60,19 +72,24 @@ export const placesService = {
       return [];
     }
     const r = Autocomplete.parse(
-      await getJson(GOOGLE_PLACES.AUTOCOMPLETE, { input: input.trim(), sessiontoken: sessionToken, components: 'country:in' }),
+      await request(GOOGLE_PLACES.AUTOCOMPLETE, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key() ?? '' },
+        body: JSON.stringify({ input: input.trim(), sessionToken, includedRegionCodes: ['in'] }),
+      }),
     );
-    ok(r);
-    return r.predictions.map(p => ({ placeId: p.place_id, text: p.description }));
+    okNew(r);
+    return r.suggestions.flatMap(s => (s.placePrediction ? [{ placeId: s.placePrediction.placeId, text: s.placePrediction.text.text }] : []));
   },
 
   async details(placeId: string, sessionToken: string): Promise<PlaceDetails> {
     const r = Details.parse(
-      await getJson(GOOGLE_PLACES.DETAILS, { place_id: placeId, sessiontoken: sessionToken, fields: 'formatted_address,geometry' }),
+      await request(`${GOOGLE_PLACES.DETAILS}/${encodeURIComponent(placeId)}?${new URLSearchParams({ sessionToken }).toString()}`, {
+        headers: { 'X-Goog-Api-Key': key() ?? '', 'X-Goog-FieldMask': 'formattedAddress,location' },
+      }),
     );
-    ok(r);
-    const loc = r.result?.geometry?.location;
-    return { formatted: r.result?.formatted_address ?? '', latitude: loc?.lat ?? null, longitude: loc?.lng ?? null };
+    okNew(r);
+    return { formatted: r.formattedAddress ?? '', latitude: r.location?.latitude ?? null, longitude: r.location?.longitude ?? null };
   },
 
   /** Coordinates → an address line (null without a key or a result). */

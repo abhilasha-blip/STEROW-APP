@@ -432,15 +432,22 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
     expect(screen.getByTestId('pickup-current-location')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('mode-self'));
     __setPlacesKeyForTests('test-key');
-    const seen: URL[] = [];
+    const tokens: (string | null)[] = [];
+    const regions: unknown[] = [];
+    const keys: (string | null)[] = [];
     server.use(
-      http.get(GOOGLE_PLACES.AUTOCOMPLETE, ({ request }) => {
-        seen.push(new URL(request.url));
-        return HttpResponse.json({ status: 'OK', predictions: [{ place_id: 'ChIJ1', description: 'Kondapur, Hyderabad, Telangana, India' }] });
+      http.post(GOOGLE_PLACES.AUTOCOMPLETE, async ({ request }) => {
+        const body = (await request.json()) as { sessionToken: string; includedRegionCodes: string[] };
+        tokens.push(body.sessionToken);
+        regions.push(body.includedRegionCodes);
+        keys.push(request.headers.get('X-Goog-Api-Key'));
+        return HttpResponse.json({ suggestions: [{ placePrediction: { placeId: 'ChIJ1', text: { text: 'Kondapur, Hyderabad, Telangana, India' } } }] });
       }),
-      http.get(GOOGLE_PLACES.DETAILS, ({ request }) => {
-        seen.push(new URL(request.url));
-        return HttpResponse.json({ status: 'OK', result: { formatted_address: 'Kondapur, Hyderabad, Telangana 500084, India', geometry: { location: { lat: 17.47, lng: 78.36 } } } });
+      http.get(`${GOOGLE_PLACES.DETAILS}/:placeId`, ({ request, params }) => {
+        expect(params.placeId).toBe('ChIJ1');
+        tokens.push(new URL(request.url).searchParams.get('sessionToken'));
+        keys.push(request.headers.get('X-Goog-Api-Key'));
+        return HttpResponse.json({ formattedAddress: 'Kondapur, Hyderabad, Telangana 500084, India', location: { latitude: 17.47, longitude: 78.36 } });
       }),
     );
     await fireEvent.press(screen.getByTestId('mode-both'));
@@ -448,9 +455,10 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
     await fireEvent.press(await screen.findByTestId('pickup-suggestion-ChIJ1'));
     await waitFor(() => expect(screen.getByTestId('pickup-text').props.value).toBe('Kondapur, Hyderabad, Telangana 500084, India'));
     // One session token for the search and the details.
-    const tokens = seen.map(u => u.searchParams.get('sessiontoken'));
+    expect(tokens.length).toBeGreaterThanOrEqual(2);
     expect(new Set(tokens).size).toBe(1);
-    expect(seen[0].searchParams.get('components')).toBe('country:in');
+    expect(regions[0]).toEqual(['in']);
+    expect(new Set(keys)).toEqual(new Set(['test-key']));
   });
 });
 

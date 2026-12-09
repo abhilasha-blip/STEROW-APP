@@ -92,8 +92,10 @@ export const ENDPOINTS = {
  * from placesService only, and only when GOOGLE_PLACES_API_KEY is set (never committed).
  */
 export const GOOGLE_PLACES = {
-  AUTOCOMPLETE: 'https://maps.googleapis.com/maps/api/place/autocomplete/json',
-  DETAILS: 'https://maps.googleapis.com/maps/api/place/details/json',
+  /** Places API (New): POST, key in the X-Goog-Api-Key header. */
+  AUTOCOMPLETE: 'https://places.googleapis.com/v1/places:autocomplete',
+  /** Places API (New): GET `${DETAILS}/{placeId}` with an X-Goog-FieldMask header. */
+  DETAILS: 'https://places.googleapis.com/v1/places',
   /** Reverse geocode for "Use my current location". */
   GEOCODE: 'https://maps.googleapis.com/maps/api/geocode/json',
 } as const;
