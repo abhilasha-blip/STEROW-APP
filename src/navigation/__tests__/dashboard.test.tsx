@@ -200,8 +200,8 @@ describe('Dashboard', () => {
       expect(screen.getByTestId('promo-basic-service')).toBeTruthy();
       expect(screen.getByTestId('promo-bar-2')).toBeTruthy();
       await fireEvent.press(screen.getByTestId('promo-refer-earn'));
-      const soon = await screen.findByTestId('coming-soon');
-      expect(within(soon).getByText(strings.drawer.referFriend)).toBeTruthy();
+      const refer = await screen.findByTestId('refer-friend');
+      expect(within(refer).getByText(strings.referFriend.title)).toBeTruthy();
       await fireEvent.press(screen.getByTestId('light-screen-back'));
       await fireEvent.press(await screen.findByTestId('promo-advanced-service'));
       expect(await screen.findByTestId('book-vehicle')).toBeTruthy();

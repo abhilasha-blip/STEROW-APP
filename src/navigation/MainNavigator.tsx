@@ -82,6 +82,7 @@ function HomeStack() {
       <Home.Screen name="BookingSuccess" component={screens.BookingSuccess} options={NO_SWIPE_BACK} />
       <Home.Screen name="MyBookings" component={screens.MyBookings} />
       <Home.Screen name="BookingDetail" component={screens.BookingDetail} />
+      <Home.Screen name="ReferFriend" component={screens.ReferFriend} />
     </Home.Navigator>
   );
 }

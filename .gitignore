@@ -81,3 +81,6 @@ yarn-error.log
 # HAR captures may contain tokens / phone numbers
 *.har
 docs/api/*.har
+
+# Design source illustrations (optimised copies live in src/assets/images/loyalty)
+design/new-screens/illustrations/

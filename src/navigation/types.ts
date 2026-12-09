@@ -58,6 +58,8 @@ export type HomeStackParamList = {
   MyBookings: undefined;
   /** One booking (/bookings/:id on the web). */
   BookingDetail: { id: string };
+  /** Refer a Friend (drawer row, dashboard "Refer & Earn" slide). */
+  ReferFriend: undefined;
 };
 
 /** Book a Service steps (design/book-service step1–4.1). */

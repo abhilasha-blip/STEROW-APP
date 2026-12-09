@@ -8,7 +8,7 @@
 export type PromoAction =
   /** The Book Service tile's entry (no params: the route has no preselection). */
   | 'bookService'
-  /** The drawer's "Refer a Friend" row (Coming Soon until a referral screen exists). */
+  /** Refer a Friend (the same screen as the drawer's "Refer a Friend" row). */
   | 'refer';
 
 export type PromoIcon = 'calendarCheck' | 'gift';

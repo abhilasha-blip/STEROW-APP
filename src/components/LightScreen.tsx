@@ -20,6 +20,8 @@ export type LightScreenProps = PropsWithChildren<{
   /** The screen sits above the bottom tabs: no extra bottom safe-area padding. */
   aboveTabs?: boolean;
   scroll?: boolean;
+  /** Side padding of the header, content and footer (default 24). */
+  paddingH?: number;
   testID?: string;
 }>;
 
@@ -36,6 +38,7 @@ export default function LightScreen({
   scrollRef,
   aboveTabs = false,
   scroll = true,
+  paddingH,
   testID,
   children,
 }: LightScreenProps) {
@@ -44,9 +47,10 @@ export default function LightScreen({
   const styles = useThemedStyles(makeStyles);
   // Dark status bar text on the light background while this screen is focused (tab screens stay mounted).
   useFocusEffect(useCallback(() => StatusBar.setBarStyle('dark-content', true), []));
+  const side = paddingH === undefined ? undefined : { paddingHorizontal: paddingH };
   return (
     <View testID={testID} style={[styles.root, { paddingTop: insets.top + 16 }]}>
-      <View style={styles.header}>
+      <View style={[styles.header, side]}>
         {onBack && (
           <Pressable
             testID="light-screen-back"
@@ -70,16 +74,16 @@ export default function LightScreen({
           <ScrollView
             ref={scrollRef}
             style={styles.flex}
-            contentContainerStyle={styles.content}
+            contentContainerStyle={[styles.content, side]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
             {children}
           </ScrollView>
         ) : (
-          <View style={[styles.flex, styles.content]}>{children}</View>
+          <View style={[styles.flex, styles.content, side]}>{children}</View>
         )}
-        {footer && <View style={[styles.footer, !aboveTabs && { paddingBottom: Math.max(insets.bottom, 16) }]}>{footer}</View>}
+        {footer && <View style={[styles.footer, side, !aboveTabs && { paddingBottom: Math.max(insets.bottom, 16) }]}>{footer}</View>}
       </KeyboardAvoidingView>
     </View>
   );

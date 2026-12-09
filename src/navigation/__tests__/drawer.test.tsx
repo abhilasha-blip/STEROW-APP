@@ -53,6 +53,13 @@ describe('Side drawer', () => {
     expect(within(soon).getByText(t.faqs)).toBeTruthy();
   });
 
+  it('"Refer a Friend" opens the Refer a Friend screen (tabs stay)', async () => {
+    await openDrawer();
+    await fireEvent.press(screen.getByTestId('drawer-refer'));
+    expect(await screen.findByTestId('refer-friend')).toBeTruthy();
+    expect(screen.getByTestId('tab-HomeTab')).toBeTruthy();
+  });
+
   it('close (X) closes it; Logout signs out', async () => {
     await openDrawer();
     await fireEvent.press(screen.getByTestId('drawer-close'));

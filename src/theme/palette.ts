@@ -99,6 +99,15 @@ export const palette = {
   green800: '#127235',
   red700: '#C62828',
 
+  // Refer a Friend, My Rewards, Service Dealers, Dealers Details (design/new-screens, 2026-12-09).
+  /** Accent text on a violet tint (avatar initials, "Authorised"): >= 4.5:1 where violet500 isn't. */
+  violet600: mix(brandViolet, black, 0.2),
+  /** Rating stars. */
+  yellow400: '#FFCC00',
+  /** My Rewards summary card: light lavender gradient (start → end). */
+  lavender100: '#EFEAFF',
+  lavender200: '#DCD1FF',
+
   // Book a Service (design/book-service, 2026-11-24).
   /** Screen / card subtitles ("Select the vehicle you want to service"), upcoming step labels. */
   grey500: '#8F9098',

@@ -389,6 +389,103 @@ export const colors = {
     successHaloInner: alpha(palette.violet500, 0.16),
     success: palette.violet500,
   },
+  /**
+   * Refer a Friend, My Rewards, Service Dealers, Dealers Details (design/new-screens). Text on a tint
+   * uses the darker AA shade (>= 4.5:1, tested); the bright shade is for icons and dots.
+   */
+  loyalty: {
+    background: palette.mist50,
+    card: palette.white,
+    cardBorder: alpha(palette.black, 0.06),
+    shadow: palette.black,
+    title: palette.indigo950,
+    heading: palette.brown900,
+    text: palette.ink900,
+    muted: palette.slate400,
+    grey: palette.grey550,
+    accent: palette.violet500,
+    hairline: palette.mist100,
+    track: palette.mist150,
+    /** Round header buttons (bell, share, heart, locate). */
+    headerButton: palette.mist100,
+    headerButtonBorder: alpha(palette.black, 0.06),
+    headerIcon: palette.indigo950,
+    /** Search field + filter button. */
+    search: palette.mist100,
+    searchOnWhite: palette.white,
+    searchIcon: palette.slate400,
+    filterButton: palette.mist150,
+    filterBadge: palette.violet500,
+    filterBadgeText: palette.white,
+    /** Count chips next to section titles (green tint). */
+    countChip: alpha(palette.green500, 0.16),
+    countChipText: palette.green800,
+    /** Initial avatars (lavender circle, accent letter). */
+    avatar: alpha(palette.violet500, 0.16),
+    avatarText: palette.violet600,
+    /** Status chips: Joined (green), Invited (orange). */
+    joined: palette.green500,
+    joinedBg: alpha(palette.green500, 0.14),
+    joinedText: palette.green800,
+    invited: palette.orange400,
+    invitedBg: alpha(palette.orange400, 0.14),
+    invitedText: palette.orange800,
+    /** Referral code box. */
+    codeBorder: palette.violet500,
+    codeBg: alpha(palette.violet500, 0.04),
+    outlineBorder: palette.mist100,
+    /** My Rewards. */
+    summaryStart: palette.lavender100,
+    summaryEnd: palette.lavender200,
+    summaryBorder: alpha(palette.violet500, 0.3),
+    giftCircle: palette.mist100,
+    earned: palette.green800,
+    spent: palette.red700,
+    /** Dealer chips: tint + text / icon. */
+    chipAuthorised: alpha(palette.violet500, 0.14),
+    chipAuthorisedText: palette.violet600,
+    chipCertified: alpha(palette.green500, 0.16),
+    chipCertifiedText: palette.green800,
+    chipNeutral: alpha(palette.slate400, 0.18),
+    chipNeutralText: palette.grey550,
+    chipRating: alpha(palette.orange400, 0.14),
+    chipRatingText: palette.orange800,
+    chipOffer: alpha(palette.yellow400, 0.22),
+    chipOfferText: palette.ink900,
+    chipBorder: alpha(palette.black, 0.04),
+    star: palette.orange400,
+    starEmpty: palette.mist150,
+    /** Sort chips. */
+    sortChip: palette.white,
+    sortChipBorder: palette.mist100,
+    sortChipText: palette.slate400,
+    sortChipActive: palette.indigo950,
+    sortChipActiveText: palette.white,
+    selectedBorder: palette.violet500,
+    /** Dark banner card, its photo scrim and the lime link. */
+    banner: palette.ink900,
+    bannerScrim: alpha(palette.ink900, 0.55),
+    bannerText: palette.white,
+    bannerLink: palette.lime400,
+    /** Carousel segments. */
+    dotActive: palette.lime400,
+    dotTrack: palette.mist150,
+    /** Map preview + pin. */
+    map: palette.mist150,
+    mapPin: palette.violet500,
+    mapPinHalo: alpha(palette.violet500, 0.3),
+    open: palette.green800,
+    closed: palette.red700,
+    /** Gallery "+N" tile. */
+    galleryMore: alpha(palette.ink900, 0.6),
+    galleryMoreText: palette.white,
+    /** Rating bars. */
+    barFill: palette.violet500,
+    barTrack: palette.mist150,
+    /** Skeleton blocks. */
+    skeleton: palette.mist150,
+    errorText: palette.red600,
+  },
   statusBar: 'light-content',
 } as const;
 

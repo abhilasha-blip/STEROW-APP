@@ -48,7 +48,7 @@ export const DRAWER_ROWS: Row[] = [
   { key: 'share', label: t.shareAccess, icon: ShareAccess, screen: 'ShareAccess' },
   { key: 'find', label: t.findMyVehicles, icon: FindVehicle },
   { key: 'rewards', label: t.myRewards, icon: Gift },
-  { key: 'refer', label: t.referFriend, icon: Refer },
+  { key: 'refer', label: t.referFriend, icon: Refer, screen: 'ReferFriend' },
   { key: 'feedback', label: t.feedback, icon: Feedback },
   { key: 'faqs', label: t.faqs, icon: Faq },
   { key: 'help', label: t.help, icon: Headset },

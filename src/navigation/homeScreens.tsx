@@ -7,6 +7,7 @@ import DrivingLicenceEditScreen from '@/screens/app/profile/DrivingLicenceEditSc
 import MyProfileScreen from '@/screens/app/profile/MyProfileScreen';
 import ShareAccessScreen from '@/screens/app/share/ShareAccessScreen';
 import MyVehiclesScreen from '@/screens/app/vehicles/MyVehiclesScreen';
+import ReferFriendScreen from '@/features/referral/ReferFriendScreen';
 import BookingSuccessScreen from '@/screens/bookService/BookingSuccessScreen';
 import type { HomeStackParamList, HomeStackScreenProps } from './types';
 
@@ -25,5 +26,6 @@ export function homeScreens(): Screens {
     BookingSuccess: BookingSuccessScreen,
     MyBookings: MyBookingsScreen,
     BookingDetail: BookingDetailScreen,
+    ReferFriend: ReferFriendScreen,
   };
 }

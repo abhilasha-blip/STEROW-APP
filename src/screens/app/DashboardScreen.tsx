@@ -162,8 +162,8 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
   const promos = React.useMemo(() => visiblePromos(DASHBOARD_PROMOS, { canBookService }), [canBookService]);
   const onPromo = React.useCallback(
     (promo: DashboardPromo) =>
-      promo.action === 'bookService' ? navigation.navigate('BookService') : comingSoon(strings.drawer.referFriend),
-    [navigation, comingSoon],
+      promo.action === 'bookService' ? navigation.navigate('BookService') : navigation.navigate('ReferFriend'),
+    [navigation],
   );
   const onRefresh = React.useCallback(async () => {
     setRefreshing(true);

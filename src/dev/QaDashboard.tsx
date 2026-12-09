@@ -27,6 +27,7 @@ import { useAuthStore } from '@/store/auth.store';
 import type { WizardValues } from '@/store/bookingWizardStore';
 import { QA_BOOKABLE, QA_CENTRES_WITH_COORDS, QA_DETAIL, qaSlot, seedBooking } from './QaBooking';
 import { QA_CATALOG } from './QaOnboarding';
+import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, seedReferral } from './QaLoyalty';
 import { createNavigationTheme, useTheme } from '@/theme';
 
 const UID = 'qa-user';
@@ -109,6 +110,11 @@ type Scenario = {
   /** My Documents rows (default: DOCS). */
   docs?: MyDocument[];
   drawer?: boolean;
+  /** Opens this tab instead of a Home-stack screen (Rewards, Dealers). */
+  tab?: 'RewardsTab' | 'DealersTab';
+  tabParams?: object;
+  /** Seeds the loyalty / dealer adapters (src/dev/QaLoyalty). */
+  loyalty?: (uid: string) => void;
 };
 
 /**
@@ -175,6 +181,10 @@ export const QA_DASHBOARD_SCENARIOS: Record<string, Scenario> = {
   'upload-documents-locked': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'UploadDocuments', params: { vehicleId: 'v1' }, docs: LOCKED_DOCS },
   'upload-documents-expired': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'UploadDocuments', params: { vehicleId: 'v1' }, docs: EXPIRED_DOCS },
   ...BOOK_SERVICE_SCENARIOS,
+  // Refer a Friend, My Rewards, Service Dealers, Dealers Details (src/dev/QaLoyalty).
+  'refer-friend': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'ReferFriend', loyalty: uid => seedReferral(uid) },
+  'refer-friend-long': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'ReferFriend', loyalty: uid => seedReferral(uid, QA_REFERRAL_LONG) },
+  'refer-friend-empty': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'ReferFriend', loyalty: uid => seedReferral(uid, QA_REFERRAL_EMPTY) },
 };
 
 export function getQaDashboardScenarioName(): string | null {
@@ -217,6 +227,7 @@ function seed(s: Scenario) {
   queryClient.setQueryDefaults(queryKeys.vehicleCatalog(), fresh);
   queryClient.setQueryData(queryKeys.vehicleCatalog(), QA_CATALOG);
   qaSeeders.forEach(f => f(UID, s));
+  s.loyalty?.(UID);
   if (s.booking) {
     seedBooking(UID, s.booking());
   }
@@ -239,6 +250,9 @@ export default function QaDashboard({ name }: { name: string }) {
     const t = setTimeout(() => {
       if (scenario.drawer) {
         navRef.dispatch(DrawerActions.openDrawer());
+      } else if (scenario.tab) {
+        // @ts-expect-error nested navigate from the root ref (dev only)
+        navRef.navigate('Tabs', { screen: scenario.tab, params: scenario.tabParams });
       } else if (scenario.screen) {
         // @ts-expect-error nested navigate from the root ref (dev only)
         navRef.navigate('Tabs', { screen: 'HomeTab', params: { screen: scenario.screen, params: scenario.params } });
