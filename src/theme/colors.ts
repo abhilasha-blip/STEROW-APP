@@ -465,6 +465,7 @@ export const colors = {
     /** Dark banner card, its photo scrim and the lime link. */
     banner: palette.ink900,
     bannerScrim: alpha(palette.ink900, 0.55),
+    bannerFade: alpha(palette.ink900, 0),
     bannerText: palette.white,
     bannerLink: palette.lime400,
     /** Carousel segments. */

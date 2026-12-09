@@ -27,7 +27,7 @@ import { useAuthStore } from '@/store/auth.store';
 import type { WizardValues } from '@/store/bookingWizardStore';
 import { QA_BOOKABLE, QA_CENTRES_WITH_COORDS, QA_DETAIL, qaSlot, seedBooking } from './QaBooking';
 import { QA_CATALOG } from './QaOnboarding';
-import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, QA_REWARDS_EMPTY, QA_REWARDS_LONG, seedReferral, seedRewards } from './QaLoyalty';
+import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, QA_DEALERS_LONG, QA_DEALER_EXTRAS_LONG, QA_REWARDS_EMPTY, QA_REWARDS_LONG, seedDealers, seedReferral, seedRewards } from './QaLoyalty';
 import { createNavigationTheme, useTheme } from '@/theme';
 
 const UID = 'qa-user';
@@ -188,6 +188,9 @@ export const QA_DASHBOARD_SCENARIOS: Record<string, Scenario> = {
   'my-rewards': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'RewardsTab', loyalty: uid => seedRewards(uid) },
   'my-rewards-long': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'RewardsTab', loyalty: uid => seedRewards(uid, QA_REWARDS_LONG) },
   'my-rewards-empty': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'RewardsTab', loyalty: uid => seedRewards(uid, QA_REWARDS_EMPTY) },
+  'service-dealers': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'DealersTab', loyalty: () => seedDealers() },
+  'service-dealers-long': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'DealersTab', loyalty: () => seedDealers({ centres: QA_DEALERS_LONG, extras: QA_DEALER_EXTRAS_LONG }) },
+  'service-dealers-plain': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'DealersTab', loyalty: () => seedDealers({ extras: {}, banners: [] }) },
 };
 
 export function getQaDashboardScenarioName(): string | null {

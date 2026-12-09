@@ -168,8 +168,12 @@ describe('Dashboard', () => {
     const soon = await screen.findByTestId('coming-soon');
     expect(within(soon).getByText(t.tiles.challans)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('light-screen-back'));
+    await fireEvent.press(screen.getByTestId('tab-ServicesTab'));
+    expect(await screen.findAllByText(strings.tabs.services)).toHaveLength(2); // tab label + screen title
+    expect(screen.getByTestId('tab-ServicesTab').props.accessibilityState).toMatchObject({ selected: true });
+    // Dealers is built: Service Dealers (tab bar unchanged).
     await fireEvent.press(screen.getByTestId('tab-DealersTab'));
-    expect(await screen.findAllByText(strings.tabs.dealers)).toHaveLength(2); // tab label + screen title
+    expect(await screen.findByTestId('service-dealers')).toBeTruthy();
     expect(screen.getByTestId('tab-DealersTab').props.accessibilityState).toMatchObject({ selected: true });
     await fireEvent.press(screen.getByTestId('tab-HomeTab'));
     expect(screen.getByTestId('tab-HomeTab').props.accessibilityState).toMatchObject({ selected: true });

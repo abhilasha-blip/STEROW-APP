@@ -70,12 +70,19 @@ export type BookServiceStackParamList = {
   BookSlot: undefined;
 };
 
+/** The Dealers tab's stack: Service Dealers → Dealers Details (tabs stay visible). */
+export type DealersStackParamList = {
+  DealersList: undefined;
+  /** One service centre (booking_centers branch_id). */
+  DealerDetails: { branchId: string };
+};
+
 /** Bottom tabs (Home, Rewards = My Rewards, Dealers, and two "Coming soon" tabs). */
 export type TabParamList = {
   HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
   ServicesTab: undefined;
   RewardsTab: undefined;
-  DealersTab: undefined;
+  DealersTab: NavigatorScreenParams<DealersStackParamList> | undefined;
   HelpTab: undefined;
 };
 
@@ -124,6 +131,11 @@ export type TabScreenProps<T extends keyof TabParamList> = CompositeScreenProps<
 export type HomeStackScreenProps<T extends keyof HomeStackParamList> = CompositeScreenProps<
   NativeStackScreenProps<HomeStackParamList, T>,
   TabScreenProps<keyof TabParamList>
+>;
+
+export type DealersStackScreenProps<T extends keyof DealersStackParamList> = CompositeScreenProps<
+  NativeStackScreenProps<DealersStackParamList, T>,
+  TabScreenProps<'DealersTab'>
 >;
 
 export type BookServiceStackScreenProps<T extends keyof BookServiceStackParamList> = CompositeScreenProps<

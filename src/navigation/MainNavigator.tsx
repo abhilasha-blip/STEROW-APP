@@ -7,10 +7,12 @@ import ComingSoonScreen from '@/screens/common/ComingSoonScreen';
 import BookServiceNavigator from '@/screens/bookService/BookServiceNavigator';
 import AddVehicleScreen from '@/screens/vehicles/AddVehicleScreen';
 import MyRewardsScreen from '@/features/rewards/MyRewardsScreen';
+import ServiceDealersScreen from '@/features/dealers/ServiceDealersScreen';
 import { useTheme } from '@/theme';
 import DrawerContent from './DrawerContent';
 import TabBar, { TABS } from './TabBar';
 import type {
+  DealersStackParamList,
   DrawerParamList,
   DrawerParamScreenProps,
   HomeStackParamList,
@@ -30,6 +32,7 @@ import { isInBookingFlow } from './bookingFlow';
 const Drawer = createDrawerNavigator<DrawerParamList>();
 const Tabs = createBottomTabNavigator<TabParamList>();
 const Home = createNativeStackNavigator<HomeStackParamList>();
+const Dealers = createNativeStackNavigator<DealersStackParamList>();
 
 function ComingSoonRoute({ navigation, route }: HomeStackScreenProps<'ComingSoon'>) {
   return <ComingSoonScreen title={route.params.title} onBack={() => navigation.goBack()} />;
@@ -93,8 +96,19 @@ const comingSoonTab = (name: Exclude<keyof TabParamList, 'HomeTab'>) =>
     return <ComingSoonScreen title={TABS[name].label} />;
   };
 const ServicesTab = comingSoonTab('ServicesTab');
-const DealersTab = comingSoonTab('DealersTab');
 const HelpTab = comingSoonTab('HelpTab');
+
+/** The Dealers tab: Service Dealers → Dealers Details. The tab bar stays (no change to when it shows). */
+function DealersStack() {
+  const { colors } = useTheme();
+  return (
+    <Dealers.Navigator
+      screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: colors.loyalty.background } }}
+    >
+      <Dealers.Screen name="DealersList" component={ServiceDealersScreen} />
+    </Dealers.Navigator>
+  );
+}
 
 const NO_SWIPE_BACK = { gestureEnabled: false, fullScreenGestureEnabled: false } as const;
 
@@ -123,7 +137,7 @@ function TabsNavigator({ navigation }: DrawerParamScreenProps<'Tabs'>) {
       <Tabs.Screen name="HomeTab" component={HomeStack} options={inBooking ? HIDDEN_TAB_BAR : undefined} />
       <Tabs.Screen name="ServicesTab" component={ServicesTab} />
       <Tabs.Screen name="RewardsTab" component={MyRewardsScreen} />
-      <Tabs.Screen name="DealersTab" component={DealersTab} />
+      <Tabs.Screen name="DealersTab" component={DealersStack} />
       <Tabs.Screen name="HelpTab" component={HelpTab} />
     </Tabs.Navigator>
   );
