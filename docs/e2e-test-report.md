@@ -686,6 +686,7 @@ Jest, full suite after the changes: 88 suites, 940 tests, 939 passed. The one fa
 After the 2026-12-10 naming / no-access change: 941 tests, 939 passed. The 2 failures were
 `documentAutofill` (known, G-16) and `ServiceDealersScreen` "loading skeleton; error with retry". That one also
 failed once when run alone, then passed 3 runs in a row, so it's a new intermittent test, unrelated to this change.
+**Root cause and fix (ISS-23):** see §9.2.
 
 ### 9.2 New issues
 
@@ -742,8 +743,8 @@ showed "TurboModuleRegistry.getEnforcing(...): 'RNCClipboard' could not be found
 The dashboard tile, no-vehicle task row and bottom tab say "Services". But the screen they open is titled
 "My Bookings" (also inside the Services tab, which shows a back arrow that returns Home). The drawer has
 "My Services" (opens Book a Service) and "My Bookings" (this list), and no "Service History" row.
-**Decision and fix:** the screen title in the Services tab is "Services" (from the tile / drawer it stays
-"My Bookings"); drawer "My Bookings" → "Services", "My Services" → "Book a Service". Routes unchanged.
+**Decision and fix:** one name. The list is titled "Services" wherever it opens (dashboard tile, drawer row,
+Services tab); drawer "My Bookings" → "Services", "My Services" → "Book a Service". Routes unchanged.
 
 #### ISS-21 · Demo backend: the fixed test OTP is disabled (Medium) · blocks live checks
 
@@ -756,6 +757,19 @@ The tile, task row and drawer row hide when `my_permissions` denies My Bookings 
 tab bar was kept unchanged as asked, so the tab still opens the list, and the backend's RLS decides what it returns.
 **Fix:** the tab stays; without that permission it shows "You don't have permission to do this." (the app's
 existing text, `strings.errors.notAllowed`), titled "Services", with no list, no request and no buttons.
+
+#### ISS-23 · Service Dealers test "loading skeleton; error with retry" failed under CPU load (Low, test) · FIXED
+
+- **Reproduced:** 1 failure in 8 runs of the file with 4 CPU-bound processes in parallel: `Unable to find an
+  element with testID: dealers-loading` at `ServiceDealersScreen.test.tsx:139`. Idle: 10/10 passed.
+- **Cause (test, not app):** the mocked `catalogService.centres` rejected immediately, so the loading state lasted
+  one React Query notify tick (`setTimeout(0)`, `notifyManager` default scheduler). Under load that timer fired
+  inside `await renderScreen(...)`, the error was already on screen, and the synchronous skeleton assertion
+  missed it. Checked and ruled out: the banner auto-advance (`AutoCarousel` cancels its animation on cleanup), the
+  "Loading more" footer (client paging over seeded data, no timers), and the count-up / rating animations (not
+  asserted in this test).
+- **Fix:** the first read stays pending until the skeleton has been asserted, then rejects inside `act`.
+  No retries and no longer timeouts. **Result: 10/10 runs of the file passed under the same CPU load.**
 
 ### 9.3 Profile % (bug A): what can and can't be said
 
@@ -779,7 +793,7 @@ copy so the user sees what is missing (not applied):
 | M-9.1 | Sign In: type a 10-digit number fast, delete, retype | No lag or dropped digits; Send OTP enables at 10 digits |
 | M-9.2 | Sign in with your account → My Profile → Contact Edit → enter email → Save → back → My Profile | Email shown, % up by 17. If "Your email wasn't saved" appears instead, run the §9.2 SQL |
 | M-9.3 | Same as M-9.2 from onboarding 1/3 (dashboard "Complete" → Next) | Same |
-| M-9.4 | Tap the Services tab → search, change Status → open a booking → back | Same list and detail as the dashboard tile; tab bar stays; back returns to the list |
+| M-9.4 | Tap the Services tab → search, change Status → open a booking → back; repeat from the Services tile and the drawer's Services row | Same list (titled "Services" in all three) and same detail; tab bar stays; back returns to the list |
 | M-9.5 | Start Book a Service from the dashboard | Tab bar hidden in the flow, back on leaving (unchanged) |
 | M-9.6 | VoiceOver on the Services tile, the no-vehicle task row and the drawer | Reads "Services, N Records" / "Services. View your vehicle services" / "Services", "Book a Service" |
 | M-9.7 | Account without My Bookings view → Services tab | "You don't have permission to do this.", no list, no buttons; tab bar unchanged |

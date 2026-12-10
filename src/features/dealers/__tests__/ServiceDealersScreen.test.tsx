@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { strings } from '@/constants/strings';
 import { QA_DEALERS, QA_DEALERS_LONG, QA_DEALER_EXTRAS_LONG, seedDealers } from '@/dev/QaLoyalty';
 import { loyaltyKeys } from '@/features/common/queryKeys';
@@ -134,9 +134,17 @@ describe('Service Dealers', () => {
 
   it('loading skeleton; error with retry', async () => {
     noRetry(queryKeys.bookingCentres());
-    const read = jest.spyOn(catalogService, 'centres').mockRejectedValueOnce(new Error('boom')).mockResolvedValue(QA_DEALERS.slice(0, 2));
+    // The first read stays pending until the skeleton has been seen, then fails. (An immediate rejection
+    // made "loading" last one setTimeout(0) tick, React Query's notify scheduler, so under CPU load the
+    // error could already be on screen when the skeleton was asserted.)
+    let fail: (e: Error) => void = () => undefined;
+    const read = jest
+      .spyOn(catalogService, 'centres')
+      .mockImplementationOnce(() => new Promise<never>((_, reject) => (fail = reject)))
+      .mockResolvedValue(QA_DEALERS.slice(0, 2));
     await renderScreen(ServiceDealersScreen);
     expect(screen.getByTestId('dealers-loading')).toBeTruthy();
+    await act(async () => fail(new Error('boom')));
     await fireEvent.press(await screen.findByTestId('dealers-error-retry'));
     await waitFor(() => expect(listData()).toHaveLength(2));
     expect(read).toHaveBeenCalledTimes(2);
