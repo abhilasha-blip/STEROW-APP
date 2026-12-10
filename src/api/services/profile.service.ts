@@ -28,7 +28,15 @@ export type Profile = {
   avatarPath: string | null;
 };
 
-const UpdatedRows = z.array(z.object({ id: z.string() }));
+/** The PATCH reads back what it wrote (RETURNING), so a value the backend didn't keep is caught. */
+const UpdatedRows = z.array(
+  z.object({
+    id: z.string(),
+    full_name: z.string().nullable().optional(),
+    email: z.string().nullable().optional(),
+    avatar_url: z.string().nullable().optional(),
+  }),
+);
 
 export async function fetchProfile(uid: string): Promise<Profile> {
   const res = unwrap(
@@ -45,8 +53,9 @@ export async function fetchProfile(uid: string): Promise<Profile> {
 
 /**
  * PATCH user_details: only the fields given (full_name, email, avatar_url; there is no DOB column).
- * The email is stored on the profile only: sign-in stays the phone number. A PATCH that matches no row
- * (RLS) is an error, not a silent success.
+ * The email is stored on the profile only: sign-in stays the phone number. Never a silent success:
+ * a PATCH that matches no row (RLS) is NOT_UPDATED; a row that comes back without the value written
+ * (the backend accepted the request but kept / rewrote the column) is EMAIL_NOT_SAVED / PROFILE_NOT_SAVED.
  */
 export async function updateProfile(
   uid: string,
@@ -65,9 +74,19 @@ export async function updateProfile(
   if (!Object.keys(body).length) {
     return;
   }
-  const res = unwrap(await getSupabase().from(REST.USER_DETAILS).update(body).eq('id', uid).select('id'));
-  if (!parseOrThrow(UpdatedRows, res.data, 'user_details update').length) {
+  const res = unwrap(
+    await getSupabase().from(REST.USER_DETAILS).update(body).eq('id', uid).select('id,full_name,email,avatar_url'),
+  );
+  const row = parseOrThrow(UpdatedRows, res.data, 'user_details update')[0];
+  if (!row) {
     throw new ApiError({ kind: 'server', code: 'NOT_UPDATED', message: 'Profile not updated', status: 403 });
+  }
+  const kept = (col: 'full_name' | 'email' | 'avatar_url') => !(col in body) || (row[col] ?? null) === body[col];
+  if (!kept('email')) {
+    throw new ApiError({ kind: 'server', code: 'EMAIL_NOT_SAVED', message: 'user_details.email not kept by the backend' });
+  }
+  if (!kept('full_name') || !kept('avatar_url')) {
+    throw new ApiError({ kind: 'server', code: 'PROFILE_NOT_SAVED', message: 'user_details change not kept by the backend' });
   }
 }
 

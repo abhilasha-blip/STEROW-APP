@@ -96,7 +96,10 @@ const CODES: Readonly<Record<string, Omit<UserError, 'kind'>>> = {
   SESSION_MISSING: { userMessage: e.sessionExpired, action: 'GO_SIGN_IN' },
   UNSUPPORTED_FILE: { userMessage: e.unsupportedFile },
   FILE_UNREADABLE: { userMessage: e.fileUnreadable },
-  NOT_UPDATED: { userMessage: e.notAllowed },
+  /** user_details PATCH matched no row (RLS) / came back without the value written (profile.service). */
+  NOT_UPDATED: { userMessage: e.profileNotSaved },
+  EMAIL_NOT_SAVED: { userMessage: e.emailNotSaved },
+  PROFILE_NOT_SAVED: { userMessage: e.profileNotSaved },
   VEHICLE_NUMBER_TAKEN: { userMessage: e.vehicleNumberTaken },
   DOCUMENT_FIELD_REQUIRED: { userMessage: e.documentFieldRequired },
 };

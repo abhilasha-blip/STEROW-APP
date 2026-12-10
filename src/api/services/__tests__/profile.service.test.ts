@@ -108,7 +108,23 @@ describe('profile.service (C1)', () => {
     server.use(http.patch(urls.userDetails, () => HttpResponse.json([])));
     const error = await updateProfile(UID, { fullName: 'X' }).catch(e => e);
     expect(error).toMatchObject({ code: 'NOT_UPDATED' });
-    expect(toUserError(error).userMessage).toBe(strings.errors.notAllowed);
+    expect(toUserError(error).userMessage).toBe(strings.errors.profileNotSaved);
+  });
+
+  it('a PATCH whose returned row lacks the email written (backend kept the old one) is EMAIL_NOT_SAVED', async () => {
+    server.use(
+      http.patch(urls.userDetails, () => HttpResponse.json([{ id: UID, full_name: 'Test User', email: '9999999999@phone.local' }])),
+    );
+    const error = await updateProfile(UID, { email: 'ravi@example.com' }).catch(e => e);
+    expect(error).toMatchObject({ code: 'EMAIL_NOT_SAVED' });
+    expect(toUserError(error).userMessage).toBe(strings.errors.emailNotSaved);
+  });
+
+  it('a name / photo the backend did not keep is PROFILE_NOT_SAVED; columns not sent are not compared', async () => {
+    server.use(http.patch(urls.userDetails, () => HttpResponse.json([{ id: UID, full_name: 'Old', email: null, avatar_url: null }])));
+    await expect(updateProfile(UID, { fullName: 'New' })).rejects.toMatchObject({ code: 'PROFILE_NOT_SAVED' });
+    await expect(updateProfile(UID, { avatarPath: `${UID}/1-a.png` })).rejects.toMatchObject({ code: 'PROFILE_NOT_SAVED' });
+    await expect(updateProfile(UID, { avatarPath: null })).resolves.toBeUndefined();
   });
 
   it('uploadAvatar → avatars/<uid>/<timestamp>-<name>; avatarUrl signs it', async () => {

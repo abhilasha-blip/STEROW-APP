@@ -108,10 +108,13 @@ export const handlers = [
     await log(request);
     return HttpResponse.json(permissionsRows);
   }),
-  // PATCH user_details?id=eq.<uid>&select=id → the updated rows.
+  // PATCH user_details?id=eq.<uid>&select=id,full_name,email,avatar_url → the updated rows (RETURNING:
+  // the row with the values written). The GET is not changed (tests that need that use server.use).
   http.patch(urls.userDetails, async ({ request }) => {
     await log(request);
-    return HttpResponse.json([{ id: userDetailsRow.id }]);
+    const body = (await request.clone().json()) as Record<string, unknown>;
+    const row = { ...userDetailsRow, ...userDetailsOverrides, ...body };
+    return HttpResponse.json([{ id: row.id, full_name: row.full_name, email: row.email, avatar_url: row.avatar_url }]);
   }),
   // Post-login routing (select=id, limit 1) and onboarding 2/3 (select=*, maybeSingle).
   http.get(urls.drivingLicenses, async ({ request }) => {

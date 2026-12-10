@@ -93,7 +93,7 @@ describe('1/3 My Profile with the API', () => {
     await completeProfile();
     server.use(http.patch(urls.userDetails, () => HttpResponse.json([])));
     await fireEvent.press(screen.getByTestId('profile-next'));
-    expect(await screen.findByText(strings.errors.notAllowed)).toBeTruthy();
+    expect(await screen.findByText(strings.errors.profileNotSaved)).toBeTruthy();
     expect(screen.getByTestId('onboarding-profile')).toBeTruthy();
     server.resetHandlers();
     requestLog.length = 0;

@@ -934,6 +934,9 @@ export const strings = {
     fileTooLarge: 'File must be 10 MB or smaller',
     fileUnreadable: 'Could not read the file. Please pick it again.',
     notAllowed: "You don't have permission to do this.",
+    /** My Profile / onboarding 1/3: the backend refused or didn't keep the change (never shown as "Saved"). */
+    profileNotSaved: "Your profile wasn't saved. Please try again.",
+    emailNotSaved: "Your email wasn't saved. Please try again, or contact support if it keeps happening.",
     /** Backend soft-delete bug: a deleted DL row blocks every new save (see API_PLAN §9.6 O6). */
     dlDeletedBlocked: "Your earlier licence was removed and can't be replaced yet. Please contact support.",
     dlUploadFailed: "We couldn't upload your licence file. Please try again.",
