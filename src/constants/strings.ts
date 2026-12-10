@@ -467,6 +467,8 @@ export const strings = {
     loadMore: 'Load more',
     open: 'Open',
     detailTitle: (bookingNo: string) => `Booking ${bookingNo}`,
+    /** Booking detail before the booking has loaded (or when it couldn't be): never the list's "Services". */
+    detailLoadingTitle: 'Booking',
     vehicle: 'Vehicle',
     centre: 'Service center',
     slot: 'Slot',

@@ -50,7 +50,7 @@ export default function BookingDetailScreen({ navigation, route }: BookingsScree
   };
 
   return (
-    <LightScreen testID="booking-detail" title={b ? t.detailTitle(b.bookingNo) : t.title} onBack={() => navigation.goBack()} aboveTabs>
+    <LightScreen testID="booking-detail" title={b ? t.detailTitle(b.bookingNo) : t.detailLoadingTitle} onBack={() => navigation.goBack()} aboveTabs>
       {q.isLoading ? (
         <ActivityIndicator color={colors.input.lightSpinner} style={styles.state} />
       ) : !b ? (

@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { bookingService } from '@/services/bookingService';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { strings } from '@/constants/strings';
 import { BOOKINGS_SEARCH_MAX_PAGES } from '@/constants/bookingEnums';
@@ -338,5 +339,26 @@ describe('Services tab (the same My Bookings)', () => {
     expect(screen.getByTestId('tab-bar')).toBeTruthy();
     await fireEvent.press(within(detail).getByTestId('light-screen-back'));
     expect(await screen.findByTestId(`booking-${BOOKING_ID}`)).toBeTruthy();
+  });
+});
+
+describe('Booking detail title', () => {
+  it('"Booking" while the booking loads, then "Booking <number>"; never the list\'s "Services"', async () => {
+    bookingBackend.bookings = [row(0)];
+    bookingBackend.labels = [label(0)];
+    const real = bookingService.bookingDetail;
+    let release: () => void = () => undefined;
+    // The detail read stays pending until the loading title has been checked.
+    jest.spyOn(bookingService, 'bookingDetail').mockImplementationOnce(
+      id => new Promise(resolve => (release = () => resolve(real(id)))),
+    );
+    await openMyBookings();
+    await fireEvent.press(await screen.findByTestId(`booking-${BOOKING_ID}`));
+    const header = () => within(screen.getByTestId('booking-detail')).getByRole('header');
+    expect(await screen.findByTestId('booking-detail')).toBeTruthy();
+    expect(header()).toHaveTextContent(t.detailLoadingTitle);
+    expect(header()).not.toHaveTextContent(strings.tabs.services);
+    await act(async () => release());
+    await waitFor(() => expect(header()).toHaveTextContent(t.detailTitle(BOOKING_NO)));
   });
 });
