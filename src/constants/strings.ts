@@ -108,7 +108,8 @@ export const strings = {
       vehicles: 'Vehicles',
       shareAccess: 'Share Access',
       bookService: 'Book Service',
-      serviceHistory: 'Service History',
+      /** Opens My Bookings; the same label as the bottom Services tab (tabs.services). */
+      serviceHistory: 'Services',
       documents: 'My Documents',
       challans: 'Challans',
     },
@@ -118,8 +119,8 @@ export const strings = {
     active: (n: string) => `${n} Active`,
     pending: (n: string) => `${n} Pending`,
     tasks: {
-      serviceHistory: 'Service History',
-      serviceHistorySubtitle: 'Update your vehicle service history',
+      serviceHistory: 'Services',
+      serviceHistorySubtitle: 'View your vehicle services',
       documents: 'Documents',
       documentsSubtitle: 'Update your documents',
       drivers: 'Drivers',

@@ -47,9 +47,9 @@ const fmt = (n: number | null) => (n === null ? t.unknownCount : String(n));
  * - incomplete (profile / licence / vehicle missing): lime "Your Profile info pending" banner first; with
  *   no vehicle, the "N/A" card + task list (variant 2) replaces the carousel + grid. (Variant 1, the grid
  *   with 0 counts, is shown for an incomplete profile that has a vehicle.)
- * Counts: vehicles, documents, shares, open bookings ("N Active") and all bookings (Service History,
+ * Counts: vehicles, documents, shares, open bookings ("N Active") and all bookings (Services,
  * "N Records") are real (0 when empty, "–" when a count can't be read); challans have no API yet and show 0.
- * Service History opens My Bookings (as the web's /service-history links to /my-bookings), so it needs the
+ * Services opens My Bookings (as the web's /service-history links to /my-bookings), so it needs the
  * My Bookings view permission, like the drawer entry.
  */
 export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Home'>) {
@@ -95,7 +95,7 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
   const toDocuments = React.useCallback(() => navigation.navigate('MyDocuments'), [navigation]);
   const toChallans = React.useCallback(() => comingSoon(t.tiles.challans), [comingSoon]);
   const tileW = tileWidth(width);
-  // Order: Vehicles, Share Access, Book Service (only with booking access, as before), Service History,
+  // Order: Vehicles, Share Access, Book Service (only with booking access, as before), Services,
   // My Documents, Challans. Counts are the real ones ("–" when unknown).
   const bookTile: TileDef = {
     testID: 'tile-book-service',

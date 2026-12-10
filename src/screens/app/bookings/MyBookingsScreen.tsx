@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { CommonActions, useFocusEffect } from '@react-navigation/native';
 import AppText from '@/components/AppText';
 import LightScreen from '@/components/LightScreen';
 import LinkButton from '@/components/LinkButton';
 import { BOOKINGS_SEARCH_MAX_PAGES } from '@/constants/bookingEnums';
 import { strings } from '@/constants/strings';
 import { useMyBookings } from '@/hooks/booking/useBookingData';
-import type { HomeStackScreenProps } from '@/navigation/types';
+import type { BookingsScreenProps } from '@/navigation/types';
 import type { BookingListItem } from '@/services/bookingTypes';
 import { useTheme, useThemedStyles } from '@/theme';
 import { matchesBookingSearch } from '@/utils/booking/search';
@@ -69,10 +69,10 @@ function BookingCard({ item, onOpen }: { item: BookingListItem; onOpen: () => vo
  * My Bookings (the web's /my-bookings; no Figma yet; styles in bookingsStyles.ts): every booking, newest
  * first, 25 per page, with the web's "Search records…" (on the device, over every page, at most
  * BOOKINGS_SEARCH_MAX_PAGES), its Status filter (on the server) and "N records". Pull to refresh; refetched
- * whenever the screen is focused. Also opened by the dashboard's Service History tile (as the web's
- * /service-history links here).
+ * whenever the screen is focused. Opened by the dashboard's Services tile and the drawer (Home stack; as
+ * the web's /service-history links here) and shown by the bottom Services tab (its own stack, same detail).
  */
-export default function MyBookingsScreen({ navigation }: HomeStackScreenProps<'MyBookings'>) {
+export default function MyBookingsScreen({ navigation }: BookingsScreenProps<'MyBookings'>) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeBookingsStyles);
   const [query, setQuery] = useState('');
@@ -128,7 +128,7 @@ export default function MyBookingsScreen({ navigation }: HomeStackScreenProps<'M
           keyExtractor={b => b.id}
           contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
-          renderItem={({ item }) => <BookingCard item={item} onOpen={() => navigation.navigate('BookingDetail', { id: item.id })} />}
+          renderItem={({ item }) => <BookingCard item={item} onOpen={() => navigation.dispatch(CommonActions.navigate('BookingDetail', { id: item.id }))} />}
           refreshControl={<RefreshControl refreshing={q.isRefetching && !isFetchingNextPage} onRefresh={() => {
                 refetch();
               }} />}

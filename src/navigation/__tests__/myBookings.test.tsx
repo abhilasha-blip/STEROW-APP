@@ -294,3 +294,24 @@ describe('permissions (my_permissions via menus)', () => {
     expect(screen.getByTestId('drawer-bookings')).toBeTruthy();
   });
 });
+
+describe('Services tab (the same My Bookings)', () => {
+  it('shows the list with search + status filter; a booking opens the same detail; tabs stay; back returns to the list', async () => {
+    bookingBackend.bookings = [row(0), row(1, 'cancelled')];
+    bookingBackend.labels = [label(0), label(1)];
+    await signedIn();
+    await fireEvent.press(screen.getByTestId('tab-ServicesTab'));
+    expect(await screen.findByTestId('my-bookings')).toHaveTextContent(t.subtitle, { exact: false });
+    expect(await screen.findByTestId(`booking-${BOOKING_ID}`)).toBeTruthy();
+    expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(2));
+    expect(screen.getByTestId('tab-bar')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId(`booking-${BOOKING_ID}`));
+    const detail = await screen.findByTestId('booking-detail');
+    expect(detail).toHaveTextContent(t.detailTitle(BOOKING_NO), { exact: false });
+    expect(screen.getByTestId('tab-ServicesTab').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('tab-bar')).toBeTruthy();
+    await fireEvent.press(within(detail).getByTestId('light-screen-back'));
+    expect(await screen.findByTestId(`booking-${BOOKING_ID}`)).toBeTruthy();
+  });
+});

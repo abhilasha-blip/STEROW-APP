@@ -21,7 +21,7 @@ export type ServerCounts = {
   documents: number | null;
   /** The user's open service bookings (requested … in service): the Book Service tile's "N Active". */
   bookings: number | null;
-  /** Every booking of the user, any status: the Service History tile (= "N records" in My Bookings). */
+  /** Every booking of the user, any status: the Services tile (= "N records" in My Bookings). */
   allBookings: number | null;
 };
 

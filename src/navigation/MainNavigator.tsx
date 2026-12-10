@@ -18,6 +18,7 @@ import type {
   DrawerParamScreenProps,
   HomeStackParamList,
   HomeStackScreenProps,
+  ServicesStackParamList,
   TabParamList,
   TabScreenProps,
 } from './types';
@@ -34,6 +35,7 @@ const Drawer = createDrawerNavigator<DrawerParamList>();
 const Tabs = createBottomTabNavigator<TabParamList>();
 const Home = createNativeStackNavigator<HomeStackParamList>();
 const Dealers = createNativeStackNavigator<DealersStackParamList>();
+const Services = createNativeStackNavigator<ServicesStackParamList>();
 
 function ComingSoonRoute({ navigation, route }: HomeStackScreenProps<'ComingSoon'>) {
   return <ComingSoonScreen title={route.params.title} onBack={() => navigation.goBack()} />;
@@ -96,7 +98,6 @@ const comingSoonTab = (name: Exclude<keyof TabParamList, 'HomeTab'>) =>
   function ComingSoonTab(_: TabScreenProps<typeof name>) {
     return <ComingSoonScreen title={TABS[name].label} />;
   };
-const ServicesTab = comingSoonTab('ServicesTab');
 const HelpTab = comingSoonTab('HelpTab');
 
 /** The Dealers tab: Service Dealers → Dealers Details. The tab bar stays (no change to when it shows). */
@@ -109,6 +110,23 @@ function DealersStack() {
       <Dealers.Screen name="DealersList" component={ServiceDealersScreen} />
       <Dealers.Screen name="DealerDetails" component={DealerDetailsScreen} />
     </Dealers.Navigator>
+  );
+}
+
+/**
+ * The Services tab: My Bookings (search + status filter) → booking detail. The same screens and hooks as
+ * the Home stack's MyBookings / BookingDetail (dashboard Services tile, drawer), not a copy. Tabs stay.
+ */
+function ServicesStack() {
+  const { colors } = useTheme();
+  const screens = homeScreens();
+  return (
+    <Services.Navigator
+      screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: colors.dashboard.background } }}
+    >
+      <Services.Screen name="MyBookings" component={screens.MyBookings} />
+      <Services.Screen name="BookingDetail" component={screens.BookingDetail} />
+    </Services.Navigator>
   );
 }
 
@@ -137,7 +155,7 @@ function TabsNavigator({ navigation }: DrawerParamScreenProps<'Tabs'>) {
   return (
     <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={renderTabBar}>
       <Tabs.Screen name="HomeTab" component={HomeStack} options={inBooking ? HIDDEN_TAB_BAR : undefined} />
-      <Tabs.Screen name="ServicesTab" component={ServicesTab} />
+      <Tabs.Screen name="ServicesTab" component={ServicesStack} />
       <Tabs.Screen name="RewardsTab" component={MyRewardsScreen} />
       <Tabs.Screen name="DealersTab" component={DealersStack} />
       <Tabs.Screen name="HelpTab" component={HelpTab} />

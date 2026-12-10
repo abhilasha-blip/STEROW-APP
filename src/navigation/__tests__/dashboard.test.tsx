@@ -160,7 +160,7 @@ describe('Dashboard', () => {
     expect(await screen.findByTestId('onboarding-dl')).toBeTruthy();
   });
 
-  it('tiles and tabs without a feature yet open "Coming soon"; Home returns to the dashboard', async () => {
+  it('tiles and tabs without a feature yet open "Coming soon"; Services shows My Bookings; Home returns to the dashboard', async () => {
     setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
     resetMyVehicles([vehicleRow('v-1', 'TS09EV2345')]);
     await launch();
@@ -169,8 +169,11 @@ describe('Dashboard', () => {
     expect(within(soon).getByText(t.tiles.challans)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('light-screen-back'));
     await fireEvent.press(screen.getByTestId('tab-ServicesTab'));
-    expect(await screen.findAllByText(strings.tabs.services)).toHaveLength(2); // tab label + screen title
+    expect(await screen.findByTestId('my-bookings')).toBeTruthy(); // no longer "Coming soon"
+    expect(screen.queryByTestId('coming-soon')).toBeNull();
     expect(screen.getByTestId('tab-ServicesTab').props.accessibilityState).toMatchObject({ selected: true });
+    await fireEvent.press(screen.getByTestId('tab-HelpTab'));
+    expect(within(await screen.findByTestId('coming-soon')).getByText(strings.tabs.help)).toBeTruthy();
     // Dealers is built: Service Dealers (tab bar unchanged).
     await fireEvent.press(screen.getByTestId('tab-DealersTab'));
     expect(await screen.findByTestId('service-dealers')).toBeTruthy();
@@ -179,18 +182,29 @@ describe('Dashboard', () => {
     expect(screen.getByTestId('tab-HomeTab').props.accessibilityState).toMatchObject({ selected: true });
   });
 
-  it('Service History (tile, and the no-vehicle task row) opens My Bookings, as the web\'s /service-history does', async () => {
+  it('Services (tile, and the no-vehicle task row) opens My Bookings, as the web\'s /service-history does', async () => {
     setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
     resetMyVehicles([vehicleRow('v-1', 'TS09EV2345')]);
     await launch();
-    await fireEvent.press(await screen.findByTestId('tile-service-history'));
+    // The tile reads "Services", the same label as the bottom tab; "Service History" is gone everywhere.
+    const tile = await screen.findByTestId('tile-service-history');
+    expect(t.tiles.serviceHistory).toBe(strings.tabs.services);
+    expect(within(tile).getByText(strings.tabs.services)).toBeTruthy();
+    expect(within(screen.getByTestId('tab-ServicesTab')).getByText(strings.tabs.services)).toBeTruthy();
+    expect(screen.queryByText(/Service History/i)).toBeNull();
+    expect(screen.getByLabelText(new RegExp(`^${strings.tabs.services}, `))).toBeTruthy(); // tile a11y label
+    await fireEvent.press(tile);
     expect(await screen.findByTestId('my-bookings')).toBeTruthy();
   });
 
-  it('no vehicle: the Service History task row opens My Bookings', async () => {
+  it('no vehicle: the Services task row opens My Bookings', async () => {
     setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 0 });
     await launch(['documents']);
-    await fireEvent.press(await screen.findByTestId('task-service-history'));
+    const task = await screen.findByTestId('task-service-history');
+    expect(task).toHaveTextContent(new RegExp(`${strings.tabs.services}.*${t.tasks.serviceHistorySubtitle}`));
+    expect(task.props.accessibilityLabel).toBe(`Services. ${t.tasks.serviceHistorySubtitle}`);
+    expect(screen.queryByText(/Service History/i)).toBeNull();
+    await fireEvent.press(task);
     expect(await screen.findByTestId('my-bookings')).toBeTruthy();
   });
 

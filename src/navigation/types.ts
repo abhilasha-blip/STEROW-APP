@@ -78,10 +78,16 @@ export type DealersStackParamList = {
   DealerDetails: { branchId: string; from?: LatLng | null };
 };
 
-/** Bottom tabs (Home, Rewards = My Rewards, Dealers, and two "Coming soon" tabs). */
+/**
+ * The Services tab's stack: the same My Bookings list and booking detail as the Home stack (same route
+ * names and components, so a booking opens the same detail screen from either place).
+ */
+export type ServicesStackParamList = Pick<HomeStackParamList, 'MyBookings' | 'BookingDetail'>;
+
+/** Bottom tabs (Home, Services = My Bookings, Rewards = My Rewards, Dealers, and a "Coming soon" Help tab). */
 export type TabParamList = {
   HomeTab: NavigatorScreenParams<HomeStackParamList> | undefined;
-  ServicesTab: undefined;
+  ServicesTab: NavigatorScreenParams<ServicesStackParamList> | undefined;
   RewardsTab: undefined;
   DealersTab: NavigatorScreenParams<DealersStackParamList> | undefined;
   HelpTab: undefined;
@@ -133,6 +139,14 @@ export type HomeStackScreenProps<T extends keyof HomeStackParamList> = Composite
   NativeStackScreenProps<HomeStackParamList, T>,
   TabScreenProps<keyof TabParamList>
 >;
+
+export type ServicesStackScreenProps<T extends keyof ServicesStackParamList> = CompositeScreenProps<
+  NativeStackScreenProps<ServicesStackParamList, T>,
+  TabScreenProps<'ServicesTab'>
+>;
+
+/** My Bookings and the booking detail are mounted in the Home stack and in the Services tab. */
+export type BookingsScreenProps<T extends keyof ServicesStackParamList> = HomeStackScreenProps<T> | ServicesStackScreenProps<T>;
 
 export type DealersStackScreenProps<T extends keyof DealersStackParamList> = CompositeScreenProps<
   NativeStackScreenProps<DealersStackParamList, T>,

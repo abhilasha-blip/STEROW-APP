@@ -8,7 +8,7 @@ import { ITEM_TYPE, STATUS_REQUESTED } from '@/constants/bookingEnums';
 import { strings } from '@/constants/strings';
 import { useAcceptCountdown } from '@/hooks/booking/useAcceptCountdown';
 import { useBookingCentres, useBookingDetail } from '@/hooks/booking/useBookingData';
-import type { HomeStackScreenProps } from '@/navigation/types';
+import type { BookingsScreenProps } from '@/navigation/types';
 import type { StatusEvent } from '@/services/bookingTypes';
 import { useTheme, useThemedStyles } from '@/theme';
 import { formatRupees } from '@/utils/booking/price';
@@ -34,7 +34,7 @@ export const timelineText = (h: StatusEvent) =>
  * Actions are disabled ("Coming soon") until the backend confirms their calls: Reschedule, Choose another
  * service center and Change drop address only while Requested; Cancel as before.
  */
-export default function BookingDetailScreen({ navigation, route }: HomeStackScreenProps<'BookingDetail'>) {
+export default function BookingDetailScreen({ navigation, route }: BookingsScreenProps<'BookingDetail'>) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeBookingsStyles);
   const q = useBookingDetail(route.params.id);
