@@ -5,6 +5,7 @@
 > `feat(profile): ignore expired documents in completion percentage`): §3 B, ISS-09, G-17/G-18, M-B, U-06.
 > Network: **mocked (MSW)** for every automated case. **No create / update / delete / upload request was
 > sent to the demo backend.** Tokens, phone numbers, signed URLs and personal data are fake or redacted.
+> **Update 2026-12-10:** profile % / email bugs, "Service History" → "Services", quick check: §9, ISS-18..22.
 
 ## How to read this report
 
@@ -649,3 +650,124 @@ dropped connection, on staging if possible), U-05 (two RC rows for one vehicle),
     wanted: G-17 (exclude expired documents from the "Available" count).
 11. **ISS-10, ISS-12, ISS-14** and the gaps G-01..G-09 (validation polish).
 12. **ISS-15:** cap input font scaling or let fields grow. **ISS-16:** status bar on dark headers, stepper labels.
+
+---
+
+## 9. 2026-12-10: profile % and email bugs, Services rename, quick check
+
+> Branch `fix/profile-services-rename` (from `feat/loyalty-dealers-screens`) · iPhone 18 Pro simulator, iOS 27.2,
+> Debug build rebuilt from this branch + Metro · seeded `-qaScenario` launches (no backend calls) · Jest + RNTL +
+> MSW on the real app tree. **Nothing was sent to the demo backend except one OTP request for the fixed test
+> login, which the backend refused** (`400 "Static test OTP is disabled or expired. Use your password."`), so
+> no live read was possible either.
+
+### 9.1 Results
+
+| Flow | Result | How verified | Issues found |
+|---|---|---|---|
+| Login | Pass (entry screen) | simulator: plain launch → Sign In, +91 prefix, Send OTP, Sign up link · tests: auth suites (OTP request/verify, errors) | Live sign-in not run: test OTP disabled (ISS-21) |
+| Phone entry (lag fix) | Pass | tests: `MobileEntryScreen.fastTyping` (P1-01..04) green | Typing feel needs a hand on the keyboard (M-9.1) |
+| Signup | Pass (tests) | tests: signup OTP body, already-registered / cooldown errors | Not run live: would create an account |
+| Documents upload | Pass | simulator: `upload-documents-locked` · tests: `uploadDocuments.e2eEdges`, `lightScreens` (Upload → Save) | Pickers / camera: manual (M-D) |
+| Add Vehicle | Pass | simulator: `add-vehicle` form · tests: `addVehicle.e2eEdges` 27/27 | Known flaky timeout under full-suite load (27/27 alone) |
+| Book a Service | Pass | simulator: `book-step1`, `booking-detail` · tests: `bookService.flow`, `bookService.e2eEdges` | Real submit not run: would create a booking |
+| Services (My Bookings) | Pass | simulator: `services-tab` (list, search, status filter, tab selected), dashboard tile "Services · 3 Records" · tests: `myBookings` (tab → list → same detail → back), `dashboard` | ISS-20 (title / drawer naming), ISS-22 (permission) |
+| My Documents | Pass | simulator: `my-documents` (Active / Expiring soon pills) · tests: `lightScreens` | — |
+| "Your profile is pending" % | **Fail → fixed on the client** | simulator: `profile-email-missing` (83%) vs `dashboard-complete` / `profile-email-saved-screen` (100%) · tests: `profileEmail.persistence` | ISS-18 (cause on the backend still to confirm) |
+| Services label: dashboard, drawer, tab | Pass for tile, task row, tab | simulator: dashboard + tab bar · tests: `dashboard` (tile == tab label, a11y labels, no "Service History" anywhere) | Drawer has no "Service History" row (ISS-20) |
+
+Jest, full suite after the changes: 88 suites, 940 tests, 939 passed. The one failure was a timeout in
+`addVehicle.e2eEdges`, which passes 27/27 when run alone (the known flaky test, unrelated to this change).
+
+### 9.2 New issues
+
+#### ISS-18 · A profile save showed "Saved" even when the backend didn't keep the email (High) · client part FIXED
+
+- **Symptom:** fill Email on My Profile → "Saved" → back → Profile shows Email "Add" and the % stays at 83% (5/6).
+- **Evidence (tests only):** `src/navigation/__tests__/profileEmail.persistence.test.tsx`, real app tree. With a
+  backend that keeps the PATCH, the whole client path works (save → leave → return shows the email, dashboard
+  banner 83% → gone, My Profile 83% → 100%). With a backend that answers 200 + the row but keeps the old
+  (`…@phone.local`) email, the app showed "Saved" and the email was gone on return: the failing assertion was
+  the email row check after returning. The cause was `updateProfile` (`src/api/services/profile.service.ts`):
+  it requested only `select=id` and treated any matched row as success.
+- **Fix:** the PATCH now returns `full_name,email,avatar_url` and throws `EMAIL_NOT_SAVED` / `PROFILE_NOT_SAVED`
+  when a written value didn't stick, and `NOT_UPDATED` on 0 rows (RLS). Each has its own message; the sheet stays
+  open for a retry.
+- **Still open (backend):** whether demo actually rewrites `user_details.email`. The web treats it as the auth
+  email (read-only, `docs/api/web-profile-dl-findings.md:14`), and the only live check on record wrote the
+  *same* value (`docs/qa/phase1-api.md:38`). Run the read-only SQL below. **Not applied, and no auth rule changed.**
+
+```sql
+-- 1. Triggers that could rewrite user_details.email (on user_details or on auth.users)
+select event_object_schema, event_object_table, trigger_name, action_timing, event_manipulation, action_statement
+from information_schema.triggers
+where event_object_table in ('user_details', 'users');
+
+-- 2. Functions that write user_details.email
+select n.nspname, p.proname
+from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+where p.prokind = 'f' and pg_get_functiondef(p.oid) ilike '%user_details%' and pg_get_functiondef(p.oid) ilike '%email%';
+
+-- 3. Who may update the column, and the row policies
+select grantee, privilege_type from information_schema.column_privileges
+where table_schema = 'public' and table_name = 'user_details' and column_name = 'email';
+select policyname, cmd, qual, with_check from pg_policies where tablename = 'user_details';
+
+-- 4. One account (replace the uid): the stored value vs the auth email
+select d.email as profile_email, u.email as auth_email, d.updated_at
+from public.user_details d join auth.users u on u.id = d.id
+where d.id = '<uid>';
+```
+
+If (1)/(2) show a sync from `auth.users.email`, the fix belongs there. For example, copy the auth email only
+while `user_details.email` is null or a `…@phone.local` placeholder, and never over a real address the user
+entered. The SQL depends on the function found.
+
+#### ISS-19 · The installed simulator build crashed at launch: `RNCClipboard` not found (Medium) · environment
+
+The binary predated `@react-native-clipboard/clipboard` (Refer a Friend). Every launch, `-qaScenario` included,
+showed "TurboModuleRegistry.getEnforcing(...): 'RNCClipboard' could not be found". Rebuilt from this branch
+(Pods already had it; no `pod install`). Anyone testing on a device needs a native rebuild, not just Metro.
+
+#### ISS-20 · "Services" naming is only partly consistent (Low) · decision needed
+
+The dashboard tile, no-vehicle task row and bottom tab say "Services". But the screen they open is titled
+"My Bookings" (also inside the Services tab, which shows a back arrow that returns Home). The drawer has
+"My Services" (opens Book a Service) and "My Bookings" (this list), and no "Service History" row.
+
+#### ISS-21 · Demo backend: the fixed test OTP is disabled (Medium) · blocks live checks
+
+`POST /auth/otp/request` for the test number → `400 "Static test OTP is disabled or expired. Use your password."`
+No live read is possible (profile %, email), and `scripts/live-*.ts` / `smoke-auth` can't run.
+
+#### ISS-22 · The Services tab is always shown, even without booking view permission (Low)
+
+The tile, task row and drawer row hide when `my_permissions` denies My Bookings view (`canViewBookings`). The
+tab bar was kept unchanged as asked, so the tab still opens the list, and the backend's RLS decides what it returns.
+
+### 9.3 Profile % (bug A): what can and can't be said
+
+83% = 5 of 6 counted. Without a live read of the account, the item can't be named from data. ISS-18 shows how
+the **email** item ends up missing after a save, which matches both reports. The other possible items are
+the photo, or a licence / every vehicle document expired (the 2026-12-01 rule, unchanged). Proposed "Complete"
+copy so the user sees what is missing (not applied):
+
+| Missing item | Banner subtitle (under "Your profile is pending") | Button |
+|---|---|---|
+| email | "83% complete · Add your email" | Complete |
+| photo | "83% complete · Add a profile photo" | Complete |
+| licence expired | "83% complete · Your driving licence has expired" | Renew |
+| every vehicle document expired | "83% complete · Your vehicle documents have expired" | Update |
+| no vehicle document | "83% complete · Upload a vehicle document" | Complete |
+
+### 9.4 Manual checklist (needs a hand on the device)
+
+| ID | Steps | Expected |
+|---|---|---|
+| M-9.1 | Sign In: type a 10-digit number fast, delete, retype | No lag or dropped digits; Send OTP enables at 10 digits |
+| M-9.2 | Sign in with your account → My Profile → Contact Edit → enter email → Save → back → My Profile | Email shown, % up by 17. If "Your email wasn't saved" appears instead, run the §9.2 SQL |
+| M-9.3 | Same as M-9.2 from onboarding 1/3 (dashboard "Complete" → Next) | Same |
+| M-9.4 | Tap the Services tab → search, change Status → open a booking → back | Same list and detail as the dashboard tile; tab bar stays; back returns to the list |
+| M-9.5 | Start Book a Service from the dashboard | Tab bar hidden in the flow, back on leaving (unchanged) |
+| M-9.6 | VoiceOver on the Services tile and the no-vehicle task row | Reads "Services, N Records" / "Services. View your vehicle services" |
+

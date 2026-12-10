@@ -5,7 +5,8 @@
  *   xcrun simctl launch booted com.sterow.app -qaScenario dashboard-complete
  *
  * Scenarios: dashboard-complete, dashboard-incomplete (variant 1: a vehicle, no licence),
- * dashboard-incomplete-2 (variant 2: no vehicle), dashboard-completion-17 / -67 / -83 (badge levels), dashboard-empty (a vehicle, every count 0), drawer, the
+ * dashboard-incomplete-2 (variant 2: no vehicle), dashboard-completion-17 / -67 / -83 (badge levels), dashboard-empty (a vehicle, every count 0),
+ * profile-email-missing / -missing-screen / profile-email-saved-screen (email bug before / after), services-tab, drawer, the
  * drawer screens (my-profile, my-documents, share-access, share-access-empty, my-vehicles), add-vehicle,
  * My Documents → Upload documents with saved documents in each status (upload-documents-locked,
  * upload-documents-expired) and the Book a Service steps (book-*, see BOOK_SERVICE_SCENARIOS). App.tsx
@@ -111,7 +112,7 @@ type Scenario = {
   docs?: MyDocument[];
   drawer?: boolean;
   /** Opens this tab instead of a Home-stack screen (Rewards, Dealers). */
-  tab?: 'RewardsTab' | 'DealersTab';
+  tab?: 'ServicesTab' | 'RewardsTab' | 'DealersTab';
   tabParams?: object;
   /** Seeds the loyalty / dealer adapters (src/dev/QaLoyalty). */
   loyalty?: (uid: string) => void;
@@ -169,6 +170,12 @@ export const QA_DASHBOARD_SCENARIOS: Record<string, Scenario> = {
   'dashboard-completion-17': { vehicles: [], dl: null, counts: ZERO_COUNTS, profile: { fullName: '', email: '', avatarPath: null, avatarUrl: null } },
   'dashboard-completion-67': { vehicles: VEHICLES.slice(0, 1), dl: DL, counts: ZERO_COUNTS, profile: NO_PHOTO, vehiclesWithDocs: [] },
   'dashboard-completion-83': { vehicles: VEHICLES.slice(0, 1), dl: DL, counts: COUNTS, profile: NO_PHOTO },
+  /** Bug B before / after: the email the backend didn't keep (5/6 = 83%) and the email saved (6/6 = 100%). */
+  'profile-email-missing': { vehicles: VEHICLES, dl: DL, counts: COUNTS, profile: { ...PROFILE, email: '' } },
+  'profile-email-missing-screen': { vehicles: VEHICLES, dl: DL, counts: COUNTS, profile: { ...PROFILE, email: '' }, screen: 'MyProfile' },
+  'profile-email-saved-screen': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'MyProfile' },
+  /** The bottom Services tab: the same My Bookings list as the dashboard's Services tile. */
+  'services-tab': { vehicles: VEHICLES, dl: DL, counts: COUNTS, tab: 'ServicesTab', booking: () => ({}) },
   /** Profile + licence + one vehicle, but no documents, shares or bookings: every tile 0. */
   'dashboard-empty': { vehicles: VEHICLES.slice(0, 1), dl: DL, counts: ZERO_COUNTS, docs: [] },
   drawer: { vehicles: VEHICLES, dl: DL, counts: COUNTS, drawer: true },
