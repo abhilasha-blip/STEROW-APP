@@ -290,8 +290,29 @@ describe('permissions (my_permissions via menus)', () => {
     expect(await screen.findByTestId('tile-book-service')).toBeTruthy();
     expect(screen.getByTestId('tile-service-history')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('dashboard-menu'));
-    expect(await screen.findByTestId('drawer-services')).toBeTruthy();
-    expect(screen.getByTestId('drawer-bookings')).toBeTruthy();
+    // Drawer labels: "Book a Service" (Book a Service flow) and "Services" (My Bookings), as the tile and tab.
+    expect(await screen.findByTestId('drawer-services')).toHaveTextContent(strings.drawer.myServices);
+    expect(strings.drawer.myServices).toBe('Book a Service');
+    expect(screen.getByTestId('drawer-bookings')).toHaveTextContent(strings.tabs.services);
+    expect(screen.queryByText('My Services')).toBeNull();
+    expect(screen.getByTestId('drawer-bookings').props.accessibilityLabel).toBe(strings.tabs.services);
+    expect(screen.getByTestId('drawer-services').props.accessibilityLabel).toBe('Book a Service');
+    await fireEvent.press(screen.getByTestId('drawer-bookings'));
+    expect(within(await screen.findByTestId('my-bookings')).getByRole('header')).toHaveTextContent(t.title);
+  });
+
+  it('no My Bookings view: the Services tab (still in the tab bar) shows the no-access text, no list, no actions', async () => {
+    bookingBackend.menus = MENUS;
+    server.use(http.post(urls.myPermissions, () => HttpResponse.json([perm('m-book', true, true), perm('m-bookings', false, false)])));
+    await signedIn();
+    await waitFor(() => expect(screen.queryByTestId('tile-service-history')).toBeNull());
+    expect(screen.getByTestId('tab-ServicesTab')).toBeTruthy(); // tab bar unchanged
+    await fireEvent.press(screen.getByTestId('tab-ServicesTab'));
+    const denied = await screen.findByTestId('services-no-access');
+    expect(denied).toHaveTextContent(strings.errors.notAllowed, { exact: false });
+    expect(within(denied).getByRole('header')).toHaveTextContent(strings.tabs.services);
+    expect(within(denied).queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByTestId('my-bookings')).toBeNull();
   });
 });
 
@@ -301,7 +322,9 @@ describe('Services tab (the same My Bookings)', () => {
     bookingBackend.labels = [label(0), label(1)];
     await signedIn();
     await fireEvent.press(screen.getByTestId('tab-ServicesTab'));
-    expect(await screen.findByTestId('my-bookings')).toHaveTextContent(t.subtitle, { exact: false });
+    const list = await screen.findByTestId('my-bookings');
+    expect(list).toHaveTextContent(t.subtitle, { exact: false });
+    expect(within(list).getByRole('header')).toHaveTextContent(strings.tabs.services); // title "Services" in the tab
     expect(await screen.findByTestId(`booking-${BOOKING_ID}`)).toBeTruthy();
     expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(2));
     expect(screen.getByTestId('tab-bar')).toBeTruthy();

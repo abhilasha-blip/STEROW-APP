@@ -19,6 +19,7 @@ import type {
   HomeStackParamList,
   HomeStackScreenProps,
   ServicesStackParamList,
+  ServicesStackScreenProps,
   TabParamList,
   TabScreenProps,
 } from './types';
@@ -28,6 +29,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/hooks/api/queryKeys';
 import { useAuthStore } from '@/store/auth.store';
 import { useBookingWizardStore } from '@/store/bookingWizardStore';
+import { useBookingAccess } from '@/hooks/booking/useBookingData';
+import LightScreen from '@/components/LightScreen';
+import AppText from '@/components/AppText';
+import BookingDetailScreen from '@/screens/app/bookings/BookingDetailScreen';
+import MyBookingsScreen from '@/screens/app/bookings/MyBookingsScreen';
 import { homeScreens } from './homeScreens';
 import { isInBookingFlow } from './bookingFlow';
 
@@ -113,19 +119,38 @@ function DealersStack() {
   );
 }
 
+const SERVICES_TAB_PARAMS = { inServicesTab: true } as const;
+
+/**
+ * The Services tab's first screen: My Bookings, or (no view permission on My Bookings, as the tile and the
+ * drawer row that are hidden then) a no-access state with the app's permission text and no actions.
+ */
+function ServicesBookings(props: ServicesStackScreenProps<'MyBookings'>) {
+  const { canViewBookings } = useBookingAccess();
+  if (!canViewBookings) {
+    return (
+      <LightScreen testID="services-no-access" title={strings.tabs.services} aboveTabs scroll={false}>
+        <AppText variant="body" color="booking.subtitle">
+          {strings.errors.notAllowed}
+        </AppText>
+      </LightScreen>
+    );
+  }
+  return <MyBookingsScreen {...props} />;
+}
+
 /**
  * The Services tab: My Bookings (search + status filter) → booking detail. The same screens and hooks as
  * the Home stack's MyBookings / BookingDetail (dashboard Services tile, drawer), not a copy. Tabs stay.
  */
 function ServicesStack() {
   const { colors } = useTheme();
-  const screens = homeScreens();
   return (
     <Services.Navigator
       screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: colors.dashboard.background } }}
     >
-      <Services.Screen name="MyBookings" component={screens.MyBookings} />
-      <Services.Screen name="BookingDetail" component={screens.BookingDetail} />
+      <Services.Screen name="MyBookings" component={ServicesBookings} initialParams={SERVICES_TAB_PARAMS} />
+      <Services.Screen name="BookingDetail" component={BookingDetailScreen} />
     </Services.Navigator>
   );
 }

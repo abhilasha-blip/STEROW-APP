@@ -72,7 +72,7 @@ function BookingCard({ item, onOpen }: { item: BookingListItem; onOpen: () => vo
  * whenever the screen is focused. Opened by the dashboard's Services tile and the drawer (Home stack; as
  * the web's /service-history links here) and shown by the bottom Services tab (its own stack, same detail).
  */
-export default function MyBookingsScreen({ navigation }: BookingsScreenProps<'MyBookings'>) {
+export default function MyBookingsScreen({ navigation, route }: BookingsScreenProps<'MyBookings'>) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeBookingsStyles);
   const [query, setQuery] = useState('');
@@ -107,7 +107,10 @@ export default function MyBookingsScreen({ navigation }: BookingsScreenProps<'My
   };
 
   return (
-    <LightScreen testID="my-bookings" title={t.title} onBack={() => navigation.goBack()} aboveTabs scroll={false}>
+    <LightScreen
+      testID="my-bookings"
+      title={route.params?.inServicesTab ? strings.tabs.services : t.title}
+      onBack={() => navigation.goBack()} aboveTabs scroll={false}>
       <AppText variant="body" color="booking.subtitle">
         {t.subtitle}
       </AppText>

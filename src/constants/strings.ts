@@ -163,8 +163,10 @@ export const strings = {
     myProfile: 'My Profile',
     myVehicles: 'My Vehicles',
     myDocuments: 'My Documents',
-    myServices: 'My Services',
-    myBookings: 'My Bookings',
+    /** Opens Book a Service (as the Book Service tile and the web). */
+    myServices: 'Book a Service',
+    /** Opens My Bookings: the same label as the Services tile and tab. */
+    myBookings: 'Services',
     shareAccess: 'Share Access',
     findMyVehicles: 'Find My Vehicles',
     myRewards: 'My Rewards',
