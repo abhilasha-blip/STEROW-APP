@@ -524,7 +524,7 @@ Severity scale: **Blocker** (unusable / data loss) · **High** (wrong outcome on
 | G-13 | Book a Service | No "slot no longer available" message at submit (ISS-08) | inferred from code |
 | G-14 | Uploads | No progress indicator beyond the button spinner (no %); no cancel | inferred from code (`FileUploadCard`, `PrimaryButton loading`) |
 | G-15 | Session expiry mid-flow | Book a Service / uploads show "Your session has expired" as a toast only; the redirect relies on Supabase `onAuthStateChange` → sign-out (`auth.store.ts`) | inferred from code |
-| G-16 | Tests | `documentAutofill.test.tsx` (and once `bookService.flow.test.tsx`, once `FileUploadCard.test.tsx`) fail under memory pressure: they wait for a short-lived spinner. Give those waits a longer timeout or assert on the end state | tests only (3 full runs) |
+| G-16 | Tests | `documentAutofill.test.tsx` (and once `bookService.flow.test.tsx`, once `FileUploadCard.test.tsx`) fail under memory pressure: they wait for a short-lived spinner. **`documentAutofill` fixed 2026-12-10 (ISS-25):** the OCR reply is held until the spinner is seen, no longer timeouts. The other two are still open | tests only (3 full runs) |
 | G-17 | Dashboard / My Documents | Expired documents still count as "Available": the Documents tile counts every vdocs row + the DL with a HEAD count (`dashboard.service.ts`, `fetchDashboardCounts`), so an expired DL + expired insurance show "2 Available". My Documents lists them with the "Expired" pill, which is labelled correctly. **Left unchanged on purpose** (not part of the approved change) | tests only (PP-EXP-16) |
 | G-18 | Profile % | "Today" is the **device** clock; the app has no server time. Moving the device date back makes an expired document count again, and moving it forward makes a valid one look expired. Only the percentage and the bar are affected, never access | inferred from code (`useLocalDay.ts`, `profileCompletion.ts`) |
 
@@ -799,6 +799,35 @@ existing text, `strings.errors.notAllowed`), titled "Services", with no list, no
 | Tests | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 |
 | AV-MM-01 | 392 ms | 294 ms | 300 ms | 349 ms | 434 ms | 322 ms | 362 ms | 300 ms | 300 ms | 427 ms |
 | AV-MM-02 | 405 ms | 274 ms | 295 ms | 329 ms | 389 ms | 277 ms | 360 ms | 219 ms | 271 ms | 288 ms |
+
+#### ISS-25 · `documentAutofill` "Reading your document…" checks could miss the spinner (Low, test) · FIXED
+
+- **Reproduction:** **not reproduced as a failure here.** 0 failures in 52 runs of the file: 8 runs with 4
+  CPU-bound processes, 8 with 8, and 36 as 4 parallel Jest copies. The recorded failures (§1, 2026-11-30:
+  "Reading your document…" / `dl-upload-busy` "not found in time") came from full-suite runs with swap
+  nearly full, a pressure this machine didn't show today.
+- **Evidence (margin measured instead):** step timing logged in 24 parallel-load runs. The OCR mock answers
+  30 ms after the request (`delay(30)`), so the spinner lives about 30 ms, and `findByTestId` checks once, then
+  every 50 ms. The test found the spinner 30–38 ms after the request, at or past the end of its window. Once it
+  found it **8 ms after the reply had been sent** and passed only because the reply hadn't been processed yet.
+  A GC pause or swap at that moment removes the spinner before the check: "Unable to find an element with
+  testID: document-insurance-reading" (`documentAutofill.test.tsx:64`) or `dl-upload-busy` (`:158`).
+- **Test bug, not the app:** on a device the spinner stays for the whole OCR call (seconds). The race the
+  user could hit, leaving the screen while reading, is handled. Unmount aborts the request
+  (`useDocumentAutofill.ts:27`), `read()` never rejects (`ocr.service.ts:78-83`), and the hook stops before any
+  state update or toast (`:40`). That is now pinned by a test, which fails when the unmount abort is removed.
+  A user would not have felt anything.
+- **Fix:** the two spinner tests use `ocrRepliesHeld`: the OCR reply waits until the spinner has been
+  asserted, then is released inside `act`. No retries and no longer timeouts. New test: "leaving the screen
+  while reading: the read is dropped, no 'Could not read' toast afterwards".
+- **Result, 10 runs of the file under 8 CPU-bound processes:**
+
+| Run | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tests | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 |
+| Insurance read | 1254 ms | 1219 ms | 1270 ms | 1246 ms | 1339 ms | 1256 ms | 1250 ms | 1259 ms | 1180 ms | 1306 ms |
+| Licence read | 719 ms | 690 ms | 787 ms | 715 ms | 711 ms | 718 ms | 718 ms | 774 ms | 772 ms | 762 ms |
+| Leave mid-read | 781 ms | 766 ms | 750 ms | 851 ms | 791 ms | 830 ms | 772 ms | 713 ms | 792 ms | 725 ms |
 
 ### 9.3 Profile % (bug A): what can and can't be said
 

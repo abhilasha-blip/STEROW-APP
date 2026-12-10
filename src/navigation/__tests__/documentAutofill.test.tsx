@@ -4,6 +4,7 @@ import { launchImageLibrary } from 'react-native-image-picker';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { __setFeatureFlagsForTests } from '@/config/features';
 import { strings } from '@/constants/strings';
+import { logger } from '@/utils/logger';
 import { makeSession, ocrFixtures, resetMyVehicles, setOnboardingBackend, TEST_OTP, vehicleRow } from '../../../test/msw/fixtures';
 import { requestLog, server } from '../../../test/msw/server';
 import { urls } from '../../../test/msw/urls';
@@ -35,6 +36,25 @@ function ocrReplies(url: string, body: object, status = 200) {
   return () => calls;
 }
 
+/**
+ * The OCR route answers only when the test releases it. For the "Reading your document…" checks: with a
+ * timed reply (30 ms) the spinner could be gone before findBy's next poll under load (measured: found
+ * 30–38 ms after the request, once after the reply was sent), so asserting it raced the reply.
+ */
+function ocrRepliesHeld(url: string, body: object, status = 200) {
+  let open: () => void = () => undefined;
+  const held = new Promise<void>(resolve => (open = resolve));
+  let calls = 0;
+  server.use(
+    http.post(url, async () => {
+      calls += 1;
+      await held;
+      return HttpResponse.json(body, { status });
+    }),
+  );
+  return { calls: () => calls, release: () => act(async () => open()) };
+}
+
 async function openUploadDocuments() {
   setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
   resetMyVehicles([vehicleRow('v-1', 'TS09EV2345')]);
@@ -58,10 +78,11 @@ async function pickFile(key: string, uri = 'file:///tmp/policy.jpg') {
 describe('autofill on the document cards', () => {
   it('success: "Reading your document…" → review form pre-filled + "Auto-filled – please check" → Confirm → saved', async () => {
     __setFeatureFlagsForTests({ OCR_ENABLED: true });
-    const calls = ocrReplies(urls.ocrDocument, ocrFixtures.insurance);
+    const ocr = ocrRepliesHeld(urls.ocrDocument, ocrFixtures.insurance);
     await openUploadDocuments();
     await pickFile('insurance');
     expect(await screen.findByTestId('document-insurance-reading')).toHaveTextContent(a.reading);
+    await ocr.release();
     await screen.findByTestId('document-insurance-autofill');
     expect(screen.getByTestId('document-insurance-autofill-policyNo').props.value).toBe('OG-27-1901-1800-00012345');
     expect(screen.getByTestId('document-insurance-autofill-insurer').props.value).toBe('ICICI Lombard');
@@ -73,7 +94,7 @@ describe('autofill on the document cards', () => {
     await fireEvent.changeText(screen.getByTestId('document-insurance-autofill-insurer'), 'ICICI Lombard GIC');
     await fireEvent.press(screen.getByTestId('document-insurance-autofill-confirm'));
     await screen.findByTestId('document-insurance-added');
-    expect(calls()).toBe(1);
+    expect(ocr.calls()).toBe(1);
 
     requestLog.length = 0;
     await fireEvent.press(screen.getByTestId('upload-documents-save'));
@@ -122,6 +143,22 @@ describe('autofill on the document cards', () => {
     await screen.findByTestId('document-fastag-added');
   });
 
+  it('leaving the screen while reading: the read is dropped, no "Could not read" toast afterwards', async () => {
+    __setFeatureFlagsForTests({ OCR_ENABLED: true });
+    const ocr = ocrRepliesHeld(urls.ocrDocument, ocrFixtures.couldNotRead, 400);
+    const info = jest.spyOn(logger, 'info');
+    await openUploadDocuments();
+    await pickFile('insurance');
+    await screen.findByTestId('document-insurance-reading');
+    await fireEvent.press(screen.getByTestId('light-screen-back'));
+    await screen.findByTestId('my-documents');
+    // Unmount aborts the request: read() returns "failed" and the hook stops before any toast / state update.
+    await waitFor(() => expect(info).toHaveBeenCalledWith('ocr failed', { docType: 'insurance', reason: 'error' }));
+    await ocr.release();
+    expect(screen.queryByText(a.couldNotRead)).toBeNull();
+    expect(ocr.calls()).toBe(1);
+  });
+
   it('flag off: no reading, no review form, no OCR call (as before)', async () => {
     const calls = ocrReplies(urls.ocrDocument, ocrFixtures.insurance);
     await openUploadDocuments();
@@ -151,11 +188,12 @@ describe('autofill on the driving licence (2/3)', () => {
 
   it('reads the licence → review (number upper-case, dates YYYY-MM-DD) → Confirm fills the form → Next saves it', async () => {
     __setFeatureFlagsForTests({ OCR_ENABLED: true });
-    ocrReplies(urls.ocrDrivingLicense, { data: { dl_number: ' ts0120110012345 ', issued_on: '15/01/2020', valid_upto: '2040-01-14', vehicle_classes: ['LMV'] } });
+    const ocr = ocrRepliesHeld(urls.ocrDrivingLicense, { data: { dl_number: ' ts0120110012345 ', issued_on: '15/01/2020', valid_upto: '2040-01-14', vehicle_classes: ['LMV'] } });
     await onStep2();
     expect(screen.getByTestId('onboarding-dl')).toHaveTextContent(new RegExp(strings.onboarding.drivingLicence.or)); // "Or" with OCR on
     await pickLicence();
     expect(await screen.findByTestId('dl-upload-busy')).toHaveTextContent(a.reading);
+    await ocr.release();
     await screen.findByTestId('dl-autofill');
     expect(screen.getByTestId('dl-autofill-dlNumber').props.value).toBe('TS0120110012345');
     expect(screen.getByTestId('dl-autofill-dlNumber-auto')).toBeTruthy();
