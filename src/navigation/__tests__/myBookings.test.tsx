@@ -298,7 +298,9 @@ describe('permissions (my_permissions via menus)', () => {
     expect(screen.getByTestId('drawer-bookings').props.accessibilityLabel).toBe(strings.tabs.services);
     expect(screen.getByTestId('drawer-services').props.accessibilityLabel).toBe('Book a Service');
     await fireEvent.press(screen.getByTestId('drawer-bookings'));
-    expect(within(await screen.findByTestId('my-bookings')).getByRole('header')).toHaveTextContent(t.title);
+    // One name: the list opened from the drawer is titled "Services" too (and from the tile: dashboard.test).
+    expect(within(await screen.findByTestId('my-bookings')).getByRole('header')).toHaveTextContent(strings.tabs.services);
+    expect(t.title).toBe(strings.tabs.services);
   });
 
   it('no My Bookings view: the Services tab (still in the tab bar) shows the no-access text, no list, no actions', async () => {

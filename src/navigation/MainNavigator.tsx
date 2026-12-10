@@ -119,7 +119,6 @@ function DealersStack() {
   );
 }
 
-const SERVICES_TAB_PARAMS = { inServicesTab: true } as const;
 
 /**
  * The Services tab's first screen: My Bookings, or (no view permission on My Bookings, as the tile and the
@@ -149,7 +148,7 @@ function ServicesStack() {
     <Services.Navigator
       screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: colors.dashboard.background } }}
     >
-      <Services.Screen name="MyBookings" component={ServicesBookings} initialParams={SERVICES_TAB_PARAMS} />
+      <Services.Screen name="MyBookings" component={ServicesBookings} />
       <Services.Screen name="BookingDetail" component={BookingDetailScreen} />
     </Services.Navigator>
   );

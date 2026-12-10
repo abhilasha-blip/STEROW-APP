@@ -457,7 +457,8 @@ export const strings = {
     },
   },
   myBookings: {
-    title: 'My Bookings',
+    /** One name wherever the list opens: dashboard tile, drawer row and the Services tab (tabs.services). */
+    title: 'Services',
     subtitle: 'Your bookings and their progress. Actions shown depend on your role.',
     emptyTitle: 'No bookings yet',
     emptyBody: 'Your service bookings will show up here.',

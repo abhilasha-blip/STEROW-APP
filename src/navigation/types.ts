@@ -56,8 +56,7 @@ export type HomeStackParamList = {
   /** "Congratulations!": outside the flow's stack, so Back goes to the dashboard. */
   BookingSuccess: { bookingNo: string; centreName: string };
   /** The user's bookings (service_bookings + booking_labels), newest first. */
-  /** `inServicesTab`: shown by the bottom Services tab (title "Services"); undefined from the tile / drawer. */
-  MyBookings: { inServicesTab?: boolean } | undefined;
+  MyBookings: undefined;
   /** One booking (/bookings/:id on the web). */
   BookingDetail: { id: string };
   /** Refer a Friend (drawer row, dashboard "Refer & Earn" slide). */

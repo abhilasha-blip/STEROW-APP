@@ -194,7 +194,7 @@ describe('Dashboard', () => {
     expect(screen.queryByText(/Service History/i)).toBeNull();
     expect(screen.getByLabelText(new RegExp(`^${strings.tabs.services}, `))).toBeTruthy(); // tile a11y label
     await fireEvent.press(tile);
-    expect(await screen.findByTestId('my-bookings')).toBeTruthy();
+    expect(within(await screen.findByTestId('my-bookings')).getByRole('header')).toHaveTextContent(strings.tabs.services);
   });
 
   it('no vehicle: the Services task row opens My Bookings', async () => {
