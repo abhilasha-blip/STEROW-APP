@@ -633,6 +633,11 @@ dropped connection, on staging if possible), U-05 (two RC rows for one vehicle),
 
 ---
 
+**Open question for the backend team (2026-12-10, ISS-18):** Does a trigger or rule overwrite
+`user_details.email`, and how should a phone-signup user's contact email be stored? (The app keeps its
+read-back check and specific error messages either way; the read-only SQL to answer it is in §9.2.)
+
+
 ## 8. Proposed fixes, in priority order (not applied)
 
 1. **ISS-01:** don't show step 2's load toast after a save; log query errors; show "Driving licence saved";
@@ -674,10 +679,13 @@ dropped connection, on staging if possible), U-05 (two RC rows for one vehicle),
 | Services (My Bookings) | Pass | simulator: `services-tab` (list, search, status filter, tab selected), dashboard tile "Services · 3 Records" · tests: `myBookings` (tab → list → same detail → back), `dashboard` | ISS-20 (title / drawer naming), ISS-22 (permission) |
 | My Documents | Pass | simulator: `my-documents` (Active / Expiring soon pills) · tests: `lightScreens` | — |
 | "Your profile is pending" % | **Fail → fixed on the client** | simulator: `profile-email-missing` (83%) vs `dashboard-complete` / `profile-email-saved-screen` (100%) · tests: `profileEmail.persistence` | ISS-18 (cause on the backend still to confirm) |
-| Services label: dashboard, drawer, tab | Pass for tile, task row, tab | simulator: dashboard + tab bar · tests: `dashboard` (tile == tab label, a11y labels, no "Service History" anywhere) | Drawer has no "Service History" row (ISS-20) |
+| Services label: dashboard, drawer, tab | Pass (drawer renamed 2026-12-10) | simulator: dashboard + tab bar · tests: `dashboard` (tile == tab label, a11y labels, no "Service History" anywhere) | Drawer has no "Service History" row (ISS-20) |
 
 Jest, full suite after the changes: 88 suites, 940 tests, 939 passed. The one failure was a timeout in
 `addVehicle.e2eEdges`, which passes 27/27 when run alone (the known flaky test, unrelated to this change).
+After the 2026-12-10 naming / no-access change: 941 tests, 939 passed. The 2 failures were
+`documentAutofill` (known, G-16) and `ServiceDealersScreen` "loading skeleton; error with retry". That one also
+failed once when run alone, then passed 3 runs in a row, so it's a new intermittent test, unrelated to this change.
 
 ### 9.2 New issues
 
@@ -729,21 +737,25 @@ The binary predated `@react-native-clipboard/clipboard` (Refer a Friend). Every 
 showed "TurboModuleRegistry.getEnforcing(...): 'RNCClipboard' could not be found". Rebuilt from this branch
 (Pods already had it; no `pod install`). Anyone testing on a device needs a native rebuild, not just Metro.
 
-#### ISS-20 · "Services" naming is only partly consistent (Low) · decision needed
+#### ISS-20 · "Services" naming is only partly consistent (Low) · FIXED 2026-12-10
 
 The dashboard tile, no-vehicle task row and bottom tab say "Services". But the screen they open is titled
 "My Bookings" (also inside the Services tab, which shows a back arrow that returns Home). The drawer has
 "My Services" (opens Book a Service) and "My Bookings" (this list), and no "Service History" row.
+**Decision and fix:** the screen title in the Services tab is "Services" (from the tile / drawer it stays
+"My Bookings"); drawer "My Bookings" → "Services", "My Services" → "Book a Service". Routes unchanged.
 
 #### ISS-21 · Demo backend: the fixed test OTP is disabled (Medium) · blocks live checks
 
 `POST /auth/otp/request` for the test number → `400 "Static test OTP is disabled or expired. Use your password."`
 No live read is possible (profile %, email), and `scripts/live-*.ts` / `smoke-auth` can't run.
 
-#### ISS-22 · The Services tab is always shown, even without booking view permission (Low)
+#### ISS-22 · The Services tab is always shown, even without booking view permission (Low) · FIXED 2026-12-10
 
 The tile, task row and drawer row hide when `my_permissions` denies My Bookings view (`canViewBookings`). The
 tab bar was kept unchanged as asked, so the tab still opens the list, and the backend's RLS decides what it returns.
+**Fix:** the tab stays; without that permission it shows "You don't have permission to do this." (the app's
+existing text, `strings.errors.notAllowed`), titled "Services", with no list, no request and no buttons.
 
 ### 9.3 Profile % (bug A): what can and can't be said
 
@@ -769,5 +781,6 @@ copy so the user sees what is missing (not applied):
 | M-9.3 | Same as M-9.2 from onboarding 1/3 (dashboard "Complete" → Next) | Same |
 | M-9.4 | Tap the Services tab → search, change Status → open a booking → back | Same list and detail as the dashboard tile; tab bar stays; back returns to the list |
 | M-9.5 | Start Book a Service from the dashboard | Tab bar hidden in the flow, back on leaving (unchanged) |
-| M-9.6 | VoiceOver on the Services tile and the no-vehicle task row | Reads "Services, N Records" / "Services. View your vehicle services" |
+| M-9.6 | VoiceOver on the Services tile, the no-vehicle task row and the drawer | Reads "Services, N Records" / "Services. View your vehicle services" / "Services", "Book a Service" |
+| M-9.7 | Account without My Bookings view → Services tab | "You don't have permission to do this.", no list, no buttons; tab bar unchanged |
 
