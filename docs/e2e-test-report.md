@@ -745,6 +745,8 @@ The dashboard tile, no-vehicle task row and bottom tab say "Services". But the s
 "My Services" (opens Book a Service) and "My Bookings" (this list), and no "Service History" row.
 **Decision and fix:** one name. The list is titled "Services" wherever it opens (dashboard tile, drawer row,
 Services tab); drawer "My Bookings" → "Services", "My Services" → "Book a Service". Routes unchanged.
+Booking detail: "Booking" while the booking loads (or if it can't be loaded), then "Booking <number>". It had
+fallen back to the list title, so it briefly read "Services" (test: `myBookings.test.tsx`, "Booking detail title").
 
 #### ISS-21 · Demo backend: the fixed test OTP is disabled (Medium) · blocks live checks
 
@@ -770,6 +772,33 @@ existing text, `strings.errors.notAllowed`), titled "Services", with no list, no
   asserted in this test).
 - **Fix:** the first read stays pending until the skeleton has been asserted, then rejects inside `act`.
   No retries and no longer timeouts. **Result: 10/10 runs of the file passed under the same CPU load.**
+
+#### ISS-24 · Add Vehicle tests AV-MM-01 / AV-MM-02 timed out under CPU load (Low, test) · FIXED
+
+- **Reproduced:** under 4 CPU-bound processes, the file failed in 1 of 5 runs (and 1 of 6, 1 of 2 targeted runs):
+  "Exceeded timeout of 5000 ms" with no step named, because the helper's own waits are also 5000 ms. The
+  durations were bimodal: about 300 ms or exactly 5 s. So something waited forever; nothing ran slowly.
+- **Evidence:** step logs plus the Make field's state at the moment of the press. In the failing run the press
+  landed on `{"busy":true,"disabled":true}`, while every passing press saw `busy:false, disabled:false`.
+  While the vehicle catalog (makes, models, variants) loads, Make is disabled with a spinner
+  (`AddVehicleScreen.tsx:186` `loading={catalog.isLoading}` → `SelectField.tsx:78/89`), so the press was
+  dropped, the sheet never opened, and the test waited for an option that could not appear. AV-MM-02 hit it
+  most often: as the second test it mounts in about 180 ms (vs. about 500 ms for the first), so its press could
+  beat the three catalog requests.
+- **Test bug, not app slowness:** the catalog loads in milliseconds, and the disabled + spinner state while it
+  loads is intended (AV-MM-04 asserts it). A user sees a short spinner on Make, and a tap during it does nothing,
+  like any disabled control. Ruled out: a slow or unmemoised list (option lists are memoised in
+  `AddVehicleScreen.tsx:76-77`; passing runs take 220–430 ms), and state updates after unmount (none logged). The one `act(...)` warning in this file (the Book a Service
+  wizard store `reset()` from a test that adds a vehicle during a booking) appears in every run, before and
+  after the fix, so it is unrelated to the timeouts. Left as is (noise only).
+- **Fix:** the test's `choose()` waits until the select is enabled before pressing, which is what a user waits
+  for. No retries, no longer timeouts. **Result, 10 runs of the file under the same CPU load:**
+
+| Run | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Tests | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 | 27/27 |
+| AV-MM-01 | 392 ms | 294 ms | 300 ms | 349 ms | 434 ms | 322 ms | 362 ms | 300 ms | 300 ms | 427 ms |
+| AV-MM-02 | 405 ms | 274 ms | 295 ms | 329 ms | 389 ms | 277 ms | 360 ms | 219 ms | 271 ms | 288 ms |
 
 ### 9.3 Profile % (bug A): what can and can't be said
 

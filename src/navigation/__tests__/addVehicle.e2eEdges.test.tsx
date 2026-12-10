@@ -32,7 +32,13 @@ async function openAddVehicle() {
   await screen.findByTestId('add-vehicle');
 }
 
+/**
+ * Opens a select and picks an option. Waits until the select is enabled first: while the vehicle catalog
+ * loads, Make is busy + disabled (by design, AV-MM-04) and a press is dropped, so pressing at mount could
+ * leave the sheet closed and the option wait would run into the test timeout (AV-MM-01/02 under CPU load).
+ */
 async function choose(select: string, option: string) {
+  await waitFor(() => expect(screen.getByTestId(select).props.accessibilityState).toMatchObject({ busy: false, disabled: false }));
   await fireEvent.press(screen.getByTestId(select));
   await fireEvent.press(await screen.findByTestId(`${select}-option-${option}`, {}, { timeout: 5000 }));
   await waitFor(() => expect(screen.queryByTestId(`${select}-sheet`)).toBeNull(), { timeout: 5000 });
