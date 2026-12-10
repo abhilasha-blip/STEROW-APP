@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { placesService, type PlaceDetails, type PlaceSuggestion } from '@/services/placesService';
 
-const DEBOUNCE_MS = 300;
+/** Typing pause before a Places request (exported for tests). */
+export const DEBOUNCE_MS = 300;
 
 /** Places autocomplete for one address field: debounced, one session token per search (reset after a pick). */
 export function usePlacesSearch() {

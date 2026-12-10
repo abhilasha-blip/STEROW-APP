@@ -524,7 +524,7 @@ Severity scale: **Blocker** (unusable / data loss) · **High** (wrong outcome on
 | G-13 | Book a Service | No "slot no longer available" message at submit (ISS-08) | inferred from code |
 | G-14 | Uploads | No progress indicator beyond the button spinner (no %); no cancel | inferred from code (`FileUploadCard`, `PrimaryButton loading`) |
 | G-15 | Session expiry mid-flow | Book a Service / uploads show "Your session has expired" as a toast only; the redirect relies on Supabase `onAuthStateChange` → sign-out (`auth.store.ts`) | inferred from code |
-| G-16 | Tests | `documentAutofill.test.tsx` (and once `bookService.flow.test.tsx`, once `FileUploadCard.test.tsx`) fail under memory pressure: they wait for a short-lived spinner. **`documentAutofill` fixed 2026-12-10 (ISS-25):** the OCR reply is held until the spinner is seen, no longer timeouts. The other two are still open | tests only (3 full runs) |
+| G-16 | Tests | `documentAutofill.test.tsx` (and once `bookService.flow.test.tsx`, once `FileUploadCard.test.tsx`) fail under memory pressure: they wait for a short-lived spinner. **All three fixed 2026-12-10, no retries and no longer timeouts:** `documentAutofill` (ISS-25, OCR reply held until the spinner is seen), `FileUploadCard` (ISS-26, the 400 ms sheet-dismiss fallback inside each pick), `bookService.flow` (ISS-27, the 300 ms Places debounce inside a wait). None failed on demand here; each had a measured fixed-delay race | tests only (3 full runs) |
 | G-17 | Dashboard / My Documents | Expired documents still count as "Available": the Documents tile counts every vdocs row + the DL with a HEAD count (`dashboard.service.ts`, `fetchDashboardCounts`), so an expired DL + expired insurance show "2 Available". My Documents lists them with the "Expired" pill, which is labelled correctly. **Left unchanged on purpose** (not part of the approved change) | tests only (PP-EXP-16) |
 | G-18 | Profile % | "Today" is the **device** clock; the app has no server time. Moving the device date back makes an expired document count again, and moving it forward makes a valid one look expired. Only the percentage and the bar are affected, never access | inferred from code (`useLocalDay.ts`, `profileCompletion.ts`) |
 
@@ -828,6 +828,47 @@ existing text, `strings.errors.notAllowed`), titled "Services", with no list, no
 | Insurance read | 1254 ms | 1219 ms | 1270 ms | 1246 ms | 1339 ms | 1256 ms | 1250 ms | 1259 ms | 1180 ms | 1306 ms |
 | Licence read | 719 ms | 690 ms | 787 ms | 715 ms | 711 ms | 718 ms | 718 ms | 774 ms | 772 ms | 762 ms |
 | Leave mid-read | 781 ms | 766 ms | 750 ms | 851 ms | 791 ms | 830 ms | 772 ms | 713 ms | 792 ms | 725 ms |
+
+#### ISS-26 · `FileUploadCard` picks spent 400 ms of real time inside a 1000 ms wait (Low, test) · FIXED
+
+- **Reproduction:** not reproduced as a failure. 16 of 16 runs passed (8 under 8 CPU-bound processes, plus
+  4 parallel copies). The recorded failure (§1, full run 3) didn't name the test.
+- **Evidence:** every file-picking test took about 440 ms, and the two-pick test 856 ms. Measured under 4 parallel
+  copies: press on a source option → picker called = **409–414 ms (28 samples)**. The source sheet opens the
+  picker only after it has closed (`PhotoSourceSheet.tsx:41, 60`). On iOS, `BottomSheet` waits for the Modal's
+  `onDismiss`, with a 400 ms fallback timer (`BottomSheet.tsx:59, 128`), and Jest never emits `onDismiss`. So
+  each pick waited on the fallback timer inside the next `findBy`'s 1000 ms. A pause of about 580 ms (GC / swap) failed it.
+- **Test bug, not the app:** on a device, iOS sends `onDismiss` when the slide-out ends, and Android fires
+  "closed" at once (`BottomSheet.tsx:124-126`). The 400 ms is only a safety net, and users don't wait for it.
+- **Fix:** in this test file, React Native's Modal is wrapped to send `onDismiss` when it goes from visible to
+  hidden, as iOS does. The app code is unchanged. A delivered `onDismiss` and the fallback can't both fire
+  (`closedFired`). Picking tests went from about 440 ms to 9–24 ms.
+- **Not changed:** every other suite that closes a `BottomSheet` still takes the 400 ms fallback under Jest. A
+  global version of this wrapper belongs in `test/setup.ts` (currently uncommitted local changes, so left alone).
+
+#### ISS-27 · `bookService.flow` Places search: a 300 ms debounce inside a 1000 ms wait (Low, test) · FIXED
+
+- **Reproduction:** not reproduced as a failure. 8 of 8 runs passed under 8 CPU-bound processes. The recorded
+  failure (§1, full run 1) didn't name the test.
+- **Evidence:** I lowered Testing Library's wait limit for this file to find the longest single wait. At 500 ms,
+  3 of 3 runs passed under load. At 250 ms, with 4 parallel copies, exactly one test failed in all 4:
+  "Places: … search → pick fills the Address", `Unable to find … pickup-suggestion-ChIJ1`. The suggestion
+  appears only after the real 300 ms typing debounce (`usePlacesSearch.ts:5`), inside `findBy`'s 1000 ms:
+  a margin of about 700 ms. This was the only wait in the file over 250 ms, so it is the likely cause of the
+  recorded failure. That can't be proven, because the failing test wasn't recorded.
+- **Test bug, not the app:** the debounce is intended (one request per typing pause).
+- **Fix:** in that test, a timer with exactly the debounce delay runs on the next tick. The debounce logic still
+  runs, and other timers keep their delays. `DEBOUNCE_MS` is exported for this (no behaviour change). After the
+  fix, every wait in the file finishes under 250 ms (4 of 4 parallel copies with the 250 ms limit).
+
+**Result, 10 runs of each file under 8 CPU-bound processes:**
+
+| Run | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `bookService.flow` | 34/34 | 34/34 | 34/34 | 34/34 | 34/34 | 34/34 | 34/34 | 34/34 | 34/34 | 34/34 |
+| Places test (whole test) | 492 ms | 538 ms | 430 ms | 562 ms | 486 ms | 563 ms | 502 ms | 489 ms | 820 ms | 572 ms |
+| `FileUploadCard` | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 | 8/8 |
+| Slowest upload test | 93 ms | 74 ms | 69 ms | 92 ms | 71 ms | 68 ms | 71 ms | 65 ms | 84 ms | 71 ms |
 
 ### 9.3 Profile % (bug A): what can and can't be said
 

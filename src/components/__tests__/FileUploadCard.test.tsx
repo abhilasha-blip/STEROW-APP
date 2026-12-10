@@ -8,6 +8,27 @@ import type { UploadedFile } from '@/utils/uploadFile';
 import { Providers } from '../../../test/render';
 import FileUploadCard from '../FileUploadCard';
 
+/**
+ * React Native's Modal, plus the onDismiss iOS sends once a visible modal is hidden. Jest never emits it, so
+ * every pick waited for BottomSheet's 400 ms fallback timer (measured 409–414 ms per pick), all inside the next
+ * findBy's 1000 ms: a GC / swap pause past ~580 ms failed the test (G-16, ISS-26). The app code is unchanged.
+ */
+jest.mock('react-native/Libraries/Modal/Modal', () => {
+  const ReactActual = jest.requireActual<typeof import('react')>('react');
+  const ActualModal = jest.requireActual('react-native/Libraries/Modal/Modal').default;
+  function IosModal(props: { visible?: boolean; onDismiss?: () => void }) {
+    const wasVisible = ReactActual.useRef(props.visible);
+    ReactActual.useEffect(() => {
+      if (wasVisible.current && !props.visible) {
+        props.onDismiss?.();
+      }
+      wasVisible.current = props.visible;
+    }, [props]);
+    return ReactActual.createElement(ActualModal, props);
+  }
+  return { __esModule: true, default: IosModal };
+});
+
 const u = strings.onboarding.upload;
 const mockedLibrary = launchImageLibrary as jest.MockedFunction<typeof launchImageLibrary>;
 const mockedPick = pick as jest.MockedFunction<typeof pick>;

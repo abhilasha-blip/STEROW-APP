@@ -9,6 +9,7 @@ import { strings } from '@/constants/strings';
 import { BOOKING_ID, BOOKING_NO, bookingBackend, centreRow } from '../../../test/msw/booking';
 import { makeSession, resetMyVehicles, setOnboardingBackend, UID, vehicleRow } from '../../../test/msw/fixtures';
 import { renderApp, resetAppState } from '../../../test/render';
+import { DEBOUNCE_MS as PLACES_DEBOUNCE_MS } from '@/hooks/booking/usePlacesSearch';
 
 const b = strings.bookService;
 const disabled = (id: string) => screen.getByTestId(id).props.accessibilityState?.disabled === true;
@@ -451,6 +452,11 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
       }),
     );
     await fireEvent.press(screen.getByTestId('mode-both'));
+    // The search debounce (300 ms of real time) ran inside the next findBy's 1000 ms (G-16, ISS-27): the
+    // debounce timer still runs, on the next tick instead. Other timers keep their delay.
+    const realSetTimeout = globalThis.setTimeout;
+    jest.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) =>
+      realSetTimeout(fn, ms === PLACES_DEBOUNCE_MS ? 0 : ms)) as typeof setTimeout);
     await fireEvent.changeText(await screen.findByTestId('pickup-search'), 'Kondapur');
     await fireEvent.press(await screen.findByTestId('pickup-suggestion-ChIJ1'));
     await waitFor(() => expect(screen.getByTestId('pickup-text').props.value).toBe('Kondapur, Hyderabad, Telangana 500084, India'));
