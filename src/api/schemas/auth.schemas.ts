@@ -6,6 +6,17 @@ import { ApiError } from '../errors';
 export const OtpRequestResponse = z.object({
   requestId: z.string().min(1),
   isNewUser: z.boolean().optional(),
+  /**
+   * Test/demo backends only: the code itself, shown on Verify OTP when SHOW_TEST_OTP is on
+   * (config/env). Never log or store it. A missing, empty or malformed value is dropped (never a
+   * schema mismatch), so it can't affect sign-in.
+   */
+  displayOtp: z
+    .string()
+    .optional()
+    .catch(undefined)
+    .transform(v => v?.trim() || undefined)
+    .optional(),
 });
 export type OtpRequestResponse = z.infer<typeof OtpRequestResponse>;
 

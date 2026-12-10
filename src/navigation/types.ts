@@ -16,6 +16,8 @@ export type AuthStackParamList = {
     /** National number as typed (no dial code). */
     phone: string;
     requestId: string;
+    /** Test backends only (see OtpRequestResponse.displayOtp). In memory only: never logged or stored. */
+    displayOtp?: string;
     fullName?: string;
     referralCode?: string;
   };

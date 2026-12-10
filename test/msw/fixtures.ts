@@ -46,6 +46,9 @@ export function makeSession(expiresInS = 3600) {
 }
 
 export const otpRequestData = otpRequestExample.body.data;
+/** Test/demo backends echo the code as `displayOtp` (web capture: result.displayOtp). Fake values. */
+export const DISPLAY_OTP = '370127';
+export const DISPLAY_OTP_RESENT = '481592';
 
 export const userDetailsRow = { ...userDetailsExample[0], full_name: 'Test User', phone: TEST_PHONE };
 /** Per-test changes to the user_details row the GET returns (e.g. an avatar); reset before each test. */

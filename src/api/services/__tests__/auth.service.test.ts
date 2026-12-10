@@ -32,6 +32,24 @@ describe('requestOtp', () => {
     expect(lastBody(urls.otpRequest)).toEqual({ phone: '9876543210', purpose: 'signin' });
   });
 
+  it('maps displayOtp (test backends); missing / empty / non-string → undefined, never a schema error', async () => {
+    const reply = (extra: Record<string, unknown>) =>
+      server.use(
+        http.post(urls.otpRequest, () =>
+          HttpResponse.json({ data: { requestId: 'req-x', isNewUser: true, ...extra } }),
+        ),
+      );
+    const call = () => requestOtp({ country: 'IN', phone: '9876543210', purpose: 'signin' });
+    reply({ displayOtp: '370127' });
+    expect(await call()).toEqual({ requestId: 'req-x', isNewUser: true, displayOtp: '370127' });
+    for (const displayOtp of [undefined, '', '  ', null, 370127, { code: '1' }]) {
+      reply({ displayOtp });
+      const r = await call();
+      expect(r.displayOtp).toBeUndefined();
+      expect(r).toMatchObject({ requestId: 'req-x', isNewUser: true });
+    }
+  });
+
   it('signup: sends normalized fullName and referralCode, omitting empty optionals', async () => {
     await requestOtp({ country: 'IN', phone: '9876543210', purpose: 'signup', fullName: '  Ravi   Kumar ', referralCode: 'str ab12' });
     expect(lastBody(urls.otpRequest)).toEqual({

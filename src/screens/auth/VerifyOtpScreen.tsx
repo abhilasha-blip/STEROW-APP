@@ -7,6 +7,7 @@ import OtpInput, { type OtpInputHandle } from '@/components/OtpInput';
 import PrimaryButton from '@/components/PrimaryButton';
 import ScreenContainer, { type ViewRef } from '@/components/ScreenContainer';
 import { useToast } from '@/components/Toast';
+import { getEnv } from '@/config/env';
 import { OTP_LENGTH, RESEND_COOLDOWN_S } from '@/constants/auth';
 import { strings } from '@/constants/strings';
 import { useRequestOtp } from '@/hooks/api/useRequestOtp';
@@ -15,7 +16,7 @@ import { useCountdown } from '@/hooks/useCountdown';
 import type { AuthStackScreenProps } from '@/navigation/types';
 import { haptics } from '@/services/haptics';
 import { useAuthStore } from '@/store/auth.store';
-import { useTheme } from '@/theme';
+import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { mask } from '@/utils/phone';
 import { useScale } from '@/utils/scale';
 import { formatCountdown, isValidOtp } from '@/utils/validation';
@@ -23,7 +24,17 @@ import { formatCountdown, isValidOtp } from '@/utils/validation';
 const t = strings.verifyOtp;
 
 /** Vertical gaps measured from design/verify-otp.png. */
-const GAP = { title: 38.4, description: 14.7, label: 57.5, boxes: 6.4, resend: 21, button: 46 };
+/** testOtp / labelAfterTestOtp: around the test-build-only "Test OTP" box (not in the design). */
+const GAP = {
+  title: 38.4,
+  description: 14.7,
+  label: 57.5,
+  boxes: 6.4,
+  resend: 21,
+  button: 46,
+  testOtp: 24,
+  labelAfterTestOtp: 16,
+};
 /** The Figma gap is sized for 4 boxes; 6 boxes use half of it so they fit the same width. */
 const OTP_GAP_DIVISOR = OTP_LENGTH > 4 ? 2 : 1;
 
@@ -33,12 +44,16 @@ export default function VerifyOtpScreen({ route }: AuthStackScreenProps<'VerifyO
   const { mode, country, phone, fullName, referralCode } = route.params;
   const { s, vs } = useScale();
   const { sizes } = useTheme();
+  const themed = useThemedStyles(makeStyles);
   const toast = useToast();
   const otpRef = useRef<OtpInputHandle>(null);
   const buttonRef = useRef<ViewRef>(null);
 
   /** Always verify with the newest requestId (a resend invalidates the previous one). */
   const [requestId, setRequestId] = useState(route.params.requestId);
+  /** Test builds only: the code the backend echoed for the current request (memory only, never logged). */
+  const [displayOtp, setDisplayOtp] = useState(route.params.displayOtp);
+  const testOtp = getEnv().SHOW_TEST_OTP && displayOtp ? displayOtp : undefined;
   const [code, setCode] = useState('');
   const [error, setError] = useState<ErrorState>();
   /** Too many wrong codes: the boxes stay cleared and disabled until a new OTP is sent. */
@@ -138,6 +153,7 @@ export default function VerifyOtpScreen({ route }: AuthStackScreenProps<'VerifyO
       {
         onSuccess: res => {
           setRequestId(res.requestId);
+          setDisplayOtp(res.displayOtp);
           setCode('');
           setLocked(false); // a new code: the boxes work again
           setError(undefined);
@@ -174,7 +190,27 @@ export default function VerifyOtpScreen({ route }: AuthStackScreenProps<'VerifyO
         {t.description(mask(country, phone))}
       </AppText>
 
-      <AppText variant="label" style={{ marginTop: vs(GAP.label) }} importantForAccessibility="no">
+      {!!testOtp && (
+        <Pressable
+          testID="test-otp"
+          onPress={() => onChangeCode(testOtp)}
+          disabled={locked || busy}
+          style={[themed.testOtp, { marginTop: vs(GAP.testOtp) }]}
+          accessibilityRole="button"
+          accessibilityLabel={t.testOtp(testOtp)}
+          accessibilityHint={t.testOtpA11yHint}
+        >
+          <AppText variant="captionStrong" color="text.secondary">
+            {t.testOtp(testOtp)}
+          </AppText>
+        </Pressable>
+      )}
+
+      <AppText
+        variant="label"
+        style={{ marginTop: vs(testOtp ? GAP.labelAfterTestOtp : GAP.label) }}
+        importantForAccessibility="no"
+      >
         {t.codeLabel}
       </AppText>
       <OtpInput
@@ -235,3 +271,17 @@ const styles = StyleSheet.create({
   error: { marginTop: 8 },
   resendRow: { flexDirection: 'row', justifyContent: 'center' },
 });
+
+const makeStyles = ({ colors, radius, spacing }: Theme) =>
+  StyleSheet.create({
+    testOtp: {
+      alignSelf: 'flex-start',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: colors.input.borderFocused,
+      backgroundColor: colors.surface.card,
+    },
+  });

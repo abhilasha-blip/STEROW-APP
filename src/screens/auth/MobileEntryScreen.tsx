@@ -187,9 +187,9 @@ export default function MobileEntryScreen({ navigation, route }: AuthStackScreen
       referralCode: signup && referralCode.current ? referralCode.current : undefined,
     };
     requestOtp.mutate(input, {
-      onSuccess: ({ requestId }) => {
+      onSuccess: ({ requestId, displayOtp }) => {
         toast.success(t[submittedMode].otpSent);
-        navigation.navigate('VerifyOtp', { mode: submittedMode, requestId, ...input });
+        navigation.navigate('VerifyOtp', { mode: submittedMode, requestId, displayOtp, ...input });
       },
       onError: error => {
         const e = toUserError(error, 'otpRequest');

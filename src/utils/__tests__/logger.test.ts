@@ -24,6 +24,12 @@ describe('logger', () => {
     });
   });
 
+  it('redacts the test displayOtp in logged API replies', () => {
+    expect(redact({ data: { requestId: 'r', isNewUser: false, displayOtp: '370127' } })).toEqual({
+      data: { requestId: '[REDACTED]', isNewUser: false, displayOtp: '[REDACTED]' },
+    });
+  });
+
   it('stops at a max depth', () => {
     const deep = { a: { b: { c: { d: { e: { f: { g: { h: 1 } } } } } } } };
     expect(JSON.stringify(redact(deep))).toContain('[…]');

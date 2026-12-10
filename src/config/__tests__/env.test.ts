@@ -14,8 +14,19 @@ describe('env', () => {
       SUPABASE_URL: 'https://p.supabase.co',
       SUPABASE_ANON_KEY: 'key',
       TEST_PHONE: '9999999999',
+      SHOW_TEST_OTP: true,
     });
     expect(parseEnv(valid, false).TEST_PHONE).toBeUndefined();
+  });
+
+  it('SHOW_TEST_OTP: unset/empty → on in dev, off in release; "true"/"false" override both', () => {
+    expect(parseEnv(valid, true).SHOW_TEST_OTP).toBe(true);
+    expect(parseEnv(valid, false).SHOW_TEST_OTP).toBe(false);
+    expect(parseEnv({ ...valid, SHOW_TEST_OTP: '' }, false).SHOW_TEST_OTP).toBe(false);
+    expect(parseEnv({ ...valid, SHOW_TEST_OTP: 'true' }, false).SHOW_TEST_OTP).toBe(true);
+    expect(parseEnv({ ...valid, SHOW_TEST_OTP: ' TRUE ' }, false).SHOW_TEST_OTP).toBe(true);
+    expect(parseEnv({ ...valid, SHOW_TEST_OTP: 'false' }, true).SHOW_TEST_OTP).toBe(false);
+    expect(parseEnv({ ...valid, SHOW_TEST_OTP: 'yes' }, false).SHOW_TEST_OTP).toBe(false);
   });
 
   it('throws a clear error naming missing variables', () => {

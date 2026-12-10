@@ -66,6 +66,9 @@ export const strings = {
     resendInA11y: (seconds: number) => `Resend code in ${seconds} seconds`,
     resent: 'A new code has been sent',
     invalidCode: 'Invalid code. Please try again.',
+    /** Test builds only (SHOW_TEST_OTP). */
+    testOtp: (code: string) => `Test OTP: ${code}`,
+    testOtpA11yHint: 'Fills in the code',
     otpBoxLabel: (index: number, digit?: string) =>
       `Digit ${index + 1}${digit ? `, ${digit}` : ', empty'}`,
   },
