@@ -6,7 +6,7 @@ import { categoryLabel, estimateItemStatusLabel, statusLabel, titleCase } from '
 import { matchesBookingSearch } from '@/utils/booking/search';
 import { istDateTime } from '@/utils/booking/time';
 import type { BookingListItem } from '@/services/bookingTypes';
-import { searchCentres, sortCentres, servesMake } from '@/utils/booking/centres';
+import { centreName, searchCentres, sortCentres } from '@/utils/booking/centres';
 import type { BookingCentre } from '@/services/bookingTypes';
 
 describe('haversine', () => {
@@ -132,25 +132,26 @@ describe('centres: search and sort', () => {
   });
 
   it('Best Match: head office first, then name', () => {
-    expect(sortCentres(all, 'best', null, null).map(v => v.centre.branchId)).toEqual(['kun', 'bosch', 'mg']);
+    expect(sortCentres(all, 'best', null).map(v => v.centre.branchId)).toEqual(['kun', 'bosch', 'mg']);
   });
   it('Name: A–Z', () => {
-    expect(sortCentres(all, 'name', null, null).map(v => v.centre.branchId)).toEqual(['bosch', 'kun', 'mg']);
+    expect(sortCentres(all, 'name', null).map(v => v.centre.branchId)).toEqual(['bosch', 'kun', 'mg']);
   });
   it('Nearest: by km, no coordinates last; without a location it is Best Match', () => {
     const me = { latitude: 17.4486, longitude: 78.3908 };
-    const views = sortCentres(all, 'nearest', me, null);
+    const views = sortCentres(all, 'nearest', me);
     expect(views.map(v => v.centre.branchId)).toEqual(['bosch', 'kun', 'mg']);
     expect(views[2].distanceKm).toBeNull();
-    expect(sortCentres(all, 'nearest', null, null).map(v => v.centre.branchId)).toEqual(['kun', 'bosch', 'mg']);
+    expect(sortCentres(all, 'nearest', null).map(v => v.centre.branchId)).toEqual(['kun', 'bosch', 'mg']);
   });
-  it('centres for another make stay but go last (any sort)', () => {
-    expect(servesMake(mg, 'Hyundai')).toBe(false);
-    expect(servesMake(bosch, 'Hyundai')).toBe(true);
-    expect(servesMake(kun, 'hyundai')).toBe(true);
-    expect(servesMake(mg, null)).toBe(true);
-    expect(sortCentres(all, 'name', null, 'MG').map(v => v.centre.branchId)).toEqual(['bosch', 'mg', 'kun']);
+  it('never ordered or filtered by car brand: every centre, same order whatever the vehicle', () => {
+    expect(sortCentres(all, 'name', null).map(v => v.centre.branchId)).toEqual(['bosch', 'kun', 'mg']);
   });
+  it('card name: the centre name only (no branch suffix)', () => {
+    expect(centreName(bosch)).toBe('Bosch Car Service');
+    expect(centreName({ ...bosch, vendorName: '' })).toBe('Madhapur');
+  });
+
 });
 
 describe('My Bookings search', () => {

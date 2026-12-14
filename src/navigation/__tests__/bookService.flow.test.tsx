@@ -186,19 +186,22 @@ describe('Step 3 – centre', () => {
     ];
   });
 
-  it('search (name / area / pincode), sort, "{vendor} - {branch}", Head office, "No ratings yet", "—" without coordinates', async () => {
+  it('search (name / area / pincode), sort, the centre name only (no brands), Head office, "No ratings yet", "—" without coordinates', async () => {
     await openBookService();
     await step1();
     await step2Service();
     const kun = await screen.findByTestId('centre-branch-1');
-    expect(kun).toHaveTextContent(/Kun Hyundai Service Centre - Kun Hyundai Kondapur/);
+    expect(kun).toHaveTextContent(/^Kun Hyundai Service Centre/);
+    expect(kun).not.toHaveTextContent(/ - Kun Hyundai Kondapur/);
+    // No car brand names / chips on the card.
+    expect(screen.getByTestId('centre-branch-2')).not.toHaveTextContent(/MG/);
     expect(screen.getByTestId('centre-branch-1-head-office')).toHaveTextContent(b.centre.headOffice);
     expect(kun).toHaveTextContent(new RegExp(b.centre.noRatings));
     expect(screen.getByTestId('centre-branch-1-distance')).toHaveTextContent('—');
-    // The vehicle is an MG: the Hyundai-only centre stays but goes last.
-    expect(screen.getByTestId('centre-branch-1-other-make')).toHaveTextContent('May not service MG');
+    // The vehicle is an MG: no brand filter or ordering (Best Match: head office first) and no hint.
+    expect(screen.queryByTestId('centre-branch-1-other-make')).toBeNull();
     const order = () => screen.getAllByTestId(/^centre-branch-\d$/).map(n => n.props.testID);
-    expect(order()).toEqual(['centre-branch-2', 'centre-branch-1']);
+    expect(order()).toEqual(['centre-branch-1', 'centre-branch-2']);
     await fireEvent.changeText(screen.getByTestId('centre-search'), '500084');
     expect(order()).toEqual(['centre-branch-1']);
     await fireEvent.changeText(screen.getByTestId('centre-search'), 'madhapur');

@@ -6,29 +6,32 @@ import { strings } from '@/constants/strings';
 import { makeCardStyle } from '@/features/common/Card';
 import PressScale from '@/features/common/PressScale';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
+import { centreName } from '@/utils/booking/centres';
 import DealerChips, { chipTexts } from './DealerChips';
 import DealerLogo from './DealerLogo';
 import type { DealerView } from './useDealers';
 
 type Props = { dealer: DealerView; selected: boolean; onPress: (d: DealerView) => void };
 
+/** A dealer on Service Dealers: the centre's name only (centreName: no branch suffix, no car brands). */
 function DealerCard({ dealer: d, selected, onPress }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const name = centreName(d.centre);
   return (
     <PressScale
       testID={`dealer-${d.branchId}`}
       onPress={() => onPress(d)}
       accessibilityRole="button"
-      accessibilityLabel={strings.dealers.cardA11y([d.name, d.address, ...chipTexts(d)])}
+      accessibilityLabel={strings.dealers.cardA11y([name, d.address, ...chipTexts(d)])}
       accessibilityState={{ selected }}
       style={[styles.card, selected && styles.selected]}
     >
       <View style={styles.row}>
         <DealerLogo dealer={d} />
         <View style={styles.body}>
-          <AppText variant="cardTitle" color="loyalty.text" numberOfLines={2}>
-            {d.name}
+          <AppText testID={`dealer-${d.branchId}-name`} variant="cardTitle" color="loyalty.text" numberOfLines={2}>
+            {name}
           </AppText>
           {!!d.address && (
             <View style={styles.address}>

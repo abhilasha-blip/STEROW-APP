@@ -8,25 +8,25 @@ import Star from '@/assets/icons/book-service/star.svg';
 import AppText from '@/components/AppText';
 import { strings } from '@/constants/strings';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
-import { centreTitle, type CentreView } from '@/utils/booking/centres';
+import { centreName, type CentreView } from '@/utils/booking/centres';
 import { formatDistance } from '@/utils/booking/haversine';
 import SelectableCard from './SelectableCard';
 import SelectionIndicator from './SelectionIndicator';
 
 const t = strings.bookService.centre;
 
-type Props = { view: CentreView; selected: boolean; onSelect: (branchId: string) => void; vehicleMake?: string };
+type Props = { view: CentreView; selected: boolean; onSelect: (branchId: string) => void };
 
 /**
- * A service centre (step3.svg card; the web's content): "{vendor} - {branch}", "Head office" when it is the
- * main branch, "No ratings yet" (no ratings exist), the address, the distance ("—" without coordinates or
- * location) and the brand chips. No logos (the backend has none).
+ * A service centre (step3.svg card): the centre's name only (centreName: no branch suffix, no car brand
+ * names or chips), "Head office" when it is the main branch, "No ratings yet" (no ratings exist), the
+ * address and the distance ("—" without coordinates or location). No logos (the backend has none).
  */
-function CentreCard({ view, selected, onSelect, vehicleMake }: Props) {
+function CentreCard({ view, selected, onSelect }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const c = view.centre;
-  const title = centreTitle(c);
+  const title = centreName(c);
   const address = [c.address, c.city, c.pinCode].filter(Boolean).join(', ');
   const distance = formatDistance(view.distanceKm);
   return (
@@ -83,22 +83,6 @@ function CentreCard({ view, selected, onSelect, vehicleMake }: Props) {
           </AppText>
         </View>
       </View>
-      {c.brandNames.length > 0 && (
-        <View style={styles.brands}>
-          {c.brandNames.map(b => (
-            <View key={b} style={styles.brand}>
-              <AppText variant="badge" color="booking.subtitle">
-                {b}
-              </AppText>
-            </View>
-          ))}
-        </View>
-      )}
-      {!view.servesMake && !!vehicleMake && (
-        <AppText testID={`centre-${c.branchId}-other-make`} variant="hint" color="booking.meta" style={styles.otherMake}>
-          {t.otherMake(vehicleMake)}
-        </AppText>
-      )}
     </SelectableCard>
   );
 }
@@ -123,14 +107,4 @@ const makeStyles = ({ colors, radius }: Theme) =>
       borderColor: colors.booking.pillBorder,
     },
     pillLabel: { marginLeft: 4 },
-    brands: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, marginTop: 6 },
-    brand: {
-      height: 20,
-      paddingHorizontal: 8,
-      borderRadius: radius.pill,
-      borderWidth: 1,
-      borderColor: colors.booking.chipBorder,
-      justifyContent: 'center',
-    },
-    otherMake: { marginTop: 6 },
   });

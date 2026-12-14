@@ -398,7 +398,6 @@ export const strings = {
       headOffice: 'Head office',
       multiBrand: 'Multi brand',
       noRatings: 'No ratings yet',
-      otherMake: (make: string) => `May not service ${make}`,
       emptyTitle: 'No service centers found.',
       emptyBody: 'You can compare distance and service options.',
       clearSearch: 'Clear search',

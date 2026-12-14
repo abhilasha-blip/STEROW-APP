@@ -6,7 +6,7 @@ import AppText from '@/components/AppText';
 import LinkButton from '@/components/LinkButton';
 import TextField from '@/components/TextField';
 import { strings } from '@/constants/strings';
-import { useBookableVehicles, useBookingCentres } from '@/hooks/booking/useBookingData';
+import { useBookingCentres } from '@/hooks/booking/useBookingData';
 import { useDeviceLocation } from '@/hooks/booking/useDeviceLocation';
 import type { BookServiceStackScreenProps } from '@/navigation/types';
 import { qaAutoLocate } from '@/services/location';
@@ -27,7 +27,7 @@ const SORTS: CentreSort[] = ['best', 'nearest', 'name'];
  * Step 3 – Choose Service Center (step3.svg look, the web's behaviour): every centre from one call, then
  * on the device: search (name, branch, address, city, pincode), sort Best Match / Nearest / Name, "My
  * Location" (permission → haversine km; centres without coordinates "—"; denied → "Allow location access
- * to see distances." and Best Match). Centres for another make stay, sorted last. Once a centre is chosen,
+ * to see distances." and Best Match). Never filtered or ordered by car brand. Once a centre is chosen,
  * the "Talk to Technician" radio (off by default; tap again to turn it off) → service_bookings
  * .talk_to_technician, for any request type. Then the booking summary.
  */
@@ -35,19 +35,16 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const centres = useBookingCentres();
-  const vehicles = useBookableVehicles();
-  const vehicleId = useBookingWizardStore(s => s.vehicleId);
   const centerId = useBookingWizardStore(s => s.centerId);
   const setCentre = useBookingWizardStore(s => s.setCentre);
   const talkToTechnician = useBookingWizardStore(s => s.talkToTechnician);
   const toggleTalkToTechnician = useBookingWizardStore(s => s.toggleTalkToTechnician);
-  const make = vehicles.data?.find(v => v.id === vehicleId)?.makeName ?? null;
   const location = useDeviceLocation();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CentreSort>('best');
   const list = useMemo(
-    () => sortCentres(searchCentres(centres.data ?? [], query), sort, location.coords, make),
-    [centres.data, query, sort, location.coords, make],
+    () => sortCentres(searchCentres(centres.data ?? [], query), sort, location.coords),
+    [centres.data, query, sort, location.coords],
   );
   const chosenVisible = list.some(v => v.centre.branchId === centerId);
 
@@ -173,7 +170,6 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
                 view={v}
                 selected={v.centre.branchId === centerId}
                 onSelect={setCentre}
-                vehicleMake={make ?? undefined}
               />
             ))}
           </View>

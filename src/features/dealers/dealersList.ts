@@ -38,7 +38,6 @@ export function sortDealers(list: readonly DealerView[], sort: DealerSort, locat
     list.map(d => d.centre),
     sort === 'nearest' ? 'nearest' : 'best',
     location,
-    null,
   ).map(v => byId.get(v.centre.branchId)!);
   if (sort === 'topRated') {
     return base

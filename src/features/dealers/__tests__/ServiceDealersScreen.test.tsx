@@ -18,11 +18,11 @@ afterEach(() => {
 });
 
 describe('Service Dealers', () => {
-  it('centres only (no extras, no banners): name, address, Multi Brand where true; no rating / offer chips, no banner', async () => {
+  it('centres only (no extras, no banners): the centre name only, address, Multi Brand where true; no rating / offer chips, no banner', async () => {
     seedDealers({ extras: {}, banners: [] });
     await renderScreen(ServiceDealersScreen);
     const card = await screen.findByTestId('dealer-d3');
-    expect(card).toHaveTextContent(/Goodyear Autocar - Madhapur/);
+    expect(screen.getByTestId('dealer-d3-name')).toHaveTextContent('Goodyear Autocar', { exact: true });
     expect(card).toHaveTextContent(/Madhapur Main Road, Hyderabad, 500032/);
     expect(screen.getByTestId('dealer-d3-multibrand')).toBeTruthy();
     expect(screen.queryByTestId('dealer-d1-multibrand')).toBeNull();
