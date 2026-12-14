@@ -20,7 +20,8 @@ import BookingOverviewSection, { overviewSummary } from './details/BookingOvervi
 import EstimationsSection from './details/EstimationsSection';
 import InspectionsSection from './details/InspectionsSection';
 import InvoiceSection from './details/InvoiceSection';
-import { EmptyState, type Icon } from './details/parts';
+import LogsSection from './details/LogsSection';
+import type { Icon } from './details/parts';
 import PickupDropSection from './details/PickupDropSection';
 import ServiceDetailsSection from './details/ServiceDetailsSection';
 import ServiceGallerySection from './details/ServiceGallerySection';
@@ -61,8 +62,8 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
       return <ServiceGallerySection gallery={data.gallery} />;
     case 'invoice':
       return <InvoiceSection invoice={data.invoice} />;
-    default:
-      return <EmptyState title={t.comingSoon} testID={`section-${sectionKey}-pending`} />;
+    case 'logs':
+      return <LogsSection logs={data.logs} />;
   }
 }
 
