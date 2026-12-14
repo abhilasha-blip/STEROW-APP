@@ -22,6 +22,7 @@ import InspectionsSection from './details/InspectionsSection';
 import { EmptyState, type Icon } from './details/parts';
 import PickupDropSection from './details/PickupDropSection';
 import ServiceDetailsSection from './details/ServiceDetailsSection';
+import ServiceGallerySection from './details/ServiceGallerySection';
 import TrackServiceSection from './details/TrackServiceSection';
 import VehicleSummaryCard from './details/VehicleSummaryCard';
 
@@ -55,6 +56,8 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
       return <InspectionsSection inspections={data.inspections} />;
     case 'track':
       return <TrackServiceSection track={data.track} />;
+    case 'gallery':
+      return <ServiceGallerySection gallery={data.gallery} />;
     default:
       return <EmptyState title={t.comingSoon} testID={`section-${sectionKey}-pending`} />;
   }
