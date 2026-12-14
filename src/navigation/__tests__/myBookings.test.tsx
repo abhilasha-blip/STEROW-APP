@@ -74,6 +74,8 @@ describe('My Bookings', () => {
     expect(await screen.findByTestId('my-bookings-empty')).toHaveTextContent(t.emptyTitle, { exact: false });
     expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(0));
     expect(screen.getByTestId('my-bookings')).toHaveTextContent(t.subtitle, { exact: false });
+    // Exactly this text (the role sentence is gone).
+    expect(screen.getByTestId('my-bookings-subtitle')).toHaveTextContent('Your bookings and their progress.', { exact: true });
   });
 
   it('cards: booking no, vehicle, centre, booked date + time, slot, status; "N records"; 25 per page with "Load more"', async () => {

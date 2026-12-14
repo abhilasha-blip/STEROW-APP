@@ -110,7 +110,7 @@ export default function MyBookingsScreen({ navigation }: BookingsScreenProps<'My
 
   return (
     <LightScreen testID="my-bookings" title={t.title} onBack={() => navigation.goBack()} aboveTabs scroll={false}>
-      <AppText variant="body" color="booking.subtitle">
+      <AppText testID="my-bookings-subtitle" variant="body" color="booking.subtitle">
         {t.subtitle}
       </AppText>
       <BookingFilterBar query={query} onQuery={setQuery} activeFilters={statuses.length} onFilter={() => setFilterOpen(true)} />

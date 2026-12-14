@@ -464,7 +464,7 @@ export const strings = {
   myBookings: {
     /** One name wherever the list opens: the drawer row, the My Bookings tab (tabs.services) and the tile. */
     title: MY_BOOKINGS,
-    subtitle: 'Your bookings and their progress. Actions shown depend on your role.',
+    subtitle: 'Your bookings and their progress.',
     emptyTitle: 'No bookings yet',
     emptyBody: 'Your service bookings will show up here.',
     loadError: "Couldn't load your bookings.",
