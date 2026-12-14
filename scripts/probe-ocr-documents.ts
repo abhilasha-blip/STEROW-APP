@@ -6,8 +6,8 @@
  *
  * Signs in with the fixed test login only (9999999999) and sends each clearly marked DUMMY / SAMPLE image
  * (generated, never a real document; NOT committed) as a PNG data URL to POST APP/ocr/document
- * { table, image } exactly once, in that order. No retry. The first error (HTTP status not 2xx, or a
- * failed request) stops the whole run: the remaining types are not sent.
+ * { table, image } exactly once, in that order. No retry: an error (HTTP status not 2xx, or a failed
+ * request) ends that type; the next type still gets its one call. A failed sign-in sends nothing.
  *
  * Saves docs/api/examples/ocr.documents.probe.json: status, timing and the REDACTED raw response
  * (every key and its type; string values masked to their format: letters → A/a, digits → 9, separators
@@ -86,13 +86,16 @@ async function main() {
   const req = await postApp(ENDPOINTS.APP.AUTH.OTP_REQUEST, { phone: env.TEST_PHONE, purpose: 'signin' });
   const ver = await postApp(ENDPOINTS.APP.AUTH.OTP_VERIFY, { requestId: req.json.data?.requestId, otp: env.TEST_OTP, purpose: 'signin' });
   const token = ver.json.data?.access_token;
+  // The sign-in's outcome: status and the server's error code / message only (no OTP, no request id, no token).
+  const step = (r: { status: number; json: unknown }) => ({ status: r.status, error: (r.json as { error?: unknown })?.error ?? null });
+  console.log(`sign-in: ${JSON.stringify({ otpRequest: step(req), otpVerify: step(ver), signedIn: typeof token === 'string' })}`);
   if (typeof token !== 'string') {
     // No OCR call is made. Report both steps' status and the server's error code / message (no OTP, no token).
     const err = (r: { status: number; json: unknown }) => ({ status: r.status, error: (r.json as { error?: unknown })?.error ?? null });
     throw new Error(`sign-in failed, no OCR sent: ${JSON.stringify({ otpRequest: err(req), otpVerify: err(ver) })}`);
   }
   const results: Record<string, unknown>[] = [];
-  let stoppedAt: string | null = null;
+  const failed: string[] = [];
   for (const { type, table } of TYPES) {
     const file = path.join(IMAGES, `${type}.png`);
     const bytes = fs.readFileSync(file);
@@ -103,11 +106,11 @@ async function main() {
       const r = await postApp(ENDPOINTS.APP.OCR.DOCUMENT, { table, image }, token);
       entry = { type, table, status: r.status, ms: r.ms, response: redact(r.json) };
       if (r.status < 200 || r.status >= 300) {
-        stoppedAt = type;
+        failed.push(type);
       }
     } catch (e) {
       entry = { type, table, status: 'request failed', error: String(e) };
-      stoppedAt = type;
+      failed.push(type);
     }
     entry.request = {
       method: 'POST',
@@ -117,11 +120,8 @@ async function main() {
     };
     results.push(entry);
     console.log(JSON.stringify(entry, null, 2));
-    if (stoppedAt) {
-      break; // first error: stop, the remaining types are not sent
-    }
   }
-  const out = { probedAt: new Date().toISOString(), stoppedAt, results };
+  const out = { probedAt: new Date().toISOString(), failed, results };
   fs.writeFileSync(OUT, JSON.stringify(out, null, 2) + '\n');
 }
 

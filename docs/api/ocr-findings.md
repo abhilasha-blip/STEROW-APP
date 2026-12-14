@@ -147,8 +147,21 @@ The backend has **turned off the static test OTP** for the test account. Not a r
 call was sent. Before the document shapes can be probed, the test account needs the static OTP re-enabled,
 or approval to sign in with the test account's password (`/auth/signin-mobile`).
 
+**Re-checked 2026-12-14 (approved: one diagnostic sign-in, then OCR only if it signed in).** The script now
+makes one sign-in, prints its outcome (status and server error only, never a token), and gives each type its
+one call even if an earlier type failed. The sign-in was refused again in exactly the same way:
+
+| Step | Status | Server error |
+|---|---|---|
+| `POST /auth/otp/request` (test number, purpose `signin`) | 400 | `bad_request`: "Static test OTP is disabled or expired. Use your password." |
+| `POST /auth/otp/verify` (OTP sent straight after; no `requestId` returned) | 400 | `bad_request`: "Required" |
+
+This is not a rate limit. No OCR request was sent for any type. The password route was not tried, because it
+wasn't approved.
+
 So the response shapes of RC / Insurance / Pollution / FASTag are still **unconfirmed**: the adapters are
-unchanged and `verified.ts` keeps them off (manual entry). `OCR_ENABLED` stays `false`.
+unchanged and `verified.ts` keeps them off (manual entry). `OCR_ENABLED` stays `false`. To unblock this, the
+backend needs to re-enable the static test OTP for 9999999999, or the password sign-in needs approval.
 
 ## 6. Open questions for the backend
 
