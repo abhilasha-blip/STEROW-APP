@@ -3,6 +3,8 @@ import type { BookingDetailSectionKey, InspectionSlot, ServiceItemStatus } from 
 /** Booking Details copy (docs/design/booking-details 01–09). Kept apart from strings.ts while it is UI-only. */
 export const bookingDetailStrings = {
   title: 'Booking Details',
+  loadError: "Couldn't load this booking.",
+  retry: 'Try again',
   comingSoon: 'Coming soon',
   bookingNo: (no: string) => `#${no}`,
   odometerLabel: 'Odometer:',

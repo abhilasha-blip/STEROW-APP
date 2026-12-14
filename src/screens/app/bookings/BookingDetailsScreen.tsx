@@ -1,5 +1,5 @@
 import React, { useCallback, useRef, useState } from 'react';
-import type { LayoutChangeEvent, ScrollView } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, type LayoutChangeEvent, type ScrollView } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import CalculatorIcon from '@/assets/icons/booking-detail/calculator.svg';
 import CalendarClockIcon from '@/assets/icons/booking-detail/calendar-clock.svg';
@@ -10,10 +10,13 @@ import ImageIcon from '@/assets/icons/booking-detail/image.svg';
 import TruckIcon from '@/assets/icons/booking-detail/truck.svg';
 import PinIcon from '@/assets/icons/book-service/pin.svg';
 import WrenchIcon from '@/assets/icons/dashboard/wrench.svg';
+import AppText from '@/components/AppText';
 import LightScreen from '@/components/LightScreen';
+import LinkButton from '@/components/LinkButton';
 import { bookingDetailStrings as t } from '@/constants/bookingDetailStrings';
 import { useBookingDetailSections } from '@/hooks/booking/useBookingDetailSections';
 import type { BookingsScreenProps } from '@/navigation/types';
+import { useTheme, useThemedStyles } from '@/theme';
 import { BOOKING_DETAIL_SECTIONS, type BookingDetailSectionKey, type BookingDetailSections } from '@/types/bookingDetail';
 import AccordionSection, { animateNextLayout } from './details/AccordionSection';
 import BookingOverviewSection, { overviewSummary } from './details/BookingOverviewSection';
@@ -75,7 +78,9 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
  */
 export default function BookingDetailsScreen({ navigation, route }: BookingsScreenProps<'BookingDetails'>) {
   const { bookingId, section } = route.params;
-  const { data } = useBookingDetailSections(bookingId);
+  const { data, isLoading, refetch } = useBookingDetailSections(bookingId);
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const reduced = useReducedMotion();
   const [open, setOpen] = useState<BookingDetailSectionKey | null>(section ?? 'overview');
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
@@ -110,9 +115,21 @@ export default function BookingDetailsScreen({ navigation, route }: BookingsScre
       aboveTabs
       paddingH={16}
       scrollRef={scrollRef}
-      fixedTop={<VehicleSummaryCard header={data.header} />}
+      fixedTop={data ? <VehicleSummaryCard header={data.header} /> : undefined}
     >
-      {BOOKING_DETAIL_SECTIONS.map(key => (
+      {!data &&
+        (isLoading ? (
+          <ActivityIndicator testID="booking-details-loading" color={colors.bookingDetail.accent} style={styles.state} />
+        ) : (
+          <View testID="booking-details-error" style={styles.state}>
+            <AppText variant="body" color="bookingDetail.muted">
+              {t.loadError}
+            </AppText>
+            <LinkButton label={t.retry} onPress={refetch} />
+          </View>
+        ))}
+      {data &&
+        BOOKING_DETAIL_SECTIONS.map(key => (
         <AccordionSection
           key={key}
           testID={`section-${key}`}
@@ -131,3 +148,8 @@ export default function BookingDetailsScreen({ navigation, route }: BookingsScre
     </LightScreen>
   );
 }
+
+const makeStyles = () =>
+  StyleSheet.create({
+    state: { marginTop: 40, alignItems: 'center', gap: 8 },
+  });

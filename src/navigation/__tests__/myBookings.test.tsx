@@ -11,9 +11,14 @@ import { makeSession, resetMyVehicles, setOnboardingBackend, UID, vehicleRow } f
 import { server } from '../../../test/msw/server';
 import { urls } from '../../../test/msw/urls';
 import BookingDetailScreen from '@/screens/app/bookings/BookingDetailScreen';
+import BookingDetailsScreen from '@/screens/app/bookings/BookingDetailsScreen';
+import { __setBookingDetailPreview } from '@/config/bookingDetail';
+import { queryKeys } from '@/hooks/api/queryKeys';
+import { BOOKING_DETAIL_SECTIONS } from '@/types/bookingDetail';
 import { useAuthStore } from '@/store/auth.store';
 import { renderApp, resetAppState } from '../../../test/render';
-import { renderScreen } from '../../../test/renderScreen';
+import { noRetry, renderScreen } from '../../../test/renderScreen';
+import { sectionContent, toggleSection } from '../../../test/bookingDetails';
 
 const t = strings.myBookings;
 
@@ -456,5 +461,59 @@ describe('Booking detail: a failing part never blocks the booking', () => {
     await fireEvent.press(screen.getByTestId(`booking-${BOOKING_ID}`));
     expect(await screen.findByTestId('booking-detail-error')).toHaveTextContent(`${t.detailLoadError}${t.retry}`);
     expect(screen.queryByText(t.loadError)).toBeNull();
+  });
+});
+
+/** Booking Details with the preview off: what every release build shows (the real booking, no fixtures). */
+describe('Booking Details outside the preview (release builds)', () => {
+  const EMPTY_IDS: Record<string, string> = {
+    services: 'services-empty',
+    estimations: 'estimation-empty',
+    pickupDrop: 'pickup-drop-empty',
+    inspections: 'inspections-empty',
+    track: 'track-empty',
+    gallery: 'gallery-empty',
+    invoice: 'invoice-empty',
+    logs: 'logs-empty',
+  };
+
+  async function renderLive() {
+    __setBookingDetailPreview(false);
+    await getSupabase().auth.setSession(makeSession());
+    __resetSupabaseForTests();
+    useAuthStore.setState({ user: { id: UID, fullName: 'Test User', phone: '9876543210', roles: ['user'], permissions: [] } });
+    noRetry(queryKeys.bookingDetail(UID, BOOKING_ID));
+    await renderScreen(BookingDetailsScreen, { bookingId: BOOKING_ID });
+  }
+
+  afterEach(() => __setBookingDetailPreview(null));
+
+  it('the vehicle card and Overview show the real booking; every other section its empty state; no fixture data', async () => {
+    bookingBackend.bookings = [row(0, 'in_service')];
+    bookingBackend.labels = [label(0)];
+    bookingBackend.legs = [{ booking_id: BOOKING_ID, leg: 'pickup', confirm_later: false, address_text: 'Kondapur, Hyderabad', contact_phone: '9999999999' }];
+    await renderLive();
+    expect(await screen.findByTestId('booking-details-no')).toHaveTextContent(`#${BOOKING_NO}`);
+    expect(screen.getByTestId('booking-details-status')).toHaveTextContent('In service');
+    expect(screen.getByTestId('booking-details-vehicle-name')).toHaveTextContent('MG ZS EV');
+    expect(screen.getByTestId('booking-details-registration')).toHaveTextContent('TS09EV2345');
+    expect(screen.getByTestId('booking-details-odometer')).toHaveTextContent(/1,200 km/);
+    expect(screen.getByTestId('overview-slot')).toHaveTextContent(/30 Nov 2026.*9:30 AM – 10:30 AM/);
+    expect(screen.getByTestId('overview-centre')).toHaveTextContent(/Kun Hyundai Service Centre/);
+    expect(screen.getByTestId('overview-driver')).toHaveTextContent(/Yes/);
+    expect(screen.getByTestId('overview-technician')).toHaveTextContent(/Not assigned/);
+    expect(screen.getByTestId('booking-details')).not.toHaveTextContent(/LD-1028|Creta|AutoCare|Ramesh/);
+    for (const key of BOOKING_DETAIL_SECTIONS.filter(k => k !== 'overview')) {
+      await act(async () => toggleSection(key));
+      expect(within(sectionContent(key)).getByTestId(EMPTY_IDS[key])).toBeTruthy();
+    }
+  });
+
+  it('a booking that cannot be read: an error with Try again, never the fixtures', async () => {
+    bookingBackend.bookings = [];
+    await renderLive();
+    expect(await screen.findByTestId('booking-details-error')).toHaveTextContent(/Couldn't load this booking/);
+    expect(screen.queryByTestId('booking-details-header')).toBeNull();
+    expect(screen.getByText('Try again')).toBeTruthy();
   });
 });

@@ -1,6 +1,6 @@
 # Booking Details: simulator QA
 
-These were captured on the iPhone 18 Pro simulator (iOS, debug build, fixture data, `BOOKING_DETAIL_PREVIEW = true`).
+These were captured on the iPhone 18 Pro simulator (iOS, debug build, fixture data). The preview is `__DEV__` only: a release build shows the real booking in the vehicle card and Overview, and every other section shows its empty state.
 Each screenshot opens straight into one state through the dev QA harness:
 
 ```sh
@@ -34,7 +34,7 @@ By screen:
 - **03 Estimations:** the table, totals and band match. The Accept / Revise buttons are below the fold. The estimate line rows have no trash icons.
 - **04 Pickup / Drop:** the map is a static drawn placeholder, not a live map tile. The driver avatar shows initials instead of a photo.
 - **05 Inspections:** the photos are grey placeholders, because no sample images ship with the fixtures. Capture is off, so empty slots show "Awaiting photo" and no Take Photo button.
-- **06 Track service:** "Last updated" wraps onto two lines next to the title.
+- **06 Track service:** the label is now "Updated: Today, 2:18 PM" on one line next to "Service Items (5)". The screenshot predates that change and still shows "Last updated" wrapped onto two lines.
 - **07 Gallery:** the thumbnails are placeholders. The footnote "Files stay available for 7 days after upload." was added.
 - **08 Invoice:** matches the layout. Download / Share / Print are below the fold.
 - **09 Logs:** entries from before today show the date ("13 Dec 2026, 08:12 PM"), not "Yesterday"; the formatter only words Today and Tomorrow.

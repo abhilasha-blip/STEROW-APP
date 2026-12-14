@@ -13,7 +13,9 @@
     "check:colors": "bash scripts/check-colors.sh",
     "test": "jest",
     "smoke:auth": "tsx scripts/smoke-auth.ts",
-    "check:urls": "bash scripts/check-urls.sh"
+    "check:urls": "bash scripts/check-urls.sh",
+    "check:preview": "bash scripts/check-preview.sh",
+    "precommit": "npm run typecheck && npm run lint && npm run check:colors && npm run check:preview && npm run check:urls && npm test"
   },
   "dependencies": {
     "@hookform/resolvers": "^7.0.7",

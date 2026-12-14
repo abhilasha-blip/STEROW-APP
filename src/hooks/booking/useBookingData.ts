@@ -86,12 +86,13 @@ export function useMyBookings(statuses: readonly string[] = NO_STATUSES) {
   });
 }
 
-export function useBookingDetail(id: string) {
+/** `enabled: false` reads nothing (Booking Details while it previews the fixtures). */
+export function useBookingDetail(id: string, { enabled = true }: { enabled?: boolean } = {}) {
   const uid = useAuthStore(s => s.user?.id);
   return useQuery<BookingDetail, ApiError>({
     queryKey: queryKeys.bookingDetail(uid ?? '', id),
     queryFn: () => bookingService.bookingDetail(id),
-    enabled: !!uid && !!id,
+    enabled: enabled && !!uid && !!id,
   });
 }
 

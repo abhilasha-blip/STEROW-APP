@@ -1,19 +1,24 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
-import { BOOKING_DETAIL_PREVIEW, bookingDetailScenario } from '@/config/bookingDetail';
+import { bookingDetailPreview, bookingDetailScenario } from '@/config/bookingDetail';
 import { STATUS_REQUESTED } from '@/constants/bookingEnums';
 import { queryKeys } from '@/hooks/api/queryKeys';
+import { useBookingDetail } from '@/hooks/booking/useBookingData';
 import { buildBookingDetailFixture } from '@/mocks/bookingDetailMock';
 import type { BookingDetail, BookingListItem, BookingPage } from '@/services/bookingTypes';
 import { useAuthStore } from '@/store/auth.store';
-import type { BookingDetailHeader, BookingDetailSections } from '@/types/bookingDetail';
+import { BOOKING_DETAIL_SECTIONS, type BookingDetailHeader, type BookingDetailSections, type SectionVisibilityMap } from '@/types/bookingDetail';
 import { statusToSectionVisibility } from '@/utils/booking/sectionVisibility';
 import { statusKey } from '@/utils/booking/status';
 
 export type BookingDetailSectionsResult = {
-  data: BookingDetailSections;
-  /** True while the sections come from the fixtures (BOOKING_DETAIL_PREVIEW). */
+  /** null only off-preview before the booking is known (loading / failed with nothing cached). */
+  data: BookingDetailSections | null;
+  /** True while the sections come from the fixtures (bookingDetailPreview(): debug builds only). */
   isPreview: boolean;
+  isLoading: boolean;
+  isError: boolean;
+  refetch: () => void;
 };
 
 /**
@@ -36,52 +41,102 @@ function useCachedBooking(bookingId: string): { item: BookingListItem; odometer:
   return null;
 }
 
+const headerOf = (item: BookingListItem, odometer: number | null): BookingDetailHeader => ({
+  bookingId: item.id,
+  bookingNo: item.bookingNo,
+  status: item.status,
+  vehicleName: item.vehicleLabel ?? '',
+  registrationNumber: item.vehicleNumber ?? '',
+  odometerKm: odometer,
+  imageUri: null,
+});
+
+const isDetail = (item: BookingListItem): item is BookingDetail => 'legs' in item;
+
 /**
- * Everything Booking Details shows, one source for every section. UI phase (BOOKING_DETAIL_PREVIEW): the
- * fixture scenario (src/mocks/bookingDetailMock.ts); the header uses the real booking number, status and
- * vehicle when My Bookings already has them cached. Sections the status doesn't show yet
- * (statusToSectionVisibility) come back null, so each shows its empty state.
- * Next phase: read the booking_* tables through a service here; the components stay as they are.
+ * A real booking outside the preview: the vehicle card and Booking Overview from the booking; every other
+ * section empty until the next phase reads its booking_* table.
+ */
+export function realBookingSections(item: BookingListItem, odometer: number | null): BookingDetailSections {
+  const detail = isDetail(item) ? item : null;
+  const pickup = detail?.legs.some(l => l.leg === 'pickup') ?? false;
+  const technician = detail?.staff.find(m => m.role.toLowerCase().includes('technician'))?.name ?? null;
+  return {
+    header: headerOf(item, odometer),
+    overview: {
+      slotDate: item.slotDate ?? '',
+      slotStart: item.slotStart ?? '',
+      slotEnd: item.slotEnd ?? '',
+      serviceCenterName: item.centreName ?? item.branchName ?? '',
+      driverPickupArea: null,
+      driverAssigned: pickup,
+      technicianName: technician,
+    },
+    services: null,
+    estimation: null,
+    pickupDrop: null,
+    inspections: null,
+    track: null,
+    gallery: null,
+    invoice: null,
+    logs: null,
+    visibility: Object.fromEntries(BOOKING_DETAIL_SECTIONS.map(k => [k, k === 'overview' ? 'content' : 'empty'])) as SectionVisibilityMap,
+  };
+}
+
+/**
+ * Everything Booking Details shows, one source for every section.
+ * Preview (debug builds, bookingDetailPreview()): the fixture scenario (src/mocks/bookingDetailMock.ts); the
+ * header uses the real booking number, status and vehicle when My Bookings already has them cached.
+ * Sections the status doesn't show yet (statusToSectionVisibility) come back null → empty state.
+ * Otherwise (every release build): the real booking (useBookingDetail, seeded by the My Bookings cache) for
+ * the vehicle card and Overview; every other section empty. Next phase: read the booking_* tables here.
  */
 export function useBookingDetailSections(bookingId: string, now?: Date): BookingDetailSectionsResult {
+  const preview = bookingDetailPreview();
+  const live = useBookingDetail(bookingId, { enabled: !preview });
   const cached = useCachedBooking(bookingId);
   const cachedItem = cached?.item ?? null;
   const cachedOdometer = cached?.odometer ?? null;
   const scenario = bookingDetailScenario();
   const nowMs = now?.getTime();
-  return useMemo(() => {
+  const liveData = live.data ?? null;
+  const data = useMemo(() => {
+    if (!preview) {
+      if (liveData) {
+        return realBookingSections(liveData, liveData.odometer);
+      }
+      return cachedItem ? realBookingSections(cachedItem, cachedOdometer) : null;
+    }
     const fixture = buildBookingDetailFixture(scenario, bookingId, nowMs === undefined ? new Date() : new Date(nowMs));
-    const header: BookingDetailHeader = cachedItem
-      ? {
-          ...fixture.header,
-          bookingNo: cachedItem.bookingNo,
-          status: cachedItem.status,
-          vehicleName: cachedItem.vehicleLabel ?? '',
-          registrationNumber: cachedItem.vehicleNumber ?? '',
-          odometerKm: cachedOdometer,
-        }
-      : fixture.header;
+    const header: BookingDetailHeader = cachedItem ? { ...headerOf(cachedItem, cachedOdometer), imageUri: fixture.header.imageUri } : fixture.header;
     const visibility = statusToSectionVisibility(header.status);
     const show = <T,>(key: keyof typeof visibility, value: T): T | null => (visibility[key] === 'content' ? value : null);
     return {
-      isPreview: BOOKING_DETAIL_PREVIEW,
-      data: {
-        header,
-        overview: fixture.overview,
-        services: show('services', {
-          ...fixture.services,
-          // A real booking: the rule the fixture assumes (editable only while Requested).
-          canEditServices: cachedItem ? statusKey(header.status) === STATUS_REQUESTED : fixture.services.canEditServices,
-        }),
-        estimation: show('estimations', fixture.estimation),
-        pickupDrop: show('pickupDrop', fixture.pickupDrop),
-        inspections: show('inspections', fixture.inspections),
-        track: show('track', fixture.track),
-        gallery: show('gallery', fixture.gallery),
-        invoice: show('invoice', fixture.invoice),
-        logs: show('logs', fixture.logs),
-        visibility,
-      },
+      header,
+      overview: fixture.overview,
+      services: show('services', {
+        ...fixture.services,
+        // A real booking: the rule the fixture assumes (editable only while Requested).
+        canEditServices: cachedItem ? statusKey(header.status) === STATUS_REQUESTED : fixture.services.canEditServices,
+      }),
+      estimation: show('estimations', fixture.estimation),
+      pickupDrop: show('pickupDrop', fixture.pickupDrop),
+      inspections: show('inspections', fixture.inspections),
+      track: show('track', fixture.track),
+      gallery: show('gallery', fixture.gallery),
+      invoice: show('invoice', fixture.invoice),
+      logs: show('logs', fixture.logs),
+      visibility,
     };
-  }, [bookingId, scenario, nowMs, cachedItem, cachedOdometer]);
+  }, [preview, liveData, bookingId, scenario, nowMs, cachedItem, cachedOdometer]);
+  const { refetch } = live;
+  const retry = useCallback(() => void refetch(), [refetch]);
+  return {
+    data,
+    isPreview: preview,
+    isLoading: !preview && !data && live.isLoading,
+    isError: !preview && !data && live.isError,
+    refetch: retry,
+  };
 }
