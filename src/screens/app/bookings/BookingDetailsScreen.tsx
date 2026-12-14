@@ -18,6 +18,7 @@ import { BOOKING_DETAIL_SECTIONS, type BookingDetailSectionKey, type BookingDeta
 import AccordionSection, { animateNextLayout } from './details/AccordionSection';
 import BookingOverviewSection, { overviewSummary } from './details/BookingOverviewSection';
 import { EmptyState, type Icon } from './details/parts';
+import ServiceDetailsSection from './details/ServiceDetailsSection';
 import VehicleSummaryCard from './details/VehicleSummaryCard';
 
 const ICONS: Record<BookingDetailSectionKey, Icon> = {
@@ -40,6 +41,8 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
   switch (sectionKey) {
     case 'overview':
       return <BookingOverviewSection overview={data.overview} />;
+    case 'services':
+      return <ServiceDetailsSection services={data.services} />;
     default:
       return <EmptyState title={t.comingSoon} testID={`section-${sectionKey}-pending`} />;
   }
