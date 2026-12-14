@@ -60,7 +60,8 @@ const need = <T,>(v: T | null | undefined, what: string): T => {
 
 /**
  * 1) service_bookings. The concern is sent only for "Describe Your Concern" (null otherwise, as the web).
- * "Talk to Technician" is chosen on step 3 and sent with any request type (the web: only with a concern).
+ * "Talk to Technician" is no longer offered: `talk_to_technician` is always false, so the request body
+ * keeps the same columns.
  */
 export function buildServiceBooking(v: WizardValues, centre: BookingCentre): ServiceBookingInsert {
   const concern = v.requestType === 'concern' ? v.concernText.trim() : '';
@@ -70,7 +71,7 @@ export function buildServiceBooking(v: WizardValues, centre: BookingCentre): Ser
     vendor_id: centre.vendorId,
     vbranch_id: centre.branchId,
     concern_text: concern || null,
-    talk_to_technician: v.talkToTechnician,
+    talk_to_technician: false,
     slot_date: need(v.slotDate, 'slot date'),
     slot_start: need(v.slotStart, 'slot start'),
     slot_end: need(v.slotEnd, 'slot end'),

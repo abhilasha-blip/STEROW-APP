@@ -398,7 +398,6 @@ async function bookingDetail(id: string): Promise<BookingDetail> {
     logisticsMode: r.logistics_mode,
     paymentPreference: r.payment_preference,
     concernText: r.concern_text,
-    talkToTechnician: r.talk_to_technician,
     odometer: r.booking_odometer,
     technicianId: r.technician_id,
     items: itemRows.map(i => ({

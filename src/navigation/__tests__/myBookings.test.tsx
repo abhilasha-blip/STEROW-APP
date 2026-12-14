@@ -113,7 +113,8 @@ describe('My Bookings', () => {
     expect(await screen.findByTestId('booking-waiting')).toHaveTextContent(/Center hasn't accepted yet · \d:\d\d/);
     expect(screen.getByTestId('booking-waiting')).toHaveTextContent(t.waitingHelp, { exact: false });
     expect(screen.getByTestId('booking-detail-services')).toHaveTextContent(/📦 Basic Service₹1,599• Engine oil• Oil filter/);
-    expect(screen.getByTestId('booking-detail-services')).toHaveTextContent(new RegExp(`${t.consultation}${t.notRequested}`));
+    // No "Consultation" (Talk to Technician) row.
+    expect(screen.getByTestId('booking-detail-services')).not.toHaveTextContent(/Consultation|Talk to Technician/);
     expect(screen.getByTestId('booking-detail')).toHaveTextContent(new RegExp(`${t.odometer}1200 km`));
     expect(screen.getByTestId('booking-detail')).toHaveTextContent(new RegExp(`${t.logisticsSummary}Pickup & Drop`));
     expect(screen.getByTestId('booking-detail-legs')).toHaveTextContent(new RegExp(t.confirmLater));

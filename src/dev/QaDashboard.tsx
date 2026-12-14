@@ -140,7 +140,6 @@ const BOOK_SERVICE_SCENARIOS: Record<string, Scenario> = {
   'book-step1-error': book('BookVehicle', { vehicleId: 'v2', odometer: '900' }),
   'book-step1-empty': book('BookVehicle', {}, { vehicles: [] }),
   'book-step2-concern': book('BookServices', { ...base, requestType: 'concern', concernText: 'Brakes squeak when stopping and the AC is not cooling.' }),
-  'book-step3-technician': book('BookCentre', { ...service, centerId: 'b1', talkToTechnician: true }),
   'book-step2-custom': book('BookServices', { ...base, requestType: 'custom', serviceIds: ['s-ac', 's-vac'] }),
   'book-step3': book('BookCentre', { ...service, centerId: 'b1' }),
   'book-step3-location': book('BookCentre', { ...service, centerId: 'b1' }, { centres: QA_CENTRES_WITH_COORDS }),

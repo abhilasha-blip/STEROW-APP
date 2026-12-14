@@ -17,8 +17,6 @@ import BookingLayout from './components/BookingLayout';
 import CentreCard from './components/CentreCard';
 import BookingSummary from './components/BookingSummary';
 import SectionHeading from './components/SectionHeading';
-import SelectableCard from './components/SelectableCard';
-import SelectionIndicator from './components/SelectionIndicator';
 
 const t = strings.bookService.centre;
 const SORTS: CentreSort[] = ['best', 'nearest', 'name'];
@@ -27,9 +25,7 @@ const SORTS: CentreSort[] = ['best', 'nearest', 'name'];
  * Step 3 – Choose Service Center (step3.svg look, the web's behaviour): every centre from one call, then
  * on the device: search (name, branch, address, city, pincode), sort Best Match / Nearest / Name, "My
  * Location" (permission → haversine km; centres without coordinates "—"; denied → "Allow location access
- * to see distances." and Best Match). Never filtered or ordered by car brand. Once a centre is chosen,
- * the "Talk to Technician" radio (off by default; tap again to turn it off) → service_bookings
- * .talk_to_technician, for any request type. Then the booking summary.
+ * to see distances." and Best Match). Never filtered or ordered by car brand. Then the booking summary.
  */
 export default function ChooseCentreScreen({ navigation }: BookServiceStackScreenProps<'BookCentre'>) {
   const { colors } = useTheme();
@@ -37,8 +33,6 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
   const centres = useBookingCentres();
   const centerId = useBookingWizardStore(s => s.centerId);
   const setCentre = useBookingWizardStore(s => s.setCentre);
-  const talkToTechnician = useBookingWizardStore(s => s.talkToTechnician);
-  const toggleTalkToTechnician = useBookingWizardStore(s => s.toggleTalkToTechnician);
   const location = useDeviceLocation();
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<CentreSort>('best');
@@ -176,22 +170,6 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
         )}
       </View>
 
-      {chosenVisible && (
-        <SelectableCard
-          testID="talk-to-technician"
-          role="radio"
-          selected={talkToTechnician}
-          onPress={toggleTalkToTechnician}
-          accessibilityLabel={talkToTechnician ? t.talkToTechnicianA11y : t.talkToTechnician}
-          style={styles.technician}
-        >
-          <SelectionIndicator kind="radio" selected={talkToTechnician} testID="talk-to-technician-radio" />
-          <AppText variant="rowTitle" color="booking.title" style={styles.technicianLabel}>
-            {t.talkToTechnician}
-          </AppText>
-        </SelectableCard>
-      )}
-
       <BookingSummary />
     </BookingLayout>
   );
@@ -231,6 +209,4 @@ const makeStyles = ({ colors, radius }: Theme) =>
     list: { marginTop: 20, gap: 8 },
     state: { marginVertical: 32, alignItems: 'center' },
     emptyBody: { marginTop: 6, textAlign: 'center' },
-    technician: { flexDirection: 'row', alignItems: 'center', minHeight: 56, paddingHorizontal: 16, marginTop: 16 },
-    technicianLabel: { marginLeft: 12, flex: 1 },
   });

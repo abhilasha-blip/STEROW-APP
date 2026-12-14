@@ -106,7 +106,6 @@ export type BookingDetail = BookingListItem & {
   logisticsMode: string | null;
   paymentPreference: string | null;
   concernText: string | null;
-  talkToTechnician: boolean;
   odometer: number | null;
   items: BookingItem[];
   legs: LogisticsLeg[];

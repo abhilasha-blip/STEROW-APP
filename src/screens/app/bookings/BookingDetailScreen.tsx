@@ -130,7 +130,6 @@ export default function BookingDetailScreen({ navigation, route }: BookingsScree
               </AppText>
             )}
             {!!b.concernText && <Row label={t.concern} value={b.concernText} testID="booking-detail-concern" />}
-            <Row label={t.consultation} value={b.talkToTechnician ? t.talkToTechnician : t.notRequested} />
           </Section>
 
           <Section title={t.logistics} testID="booking-detail-legs">

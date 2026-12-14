@@ -81,12 +81,10 @@ describe('request bodies = the web\'s, exactly', () => {
     );
   });
 
-  it('concern: concern_text trimmed + talk_to_technician; NO booking_packages row', () => {
-    const v: WizardValues = { ...WEB, requestType: 'concern', concernText: '  Brakes squeak  ', talkToTechnician: true };
-    expect(buildServiceBooking(v, CENTRE)).toMatchObject({ concern_text: 'Brakes squeak', talk_to_technician: true });
+  it('concern: concern_text trimmed; talk_to_technician false; NO booking_packages row', () => {
+    const v: WizardValues = { ...WEB, requestType: 'concern', concernText: '  Brakes squeak  ' };
+    expect(buildServiceBooking(v, CENTRE)).toMatchObject({ concern_text: 'Brakes squeak', talk_to_technician: false });
     expect(buildPackageRows('b', v, SERVICES)).toEqual([]);
-    // Talk to Technician alone: no text → null.
-    expect(buildServiceBooking({ ...v, concernText: '' }, CENTRE)).toMatchObject({ concern_text: null, talk_to_technician: true });
   });
 
   it('a concern typed before switching to Select Service is not sent', () => {
@@ -94,13 +92,13 @@ describe('request bodies = the web\'s, exactly', () => {
     expect(buildServiceBooking(v, CENTRE)).toMatchObject({ concern_text: null, talk_to_technician: false });
   });
 
-  it('Talk to Technician (step 3) is sent with every request type', () => {
+  it('Talk to Technician is no longer offered: always talk_to_technician false, for every request type', () => {
     for (const requestType of ['concern', 'custom'] as const) {
-      const v: WizardValues = { ...WEB, requestType, concernText: 'Brakes squeak', serviceIds: ['svc-ac'], talkToTechnician: true };
-      expect(buildServiceBooking(v, CENTRE).talk_to_technician).toBe(true);
-      expect(buildServiceBooking({ ...v, talkToTechnician: false }, CENTRE).talk_to_technician).toBe(false);
+      const v: WizardValues = { ...WEB, requestType, concernText: 'Brakes squeak', serviceIds: ['svc-ac'] };
+      expect(buildServiceBooking(v, CENTRE).talk_to_technician).toBe(false);
     }
   });
+
 
   it('custom services: item_type from the ONE constant (ITEM_TYPE.service, UNVERIFIED) + service_id, package_id null', () => {
     expect(buildPackageRows('b', WEB, SERVICES)).toStrictEqual([
@@ -140,8 +138,6 @@ describe('step rules', () => {
     expect(canContinueService({ ...base, requestType: 'concern', concernText: '   ' })).toBe(false);
     expect(canContinueService({ ...base, requestType: 'concern', concernText: 'x' })).toBe(true);
     expect(canContinueService({ ...base, requestType: 'concern', concernText: 'x'.repeat(501) })).toBe(false);
-    // Talk to Technician moved to step 3: it no longer stands in for a concern.
-    expect(canContinueService({ ...base, requestType: 'concern', talkToTechnician: true } as Parameters<typeof canContinueService>[0])).toBe(false);
   });
 
   it('step 4: slot, pickup text ≥ 5 + 10-digit phone, drop address / same / later', () => {

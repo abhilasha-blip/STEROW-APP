@@ -86,7 +86,6 @@ export const QA_DETAIL: BookingDetail = {
   logisticsMode: 'both',
   paymentPreference: 'cod',
   concernText: null,
-  talkToTechnician: false,
   odometer: 1200,
   items: [{ id: 'i1', type: 'package', name: 'Basic Service', price: 1599, includes: [] }],
   legs: [

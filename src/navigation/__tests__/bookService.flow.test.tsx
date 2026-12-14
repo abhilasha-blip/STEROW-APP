@@ -236,40 +236,33 @@ describe('Step 3 – centre', () => {
     expect(screen.getByTestId('centre-sort-best').props.accessibilityState.checked).toBe(true);
   });
 
-  it('Talk to Technician: only after a centre is chosen; off by default; tap toggles on and off; shown in the summary', async () => {
+  it('no Talk to Technician anywhere: not on step 3 (before or after a centre), not in the summary', async () => {
     await openBookService();
     await step1();
     await step2Service();
     expect(screen.queryByTestId('talk-to-technician')).toBeNull();
     await fireEvent.press(await screen.findByTestId('centre-branch-1'));
-    const radio = () => screen.getByTestId('talk-to-technician');
-    expect(radio().props.accessibilityState).toMatchObject({ checked: false });
-    expect(screen.queryByTestId('booking-summary-technician')).toBeNull();
-    await fireEvent.press(radio());
-    expect(radio().props.accessibilityState).toMatchObject({ checked: true });
-    expect(screen.getByTestId('booking-summary-technician')).toHaveTextContent(`${b.service.talkToTechnician}${b.service.summaryTechnicianOn}`);
-    await fireEvent.press(radio());
-    expect(radio().props.accessibilityState).toMatchObject({ checked: false });
+    expect(screen.queryByTestId('talk-to-technician')).toBeNull();
+    expect(screen.queryByText(/Talk to Technician/i)).toBeNull();
     expect(screen.queryByTestId('booking-summary-technician')).toBeNull();
   });
 
-  it('Talk to Technician with a custom service → talk_to_technician true, item_type from the one constant', async () => {
+  it('a custom service booking → talk_to_technician still sent as false (same body), item_type from the one constant', async () => {
     await openBookService();
     await step1();
     await fireEvent.press(screen.getByTestId('service-mode-custom'));
     await fireEvent.press(await screen.findByTestId('service-svc-ac'));
     await fireEvent.press(screen.getByTestId(S));
     await fireEvent.press(await screen.findByTestId('centre-branch-1'));
-    await fireEvent.press(screen.getByTestId('talk-to-technician'));
     await fireEvent.press(screen.getByTestId(C));
     await screen.findByTestId('book-slot');
-    expect(screen.getByTestId('booking-summary-technician')).toBeTruthy();
+    expect(screen.queryByTestId('booking-summary-technician')).toBeNull();
     await pickFirstSlot();
     await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad');
     await fireEvent.press(screen.getByTestId('drop-later'));
     await fireEvent.press(screen.getByTestId(SUBMIT));
     expect(await screen.findByTestId('booking-success')).toBeTruthy();
-    expect(bookingBackend.calls[0].body).toMatchObject({ talk_to_technician: true, concern_text: null });
+    expect(bookingBackend.calls[0].body).toMatchObject({ talk_to_technician: false, concern_text: null });
     expect(bookingBackend.calls[1].body).toEqual([
       { booking_id: BOOKING_ID, item_type: ITEM_TYPE.service, package_id: null, package_name: 'AC Filter Replacement', price: 299, service_id: 'svc-ac' },
     ]);

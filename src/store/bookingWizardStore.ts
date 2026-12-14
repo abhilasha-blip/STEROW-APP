@@ -28,7 +28,6 @@ export type WizardValues = {
   serviceIds: string[];
   concernText: string;
   inputMethod: InputMethod;
-  talkToTechnician: boolean;
   /** booking_centers.branch_id */
   centerId: string | null;
   slotDate: string | null;
@@ -49,7 +48,6 @@ type Actions = {
   setRequestType: (type: RequestType) => void;
   toggleService: (id: string) => void;
   setConcern: (text: string, method?: InputMethod) => void;
-  toggleTalkToTechnician: () => void;
   setCentre: (branchId: string) => void;
   /** A new centre's schedule differs: the chosen slot is cleared. */
   setSlot: (slot: { date: string; start: string; end: string } | null) => void;
@@ -71,7 +69,6 @@ export const initialWizardValues: WizardValues = {
   serviceIds: [],
   concernText: '',
   inputMethod: 'text',
-  talkToTechnician: false,
   centerId: null,
   slotDate: null,
   slotStart: null,
@@ -95,7 +92,6 @@ export const useBookingWizardStore = create<WizardState>()((set, get) => ({
   toggleService: id => set({ serviceIds: toggle(get().serviceIds, id) }),
   setConcern: (text, method) =>
     set({ concernText: text.slice(0, CONCERN_MAX_LENGTH), ...(method ? { inputMethod: method } : {}) }),
-  toggleTalkToTechnician: () => set({ talkToTechnician: !get().talkToTechnician }),
   setCentre: centerId =>
     set(centerId === get().centerId ? {} : { centerId, slotDate: null, slotStart: null, slotEnd: null }),
   setSlot: slot => set({ slotDate: slot?.date ?? null, slotStart: slot?.start ?? null, slotEnd: slot?.end ?? null }),
@@ -128,7 +124,6 @@ export function isWizardDirty(v: WizardValues): boolean {
     v.odometer !== i.odometer ||
     v.serviceIds.length > 0 ||
     v.concernText.trim() !== '' ||
-    v.talkToTechnician ||
     v.centerId !== null ||
     v.slotDate !== null ||
     v.pickup.text !== '' ||

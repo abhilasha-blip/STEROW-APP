@@ -18,18 +18,17 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
 
 /**
  * "Booking summary" (steps 2–4): the request type; for Select Service the selected services with their
- * price (discounted ?? price) and the running subtotal; for a concern its text; "Talk to Technician" when
- * chosen (step 3); then the web's estimate note. Reads the wizard itself (never the address / phone text,
+ * price (discounted ?? price) and the running subtotal; for a concern its text; then the web's estimate
+ * note. Reads the wizard itself (never the address / phone text,
  * so typing on step 4 doesn't re-render it).
  */
 function BookingSummary({ style }: { style?: StyleProp<ViewStyle> }) {
   const styles = useThemedStyles(makeStyles);
-  const { requestType, serviceIds, concernText, talkToTechnician } = useBookingWizardStore(
+  const { requestType, serviceIds, concernText } = useBookingWizardStore(
     useShallow(s => ({
       requestType: s.requestType,
       serviceIds: s.serviceIds,
       concernText: s.concernText,
-      talkToTechnician: s.talkToTechnician,
     })),
   );
   const { services } = useBookingCatalogs();
@@ -84,16 +83,6 @@ function BookingSummary({ style }: { style?: StyleProp<ViewStyle> }) {
         </>
       )}
 
-      {talkToTechnician && (
-        <View testID="booking-summary-technician" style={styles.line}>
-          <AppText variant="body" color="booking.subtitle">
-            {t.talkToTechnician}
-          </AppText>
-          <AppText variant="body" color="booking.title">
-            {t.summaryTechnicianOn}
-          </AppText>
-        </View>
-      )}
       <AppText variant="hint" color="booking.subtitle" style={styles.note}>
         {t.summaryNote}
       </AppText>
