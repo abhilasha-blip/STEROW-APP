@@ -186,12 +186,12 @@ describe('Dashboard', () => {
     setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
     resetMyVehicles([vehicleRow('v-1', 'TS09EV2345')]);
     await launch();
-    // The tile keeps its own label ("Services", not renamed); the tab and the screen it opens are "My Bookings".
+    // The tile opens the bookings list, so it carries the screen's name, as the tab does.
     const tile = await screen.findByTestId('tile-service-history');
-    expect(t.tiles.serviceHistory).toBe('Services');
-    expect(within(tile).getByText('Services')).toBeTruthy();
+    expect(t.tiles.serviceHistory).toBe('My Bookings');
+    expect(within(tile).getByText('My Bookings')).toBeTruthy();
     expect(within(screen.getByTestId('tab-ServicesTab')).getByText('My Bookings')).toBeTruthy();
-    expect(screen.getByLabelText(/^Services, /)).toBeTruthy(); // tile a11y label
+    expect(screen.getByLabelText(/^My Bookings, /)).toBeTruthy(); // tile a11y label
     expect(screen.getByTestId('tile-book-service')).toHaveTextContent(t.tiles.bookService, { exact: false });
     expect(t.tiles.bookService).toBe('Book Service');
     await fireEvent.press(tile);

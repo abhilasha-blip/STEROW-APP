@@ -2,8 +2,8 @@ import { OTP_LENGTH } from './auth';
 
 /** All user-facing copy. */
 /**
- * The bookings screen's one name: bottom tab, its header, the drawer row and the navigator titles. Not the
- * dashboard's tiles ("Services" = tiles.serviceHistory, "Book Service"), which keep their labels.
+ * The bookings screen's one name: bottom tab, its header, the drawer row, the navigator titles and the
+ * dashboard tile that opens it (tiles.serviceHistory). "Book Service" is a different screen and keeps its label.
  */
 const MY_BOOKINGS = 'My Bookings';
 
@@ -117,8 +117,8 @@ export const strings = {
       vehicles: 'Vehicles',
       shareAccess: 'Share Access',
       bookService: 'Book Service',
-      /** Opens My Bookings; the dashboard keeps its own label (not renamed with the screen). */
-      serviceHistory: 'Services',
+      /** Opens My Bookings: the same name as the screen, tab and drawer row. */
+      serviceHistory: MY_BOOKINGS,
       documents: 'My Documents',
       challans: 'Challans',
     },
