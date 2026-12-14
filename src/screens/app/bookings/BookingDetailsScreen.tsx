@@ -22,6 +22,7 @@ import InspectionsSection from './details/InspectionsSection';
 import { EmptyState, type Icon } from './details/parts';
 import PickupDropSection from './details/PickupDropSection';
 import ServiceDetailsSection from './details/ServiceDetailsSection';
+import TrackServiceSection from './details/TrackServiceSection';
 import VehicleSummaryCard from './details/VehicleSummaryCard';
 
 const ICONS: Record<BookingDetailSectionKey, Icon> = {
@@ -52,6 +53,8 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
       return <PickupDropSection pickupDrop={data.pickupDrop} />;
     case 'inspections':
       return <InspectionsSection inspections={data.inspections} />;
+    case 'track':
+      return <TrackServiceSection track={data.track} />;
     default:
       return <EmptyState title={t.comingSoon} testID={`section-${sectionKey}-pending`} />;
   }
