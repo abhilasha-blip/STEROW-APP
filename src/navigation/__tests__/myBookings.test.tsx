@@ -292,20 +292,21 @@ describe('permissions (my_permissions via menus)', () => {
     expect(await screen.findByTestId('tile-book-service')).toBeTruthy();
     expect(screen.getByTestId('tile-service-history')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('dashboard-menu'));
-    // Drawer labels: "Book a Service" (Book a Service flow) and "Services" (My Bookings), as the tile and tab.
+    // Drawer labels: "Book a Service" (Book a Service flow) and "My Bookings", as the tab.
     expect(await screen.findByTestId('drawer-services')).toHaveTextContent(strings.drawer.myServices);
     expect(strings.drawer.myServices).toBe('Book a Service');
-    expect(screen.getByTestId('drawer-bookings')).toHaveTextContent(strings.tabs.services);
+    expect(screen.getByTestId('drawer-bookings')).toHaveTextContent('My Bookings');
+    expect(strings.tabs.services).toBe('My Bookings');
     expect(screen.queryByText('My Services')).toBeNull();
     expect(screen.getByTestId('drawer-bookings').props.accessibilityLabel).toBe(strings.tabs.services);
     expect(screen.getByTestId('drawer-services').props.accessibilityLabel).toBe('Book a Service');
     await fireEvent.press(screen.getByTestId('drawer-bookings'));
-    // One name: the list opened from the drawer is titled "Services" too (and from the tile: dashboard.test).
-    expect(within(await screen.findByTestId('my-bookings')).getByRole('header')).toHaveTextContent(strings.tabs.services);
+    // One name: the list opened from the drawer is titled "My Bookings" too (and from the tile: dashboard.test).
+    expect(within(await screen.findByTestId('my-bookings')).getByRole('header')).toHaveTextContent('My Bookings');
     expect(t.title).toBe(strings.tabs.services);
   });
 
-  it('no My Bookings view: the Services tab (still in the tab bar) shows the no-access text, no list, no actions', async () => {
+  it('no My Bookings view: the My Bookings tab (still in the tab bar) shows the no-access text, no list, no actions', async () => {
     bookingBackend.menus = MENUS;
     server.use(http.post(urls.myPermissions, () => HttpResponse.json([perm('m-book', true, true), perm('m-bookings', false, false)])));
     await signedIn();
@@ -320,7 +321,7 @@ describe('permissions (my_permissions via menus)', () => {
   });
 });
 
-describe('Services tab (the same My Bookings)', () => {
+describe('My Bookings tab (the same list)', () => {
   it('shows the list with search + status filter; a booking opens the same detail; tabs stay; back returns to the list', async () => {
     bookingBackend.bookings = [row(0), row(1, 'cancelled')];
     bookingBackend.labels = [label(0), label(1)];
@@ -328,7 +329,8 @@ describe('Services tab (the same My Bookings)', () => {
     await fireEvent.press(screen.getByTestId('tab-ServicesTab'));
     const list = await screen.findByTestId('my-bookings');
     expect(list).toHaveTextContent(t.subtitle, { exact: false });
-    expect(within(list).getByRole('header')).toHaveTextContent(strings.tabs.services); // title "Services" in the tab
+    expect(within(list).getByRole('header')).toHaveTextContent('My Bookings'); // the same title in the tab
+    expect(within(screen.getByTestId('tab-ServicesTab')).getByText('My Bookings')).toBeTruthy();
     expect(await screen.findByTestId(`booking-${BOOKING_ID}`)).toBeTruthy();
     expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(2));
     expect(screen.getByTestId('tab-bar')).toBeTruthy();
@@ -344,7 +346,7 @@ describe('Services tab (the same My Bookings)', () => {
 });
 
 describe('Booking detail title', () => {
-  it('"Booking" while the booking loads, then "Booking <number>"; never the list\'s "Services"', async () => {
+  it('"Booking" while the booking loads, then "Booking <number>"; never the list\'s title', async () => {
     bookingBackend.bookings = [row(0)];
     bookingBackend.labels = [label(0)];
     const real = bookingService.bookingDetail;

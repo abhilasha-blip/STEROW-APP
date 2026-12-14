@@ -1,6 +1,12 @@
 import { OTP_LENGTH } from './auth';
 
 /** All user-facing copy. */
+/**
+ * The bookings screen's one name: bottom tab, its header, the drawer row and the navigator titles. Not the
+ * dashboard's tiles ("Services" = tiles.serviceHistory, "Book Service"), which keep their labels.
+ */
+const MY_BOOKINGS = 'My Bookings';
+
 export const strings = {
   mobileEntry: {
     signin: {
@@ -111,7 +117,7 @@ export const strings = {
       vehicles: 'Vehicles',
       shareAccess: 'Share Access',
       bookService: 'Book Service',
-      /** Opens My Bookings; the same label as the bottom Services tab (tabs.services). */
+      /** Opens My Bookings; the dashboard keeps its own label (not renamed with the screen). */
       serviceHistory: 'Services',
       documents: 'My Documents',
       challans: 'Challans',
@@ -155,7 +161,8 @@ export const strings = {
   /** Bottom tabs. */
   tabs: {
     home: 'Home',
-    services: 'Services',
+    /** The My Bookings tab. */
+    services: MY_BOOKINGS,
     rewards: 'My Rewards',
     dealers: 'Dealers',
     help: 'Help',
@@ -168,8 +175,8 @@ export const strings = {
     myDocuments: 'My Documents',
     /** Opens Book a Service (as the Book Service tile and the web). */
     myServices: 'Book a Service',
-    /** Opens My Bookings: the same label as the Services tile and tab. */
-    myBookings: 'Services',
+    /** Opens My Bookings: the same label as the tab. */
+    myBookings: MY_BOOKINGS,
     shareAccess: 'Share Access',
     findMyVehicles: 'Find My Vehicles',
     myRewards: 'My Rewards',
@@ -455,8 +462,8 @@ export const strings = {
     },
   },
   myBookings: {
-    /** One name wherever the list opens: dashboard tile, drawer row and the Services tab (tabs.services). */
-    title: 'Services',
+    /** One name wherever the list opens: the drawer row, the My Bookings tab (tabs.services) and the tile. */
+    title: MY_BOOKINGS,
     subtitle: 'Your bookings and their progress. Actions shown depend on your role.',
     emptyTitle: 'No bookings yet',
     emptyBody: 'Your service bookings will show up here.',
@@ -465,7 +472,7 @@ export const strings = {
     loadMore: 'Load more',
     open: 'Open',
     detailTitle: (bookingNo: string) => `Booking ${bookingNo}`,
-    /** Booking detail before the booking has loaded (or when it couldn't be): never the list's "Services". */
+    /** Booking detail before the booking has loaded (or when it couldn't be): never the list's title. */
     detailLoadingTitle: 'Booking',
     vehicle: 'Vehicle',
     centre: 'Service center',

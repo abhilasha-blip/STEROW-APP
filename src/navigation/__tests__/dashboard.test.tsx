@@ -186,22 +186,23 @@ describe('Dashboard', () => {
     setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
     resetMyVehicles([vehicleRow('v-1', 'TS09EV2345')]);
     await launch();
-    // The tile reads "Services", the same label as the bottom tab; "Service History" is gone everywhere.
+    // The tile keeps its own label ("Services", not renamed); the tab and the screen it opens are "My Bookings".
     const tile = await screen.findByTestId('tile-service-history');
-    expect(t.tiles.serviceHistory).toBe(strings.tabs.services);
-    expect(within(tile).getByText(strings.tabs.services)).toBeTruthy();
-    expect(within(screen.getByTestId('tab-ServicesTab')).getByText(strings.tabs.services)).toBeTruthy();
-    expect(screen.queryByText(/Service History/i)).toBeNull();
-    expect(screen.getByLabelText(new RegExp(`^${strings.tabs.services}, `))).toBeTruthy(); // tile a11y label
+    expect(t.tiles.serviceHistory).toBe('Services');
+    expect(within(tile).getByText('Services')).toBeTruthy();
+    expect(within(screen.getByTestId('tab-ServicesTab')).getByText('My Bookings')).toBeTruthy();
+    expect(screen.getByLabelText(/^Services, /)).toBeTruthy(); // tile a11y label
+    expect(screen.getByTestId('tile-book-service')).toHaveTextContent(t.tiles.bookService, { exact: false });
+    expect(t.tiles.bookService).toBe('Book Service');
     await fireEvent.press(tile);
-    expect(within(await screen.findByTestId('my-bookings')).getByRole('header')).toHaveTextContent(strings.tabs.services);
+    expect(within(await screen.findByTestId('my-bookings')).getByRole('header')).toHaveTextContent('My Bookings');
   });
 
   it('no vehicle: the Services task row opens My Bookings', async () => {
     setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 0 });
     await launch(['documents']);
     const task = await screen.findByTestId('task-service-history');
-    expect(task).toHaveTextContent(new RegExp(`${strings.tabs.services}.*${t.tasks.serviceHistorySubtitle}`));
+    expect(task).toHaveTextContent(new RegExp(`${t.tasks.serviceHistory}.*${t.tasks.serviceHistorySubtitle}`));
     expect(task.props.accessibilityLabel).toBe(`Services. ${t.tasks.serviceHistorySubtitle}`);
     expect(screen.queryByText(/Service History/i)).toBeNull();
     await fireEvent.press(task);

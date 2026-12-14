@@ -95,7 +95,7 @@ function HomeStack() {
       <Home.Screen name="ComingSoon" component={ComingSoonRoute} />
       <Home.Screen name="BookService" component={BookServiceNavigator} options={NO_SWIPE_BACK} />
       <Home.Screen name="BookingSuccess" component={screens.BookingSuccess} options={NO_SWIPE_BACK} />
-      <Home.Screen name="MyBookings" component={screens.MyBookings} />
+      <Home.Screen name="MyBookings" component={screens.MyBookings} options={{ title: strings.myBookings.title }} />
       <Home.Screen name="BookingDetail" component={screens.BookingDetail} />
       <Home.Screen name="ReferFriend" component={screens.ReferFriend} />
     </Home.Navigator>
@@ -123,7 +123,7 @@ function DealersStack() {
 
 
 /**
- * The Services tab's first screen: My Bookings, or (no view permission on My Bookings, as the tile and the
+ * The My Bookings tab's first screen: the list, or (no view permission on My Bookings, as the tile and the
  * drawer row that are hidden then) a no-access state with the app's permission text and no actions.
  */
 function ServicesBookings(props: ServicesStackScreenProps<'MyBookings'>) {
@@ -141,7 +141,7 @@ function ServicesBookings(props: ServicesStackScreenProps<'MyBookings'>) {
 }
 
 /**
- * The Services tab: My Bookings (search + status filter) → booking detail. The same screens and hooks as
+ * The My Bookings tab: the list (search + status filter) → booking detail. The same screens and hooks as
  * the Home stack's MyBookings / BookingDetail (dashboard Services tile, drawer), not a copy. Tabs stay.
  */
 function ServicesStack() {
@@ -150,7 +150,7 @@ function ServicesStack() {
     <Services.Navigator
       screenOptions={{ headerShown: false, animation: SHELL_TRANSITION, contentStyle: { backgroundColor: colors.dashboard.background } }}
     >
-      <Services.Screen name="MyBookings" component={ServicesBookings} />
+      <Services.Screen name="MyBookings" component={ServicesBookings} options={{ title: strings.myBookings.title }} />
       <Services.Screen name="BookingDetail" component={BookingDetailScreen} />
     </Services.Navigator>
   );
@@ -181,7 +181,7 @@ function TabsNavigator({ navigation }: DrawerParamScreenProps<'Tabs'>) {
   return (
     <Tabs.Navigator screenOptions={{ headerShown: false, animation: SHELL_TRANSITION }} tabBar={renderTabBar}>
       <Tabs.Screen name="HomeTab" component={HomeStack} options={inBooking ? HIDDEN_TAB_BAR : undefined} />
-      <Tabs.Screen name="ServicesTab" component={ServicesStack} />
+      <Tabs.Screen name="ServicesTab" component={ServicesStack} options={{ title: strings.tabs.services }} />
       <Tabs.Screen name="RewardsTab" component={MyRewardsScreen} />
       <Tabs.Screen name="DealersTab" component={DealersStack} />
       <Tabs.Screen name="HelpTab" component={HelpTab} />
