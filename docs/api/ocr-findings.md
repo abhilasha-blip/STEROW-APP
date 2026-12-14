@@ -134,8 +134,18 @@ was **not** used: it looks like a real card (state emblems, a named owner and an
 
 **Result: no OCR call was made.** Signing in with the test login (`/auth/otp/request` + `/auth/otp/verify`,
 as `probe-ocr.ts` does) answered **HTTP 400**, so the run stopped before the first OCR request (no retry, as
-approved). The script now prints both sign-in steps' status and the server's `error.code` / `error.message`
-for the next run.
+approved). The script now prints both sign-in steps' status and the server's `error.code` / `error.message`.
+
+One approved diagnostic sign-in (same day) gave the reason:
+
+| Step | Status | Server error |
+|---|---|---|
+| `POST /auth/otp/request` (test number, purpose `signin`) | 400 | `bad_request`: "Static test OTP is disabled or expired. Use your password." |
+| `POST /auth/otp/verify` (no `requestId`, since step 1 returned none) | 400 | `bad_request`: "Required" |
+
+The backend has **turned off the static test OTP** for the test account. Not a rate limit. Again no OCR
+call was sent. Before the document shapes can be probed, the test account needs the static OTP re-enabled,
+or approval to sign in with the test account's password (`/auth/signin-mobile`).
 
 So the response shapes of RC / Insurance / Pollution / FASTag are still **unconfirmed**: the adapters are
 unchanged and `verified.ts` keeps them off (manual entry). `OCR_ENABLED` stays `false`.
