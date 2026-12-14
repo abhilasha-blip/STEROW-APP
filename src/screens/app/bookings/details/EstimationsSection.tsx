@@ -174,8 +174,8 @@ export default function EstimationsSection({ estimation, draft }: { estimation: 
           <DashedAddButton testID="estimation-add" label={t.addServiceItem} onPress={soon} />
           <SavedForLater lines={saved} onRestore={draft.restore} />
           <View style={styles.buttons}>
-            <DetailButton testID="estimation-accept" label={e.accept} icon={CheckIcon} filled onPress={soon} style={styles.button} />
-            <DetailButton testID="estimation-revise" label={e.revise} icon={RefreshIcon} onPress={soon} style={styles.button} />
+            <DetailButton testID="estimation-accept" label={e.accept} icon={CheckIcon} filled onPress={soon} lines={2} style={styles.button} />
+            <DetailButton testID="estimation-revise" label={e.revise} icon={RefreshIcon} onPress={soon} lines={2} style={styles.button} />
           </View>
         </View>
       ) : (
