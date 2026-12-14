@@ -9,6 +9,16 @@ project.ext.envConfigFiles = [
 ]
 apply from: project(':react-native-config').projectDir.getPath() + "/dotenv.gradle"
 
+// Fail release builds when .env.production is missing: without it the app throws EnvError at
+// launch and stays stuck on the splash screen.
+tasks.matching { it.name ==~ /^(assemble|bundle)Release$/ }.configureEach {
+    doFirst {
+        if (!rootProject.file("../.env.production").exists()) {
+            throw new GradleException("Missing .env.production (release config). Copy .env.example and fill it in.")
+        }
+    }
+}
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
