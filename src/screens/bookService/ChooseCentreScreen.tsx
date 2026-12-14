@@ -65,22 +65,25 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
       onBack={() => navigation.goBack()}
       onPrimary={() => navigation.navigate('BookSlot')}
       primaryDisabled={!chosenVisible}
+      fixedTop={
+        <View testID="centre-fixed-top">
+          <SectionHeading title={t.title} subtitle={t.subtitle} />
+          <TextField
+            testID="centre-search"
+            variant="light"
+            label={t.searchA11y}
+            labelHidden
+            value={query}
+            onChangeText={setQuery}
+            placeholder={t.searchPlaceholder}
+            leftIcon={<Search width={24} height={24} color={colors.booking.muted} />}
+            autoCorrect={false}
+            returnKeyType="search"
+            style={styles.search}
+          />
+        </View>
+      }
     >
-      <SectionHeading title={t.title} subtitle={t.subtitle} />
-      <TextField
-        testID="centre-search"
-        variant="light"
-        label={t.searchA11y}
-        labelHidden
-        value={query}
-        onChangeText={setQuery}
-        placeholder={t.searchPlaceholder}
-        leftIcon={<Search width={24} height={24} color={colors.booking.muted} />}
-        autoCorrect={false}
-        returnKeyType="search"
-        style={styles.search}
-      />
-
       <View style={styles.panel}>
         <View style={styles.foundRow}>
           <AppText testID="centre-found" variant="sectionTitleSmall" color="booking.title" style={styles.found}>
@@ -178,7 +181,7 @@ export default function ChooseCentreScreen({ navigation }: BookServiceStackScree
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
     search: { marginTop: 20 },
-    panel: { marginTop: 24, padding: 16, borderRadius: radius.md, backgroundColor: colors.booking.card },
+    panel: { marginTop: 12, padding: 16, borderRadius: radius.md, backgroundColor: colors.booking.card },
     foundRow: { flexDirection: 'row', alignItems: 'center' },
     found: { flex: 1 },
     locationButton: {

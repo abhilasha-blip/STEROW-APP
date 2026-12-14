@@ -53,6 +53,9 @@ function AddressFields({ testID, leg, withLocation = false, disabled = false, te
   const places = usePlacesSearch();
   const location = useCurrentAddress(leg);
   const areaRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const searchRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // Focused fields scroll into view above the keyboard (the step's footer rides on top of it).
+  const reveal = useRevealOnFocus();
 
   const useCurrent = async () => {
     const result = await location.locate();
@@ -69,7 +72,9 @@ function AddressFields({ testID, leg, withLocation = false, disabled = false, te
       {withLocation && places.available && !disabled && (
         <View>
           <TextField
+            ref={searchRef}
             testID={`${testID}-search`}
+            onFocus={() => reveal(searchRef.current)}
             variant="light"
             label={t.searchLocation}
             labelHidden
@@ -208,6 +213,9 @@ const ContactPhoneField = memo(function ContactPhoneFieldInner({ testID, leg, di
   const styles = useThemedStyles(makeStyles);
   const stored = useBookingWizardStore(s => s[leg].phone);
   const field = useRef<BufferedTextFieldHandle>(null);
+  const wrap = useRef<React.ComponentRef<typeof View>>(null);
+  const reveal = useRevealOnFocus();
+  const onFocus = useCallback(() => reveal(wrap.current), [reveal]);
   /** What this field last wrote to (or read from) the store. */
   const committed = useRef(stored);
   /** BufferedTextField reads it once; kept fixed so a commit doesn't change the field's props. */
@@ -245,24 +253,26 @@ const ContactPhoneField = memo(function ContactPhoneFieldInner({ testID, leg, di
 
   const showError = (left || forceError) && !isValidPhone(stored);
   return (
-    <BufferedTextField
-      ref={field}
-      testID={testID}
-      variant="light"
-      label={t.phoneLabel}
-      initialValue={initialValue}
-      format={contactDigits}
-      onValueChange={onValueChange}
-      onBlur={onBlur}
-      placeholder={t.phonePlaceholder}
-      keyboardType="phone-pad"
-      textContentType="telephoneNumber"
-      autoComplete="tel"
-      maxLength={10}
-      disabled={disabled}
-      error={showError ? t.phoneInvalid : undefined}
-      style={styles.phone}
-    />
+    <View ref={wrap} style={styles.phone}>
+      <BufferedTextField
+        ref={field}
+        testID={testID}
+        onFocus={onFocus}
+        variant="light"
+        label={t.phoneLabel}
+        initialValue={initialValue}
+        format={contactDigits}
+        onValueChange={onValueChange}
+        onBlur={onBlur}
+        placeholder={t.phonePlaceholder}
+        keyboardType="phone-pad"
+        textContentType="telephoneNumber"
+        autoComplete="tel"
+        maxLength={10}
+        disabled={disabled}
+        error={showError ? t.phoneInvalid : undefined}
+      />
+    </View>
   );
 });
 

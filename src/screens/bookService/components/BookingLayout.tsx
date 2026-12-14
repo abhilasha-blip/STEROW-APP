@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, type PropsWithChildren } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, type PropsWithChildren, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, Settings, StyleSheet, View, type HostInstance } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -23,6 +23,8 @@ type Props = PropsWithChildren<{
   primaryLoading?: boolean;
   /** The "Back" link under the button (steps 2–4). */
   showBackLink?: boolean;
+  /** Pinned above the scrolling content (step 3: the title + search box stay visible with the keyboard). */
+  fixedTop?: ReactNode;
   testID: string;
 }>;
 
@@ -61,8 +63,9 @@ function qaScrollTarget(): 'end' | number | null {
 /**
  * One Book a Service step (step1–4.svg): light "Book a Service" header with back arrow and a Close (X)
  * that leaves the flow (through the same "Leave booking?" confirm as Back on step 1), the stepper pinned
- * under it, scrolling content, then Next / Submit (pinned at the bottom: the flow has no tab bar) and the
- * violet "Back" link.
+ * under it, an optional fixed top (title + search), scrolling content (taps go through with the keyboard
+ * up; dragging hides it), then Next / Submit and the violet "Back" link pinned at the bottom, riding above
+ * the keyboard (KeyboardAvoidingView, iOS padding). Focused inputs scroll into view (useRevealOnFocus).
  */
 export default function BookingLayout({
   step,
@@ -72,6 +75,7 @@ export default function BookingLayout({
   primaryDisabled,
   primaryLoading = false,
   showBackLink = true,
+  fixedTop,
   testID,
   children,
 }: Props) {
@@ -139,6 +143,8 @@ export default function BookingLayout({
       }
       scrollRef={scrollRef}
       subHeader={<BookingStepper current={step} />}
+      fixedTop={fixedTop}
+      keyboardDismissMode="on-drag"
       footer={
         <View>
           <PrimaryButton

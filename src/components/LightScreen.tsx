@@ -1,5 +1,15 @@
-import React, { useCallback, type PropsWithChildren, type ReactNode, type Ref } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StatusBar, StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useState, type PropsWithChildren, type ReactNode, type Ref } from 'react';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  View,
+  type ScrollViewProps,
+} from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import ArrowLeft from '@/assets/icons/arrow-left.svg';
@@ -16,6 +26,13 @@ export type LightScreenProps = PropsWithChildren<{
   headerRight?: ReactNode;
   /** Pinned under the header, above the scrolling content (e.g. the Book a Service stepper). */
   subHeader?: ReactNode;
+  /**
+   * Pinned above the scrolling content, under `subHeader`, with the content's side padding (e.g. a step
+   * title + search box): stays on screen while the list scrolls and the keyboard is open.
+   */
+  fixedTop?: ReactNode;
+  /** The scroll area's keyboard dismissal (e.g. 'on-drag': scrolling the list hides the keyboard). */
+  keyboardDismissMode?: ScrollViewProps['keyboardDismissMode'];
   scrollRef?: Ref<React.ComponentRef<typeof ScrollView>>;
   /** The screen sits above the bottom tabs: no extra bottom safe-area padding. */
   aboveTabs?: boolean;
@@ -35,6 +52,8 @@ export default function LightScreen({
   footer,
   headerRight,
   subHeader,
+  fixedTop,
+  keyboardDismissMode,
   scrollRef,
   aboveTabs = false,
   scroll = true,
@@ -48,6 +67,7 @@ export default function LightScreen({
   // Dark status bar text on the light background while this screen is focused (tab screens stay mounted).
   useFocusEffect(useCallback(() => StatusBar.setBarStyle('dark-content', true), []));
   const side = paddingH === undefined ? undefined : { paddingHorizontal: paddingH };
+  const keyboardOpen = useKeyboardOpen();
   return (
     <View testID={testID} style={[styles.root, { paddingTop: insets.top + 16 }]}>
       <View style={[styles.header, side]}>
@@ -69,13 +89,20 @@ export default function LightScreen({
         {headerRight}
       </View>
       {subHeader}
-      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {fixedTop && <View style={[styles.fixedTop, side]}>{fixedTop}</View>}
+      {/* The footer is pinned at the bottom and rides above the keyboard (iOS: padding). */}
+      <KeyboardAvoidingView
+        testID={testID ? `${testID}-keyboard-avoiding` : undefined}
+        style={styles.flex}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
         {scroll ? (
           <ScrollView
             ref={scrollRef}
             style={styles.flex}
             contentContainerStyle={[styles.content, side]}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={keyboardDismissMode}
             showsVerticalScrollIndicator={false}
           >
             {children}
@@ -83,10 +110,31 @@ export default function LightScreen({
         ) : (
           <View style={[styles.flex, styles.content, side]}>{children}</View>
         )}
-        {footer && <View style={[styles.footer, side, !aboveTabs && { paddingBottom: Math.max(insets.bottom, 16) }]}>{footer}</View>}
+        {footer && (
+          <View
+            testID={testID ? `${testID}-footer` : undefined}
+            style={[styles.footer, side, !aboveTabs && !keyboardOpen && { paddingBottom: Math.max(insets.bottom, 16) }]}
+          >
+            {footer}
+          </View>
+        )}
       </KeyboardAvoidingView>
     </View>
   );
+}
+
+/** Whether the software keyboard is up (the footer drops its home-indicator padding while it is). */
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () => setOpen(true));
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () => setOpen(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return open;
 }
 
 /* my-documents.svg: arrow at x 34.8, title at x 68 (≈ 24 + 24 + 20), header row ≈ 72–84. */
@@ -104,5 +152,6 @@ const makeStyles = ({ colors, spacing }: Theme) =>
     title: { flex: 1 },
     flex: { flex: 1 },
     content: { paddingHorizontal: spacing.screenPaddingH, paddingBottom: spacing.xl },
+    fixedTop: { paddingHorizontal: spacing.screenPaddingH, paddingBottom: spacing.sm },
     footer: { paddingHorizontal: spacing.screenPaddingH, paddingTop: spacing.md, paddingBottom: spacing.lg },
   });
