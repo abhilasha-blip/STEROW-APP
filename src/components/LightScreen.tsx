@@ -39,6 +39,8 @@ export type LightScreenProps = PropsWithChildren<{
   scroll?: boolean;
   /** Side padding of the header, content and footer (default 24). */
   paddingH?: number;
+  /** Centre the title between the back arrow and an equal spacer (Booking Details). */
+  centerTitle?: boolean;
   testID?: string;
 }>;
 
@@ -58,6 +60,7 @@ export default function LightScreen({
   aboveTabs = false,
   scroll = true,
   paddingH,
+  centerTitle = false,
   testID,
   children,
 }: LightScreenProps) {
@@ -83,10 +86,15 @@ export default function LightScreen({
             <ArrowLeft width={24} height={24} color={colors.background.gradientEnd} />
           </Pressable>
         )}
-        <AppText variant="headerTitle" color="background.gradientEnd" accessibilityRole="header" style={styles.title}>
+        <AppText
+          variant="headerTitle"
+          color="background.gradientEnd"
+          accessibilityRole="header"
+          style={[styles.title, centerTitle && styles.titleCentered]}
+        >
           {title}
         </AppText>
-        {headerRight}
+        {headerRight ?? (centerTitle && onBack ? <View style={styles.backSpacer} /> : null)}
       </View>
       {subHeader}
       {fixedTop && <View style={[styles.fixedTop, side]}>{fixedTop}</View>}
@@ -150,6 +158,9 @@ const makeStyles = ({ colors, spacing }: Theme) =>
     },
     back: { marginLeft: 8, marginRight: 20 },
     title: { flex: 1 },
+    titleCentered: { textAlign: 'center' },
+    /** Same width as the back arrow + its margins, so a centred title sits in the middle of the screen. */
+    backSpacer: { width: 52 },
     flex: { flex: 1 },
     content: { paddingHorizontal: spacing.screenPaddingH, paddingBottom: spacing.xl },
     fixedTop: { paddingHorizontal: spacing.screenPaddingH, paddingBottom: spacing.sm },

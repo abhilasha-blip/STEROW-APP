@@ -1,0 +1,111 @@
+import React, { useCallback, useRef, useState } from 'react';
+import type { LayoutChangeEvent, ScrollView } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import CalculatorIcon from '@/assets/icons/booking-detail/calculator.svg';
+import CalendarClockIcon from '@/assets/icons/booking-detail/calendar-clock.svg';
+import CameraIcon from '@/assets/icons/booking-detail/camera.svg';
+import ClipboardListIcon from '@/assets/icons/booking-detail/clipboard-list.svg';
+import FileTextIcon from '@/assets/icons/booking-detail/file-text.svg';
+import ImageIcon from '@/assets/icons/booking-detail/image.svg';
+import TruckIcon from '@/assets/icons/booking-detail/truck.svg';
+import PinIcon from '@/assets/icons/book-service/pin.svg';
+import WrenchIcon from '@/assets/icons/dashboard/wrench.svg';
+import LightScreen from '@/components/LightScreen';
+import { bookingDetailStrings as t } from '@/constants/bookingDetailStrings';
+import { useBookingDetailSections } from '@/hooks/booking/useBookingDetailSections';
+import type { BookingsScreenProps } from '@/navigation/types';
+import { BOOKING_DETAIL_SECTIONS, type BookingDetailSectionKey, type BookingDetailSections } from '@/types/bookingDetail';
+import AccordionSection, { animateNextLayout } from './details/AccordionSection';
+import BookingOverviewSection, { overviewSummary } from './details/BookingOverviewSection';
+import { EmptyState, type Icon } from './details/parts';
+import VehicleSummaryCard from './details/VehicleSummaryCard';
+
+const ICONS: Record<BookingDetailSectionKey, Icon> = {
+  overview: CalendarClockIcon,
+  services: WrenchIcon,
+  estimations: CalculatorIcon,
+  pickupDrop: TruckIcon,
+  inspections: CameraIcon,
+  track: PinIcon,
+  gallery: ImageIcon,
+  invoice: FileTextIcon,
+  logs: ClipboardListIcon,
+};
+
+/** Gap kept above a section scrolled into view. */
+const SCROLL_GAP = 8;
+
+/** One section's body (props in, no data fetching: everything comes from useBookingDetailSections). */
+function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey; data: BookingDetailSections }) {
+  switch (sectionKey) {
+    case 'overview':
+      return <BookingOverviewSection overview={data.overview} />;
+    default:
+      return <EmptyState title={t.comingSoon} testID={`section-${sectionKey}-pending`} />;
+  }
+}
+
+/**
+ * Booking Details (docs/design/booking-details 01–09): the vehicle summary card pinned under the header,
+ * then nine accordion sections. One section open at a time (default Booking Overview); tapping the open
+ * one closes it; the opened section scrolls into view. 200 ms expand / collapse, none under Reduce Motion.
+ * UI phase: data from useBookingDetailSections (fixtures), every action shows "Coming soon".
+ */
+export default function BookingDetailsScreen({ navigation, route }: BookingsScreenProps<'BookingDetails'>) {
+  const { bookingId, section } = route.params;
+  const { data } = useBookingDetailSections(bookingId);
+  const reduced = useReducedMotion();
+  const [open, setOpen] = useState<BookingDetailSectionKey | null>(section ?? 'overview');
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  /** The section to scroll to once its new layout is known (after it opens). */
+  const pendingScroll = useRef<BookingDetailSectionKey | null>(section && section !== 'overview' ? section : null);
+
+  const toggle = useCallback(
+    (key: BookingDetailSectionKey) => {
+      animateNextLayout(reduced);
+      setOpen(current => {
+        const next = current === key ? null : key;
+        pendingScroll.current = next;
+        return next;
+      });
+    },
+    [reduced],
+  );
+
+  const onSectionLayout = (key: BookingDetailSectionKey) => (e: LayoutChangeEvent) => {
+    if (pendingScroll.current === key) {
+      pendingScroll.current = null;
+      scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - SCROLL_GAP), animated: !reduced });
+    }
+  };
+
+  return (
+    <LightScreen
+      testID="booking-details"
+      title={t.title}
+      onBack={() => navigation.goBack()}
+      centerTitle
+      aboveTabs
+      paddingH={16}
+      scrollRef={scrollRef}
+      fixedTop={<VehicleSummaryCard header={data.header} />}
+    >
+      {BOOKING_DETAIL_SECTIONS.map(key => (
+        <AccordionSection
+          key={key}
+          testID={`section-${key}`}
+          title={t.sections[key]}
+          icon={ICONS[key]}
+          open={open === key}
+          onToggle={() => toggle(key)}
+          reduced={reduced}
+          variant={key === 'overview' ? 'overview' : 'default'}
+          summary={key === 'overview' ? overviewSummary(data.overview) : undefined}
+          onLayout={onSectionLayout(key)}
+        >
+          <SectionBody sectionKey={key} data={data} />
+        </AccordionSection>
+      ))}
+    </LightScreen>
+  );
+}

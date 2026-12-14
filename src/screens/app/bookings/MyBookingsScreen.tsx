@@ -125,7 +125,7 @@ export default function MyBookingsScreen({ navigation }: BookingsScreenProps<'My
           keyExtractor={b => b.id}
           contentContainerStyle={styles.listContent}
           keyboardShouldPersistTaps="handled"
-          renderItem={({ item }) => <BookingCard item={item} onOpen={() => navigation.dispatch(CommonActions.navigate('BookingDetail', { id: item.id }))} />}
+          renderItem={({ item }) => <BookingCard item={item} onOpen={() => navigation.dispatch(CommonActions.navigate('BookingDetails', { bookingId: item.id }))} />}
           refreshControl={<RefreshControl refreshing={q.isRefetching && !isFetchingNextPage} onRefresh={() => {
                 refetch();
               }} />}

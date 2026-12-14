@@ -487,6 +487,74 @@ export const colors = {
     skeleton: palette.mist150,
     errorText: palette.red600,
   },
+  /**
+   * Booking Details (docs/design/booking-details 01–09). Chip text on a tint uses the darker AA shade
+   * (>= 4.5:1, tested); the bright shade is for icons, pins and badges.
+   */
+  bookingDetail: {
+    background: palette.mist50,
+    card: palette.white,
+    cardBorder: alpha(palette.black, 0.06),
+    shadow: palette.indigo950,
+    /** "Booking Overview" (brown, as the design); other section titles. */
+    overviewTitle: palette.brown900,
+    title: palette.ink900,
+    text: palette.ink900,
+    /** Row labels, subtitles, registration number. */
+    muted: palette.grey500,
+    /** Tax line, "Awaiting photo", timestamps. */
+    subtle: palette.grey550,
+    icon: palette.slate400,
+    accent: palette.violet500,
+    /** Violet icon tiles in front of section titles and service rows. */
+    iconTile: alpha(palette.violet500, 0.1),
+    iconTileIcon: palette.violet500,
+    /** "#LD-1028" and the odometer pill. */
+    pill: alpha(palette.violet500, 0.14),
+    pillText: palette.indigo950,
+    divider: alpha(palette.black, 0.08),
+    dashed: alpha(palette.violet500, 0.6),
+    dashedMuted: alpha(palette.slate400, 0.7),
+    /** "Total Estimated Amount" / "Total Paid" band and table headers. */
+    band: palette.lavender100,
+    tableHeader: palette.mist100,
+    primary: palette.violet500,
+    onPrimary: palette.white,
+    outline: alpha(palette.violet500, 0.5),
+    /** Chips: success (Completed, Paid), info (In Progress), muted (Pending), warning (Pay on delivery). */
+    successChip: alpha(palette.green500, 0.16),
+    successChipText: palette.green800,
+    successIcon: palette.green500,
+    infoChip: alpha(palette.violet500, 0.12),
+    infoChipText: palette.violet600,
+    mutedChip: palette.mist100,
+    mutedChipText: palette.grey650,
+    warningChip: palette.amber100,
+    warningChipText: palette.orange800,
+    /** Trash icons. */
+    danger: palette.red650,
+    /** Pickup (green) and drop (red) timeline pins. */
+    pickupPin: palette.green500,
+    pickupPinBg: alpha(palette.green500, 0.16),
+    dropPin: palette.red500,
+    dropPinBg: alpha(palette.red500, 0.12),
+    timeline: palette.slate400,
+    /** Photo tiles: placeholder fill, label scrim, text and check badge on the photo. */
+    photo: palette.mist150,
+    photoIcon: palette.slate400,
+    photoScrim: alpha(palette.black, 0.55),
+    onPhoto: palette.white,
+    /** Static map preview. */
+    mapLand: palette.mapLand,
+    mapWater: palette.mapWater,
+    mapPark: palette.mapPark,
+    mapRoad: palette.white,
+    mapHighway: palette.mapHighway,
+    mapRoute: palette.violet500,
+    mapLabel: palette.dusk600,
+    mapPin: palette.red500,
+    mapBubble: palette.white,
+  },
   statusBar: 'light-content',
 } as const;
 

@@ -35,7 +35,7 @@ type Row = {
   label: string;
   icon: React.FC<SvgProps>;
   /** A built Home-stack screen; otherwise "Coming soon" (unless `tab`). */
-  screen?: Exclude<keyof HomeStackParamList, 'ComingSoon' | 'UploadDocuments' | 'BookingSuccess' | 'BookingDetail' | 'AddVehicle'>;
+  screen?: Exclude<keyof HomeStackParamList, 'ComingSoon' | 'UploadDocuments' | 'BookingSuccess' | 'BookingDetail' | 'BookingDetails' | 'AddVehicle'>;
   /** A bottom tab instead (My Rewards = the Rewards tab). */
   tab?: 'RewardsTab';
 };

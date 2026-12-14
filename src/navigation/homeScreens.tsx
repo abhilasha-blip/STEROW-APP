@@ -1,5 +1,6 @@
 import type React from 'react';
 import BookingDetailScreen from '@/screens/app/bookings/BookingDetailScreen';
+import BookingDetailsScreen from '@/screens/app/bookings/BookingDetailsScreen';
 import MyBookingsScreen from '@/screens/app/bookings/MyBookingsScreen';
 import MyDocumentsScreen from '@/screens/app/documents/MyDocumentsScreen';
 import UploadDocumentsScreen from '@/screens/app/documents/UploadDocumentsScreen';
@@ -26,6 +27,7 @@ export function homeScreens(): Screens {
     BookingSuccess: BookingSuccessScreen,
     MyBookings: MyBookingsScreen,
     BookingDetail: BookingDetailScreen,
+    BookingDetails: BookingDetailsScreen,
     ReferFriend: ReferFriendScreen,
   };
 }

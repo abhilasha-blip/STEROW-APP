@@ -33,6 +33,7 @@ import { useBookingAccess } from '@/hooks/booking/useBookingData';
 import LightScreen from '@/components/LightScreen';
 import AppText from '@/components/AppText';
 import BookingDetailScreen from '@/screens/app/bookings/BookingDetailScreen';
+import BookingDetailsScreen from '@/screens/app/bookings/BookingDetailsScreen';
 import MyBookingsScreen from '@/screens/app/bookings/MyBookingsScreen';
 import { homeScreens } from './homeScreens';
 import { isInBookingFlow } from './bookingFlow';
@@ -97,6 +98,7 @@ function HomeStack() {
       <Home.Screen name="BookingSuccess" component={screens.BookingSuccess} options={NO_SWIPE_BACK} />
       <Home.Screen name="MyBookings" component={screens.MyBookings} options={{ title: strings.myBookings.title }} />
       <Home.Screen name="BookingDetail" component={screens.BookingDetail} />
+      <Home.Screen name="BookingDetails" component={screens.BookingDetails} />
       <Home.Screen name="ReferFriend" component={screens.ReferFriend} />
     </Home.Navigator>
   );
@@ -152,6 +154,7 @@ function ServicesStack() {
     >
       <Services.Screen name="MyBookings" component={ServicesBookings} options={{ title: strings.myBookings.title }} />
       <Services.Screen name="BookingDetail" component={BookingDetailScreen} />
+      <Services.Screen name="BookingDetails" component={BookingDetailsScreen} />
     </Services.Navigator>
   );
 }

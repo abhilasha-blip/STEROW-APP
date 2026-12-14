@@ -159,6 +159,15 @@ export const palette = {
   /** Promo progress-bar track. */
   lavender150: '#E6E3F7',
 
+  // Booking Details (docs/design/booking-details, 2026-12-14).
+  /** Grey chip text ("Pending") on its mist tint: >= 4.5:1 where grey550 isn't. */
+  grey650: '#5F6068',
+  /** Static map preview: land, water, parks and the highway line (a placeholder until a maps SDK). */
+  mapLand: '#EEF0F4',
+  mapWater: '#C7E1F7',
+  mapPark: '#DCEFD8',
+  mapHighway: '#F2D25C',
+
   white,
   black,
   red400: '#FF6B6B',

@@ -10,7 +10,10 @@ import { BOOKING_ID, BOOKING_NO, bookingBackend } from '../../../test/msw/bookin
 import { makeSession, resetMyVehicles, setOnboardingBackend, UID, vehicleRow } from '../../../test/msw/fixtures';
 import { server } from '../../../test/msw/server';
 import { urls } from '../../../test/msw/urls';
+import BookingDetailScreen from '@/screens/app/bookings/BookingDetailScreen';
+import { useAuthStore } from '@/store/auth.store';
 import { renderApp, resetAppState } from '../../../test/render';
+import { renderScreen } from '../../../test/renderScreen';
 
 const t = strings.myBookings;
 
@@ -46,9 +49,19 @@ const label = (i: number, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+/**
+ * The API-backed booking detail (BookingDetailScreen), rendered on its own: a My Bookings card now opens
+ * Booking Details (the UI-phase screen, fixtures), so this screen is no longer reached by tapping a card.
+ */
+async function renderDetail() {
+  await getSupabase().auth.setSession(makeSession());
+  __resetSupabaseForTests();
+  useAuthStore.setState({ user: { id: UID, fullName: 'Test User', phone: '9876543210', roles: ['user'], permissions: [] } });
+  await renderScreen(BookingDetailScreen, { id: BOOKING_ID });
+}
+
 async function openDetail() {
-  await openMyBookings();
-  await fireEvent.press(await screen.findByTestId(`booking-${BOOKING_ID}`));
+  await renderDetail();
   await screen.findByTestId('booking-detail');
 }
 
@@ -368,7 +381,7 @@ describe('permissions (my_permissions via menus)', () => {
 });
 
 describe('My Bookings tab (the same list)', () => {
-  it('shows the list with search + status filter; a booking opens the same detail; tabs stay; back returns to the list', async () => {
+  it('shows the list with search + status filter; a booking opens Booking Details; tabs stay; back returns to the list', async () => {
     bookingBackend.bookings = [row(0), row(1, 'cancelled')];
     bookingBackend.labels = [label(0), label(1)];
     await signedIn();
@@ -382,8 +395,10 @@ describe('My Bookings tab (the same list)', () => {
     expect(screen.getByTestId('tab-bar')).toBeTruthy();
 
     await fireEvent.press(screen.getByTestId(`booking-${BOOKING_ID}`));
-    const detail = await screen.findByTestId('booking-detail');
-    expect(detail).toHaveTextContent(t.detailTitle(BOOKING_NO), { exact: false });
+    const detail = await screen.findByTestId('booking-details');
+    expect(within(detail).getByRole('header', { name: 'Booking Details' })).toBeTruthy();
+    // The header card uses the booking the list already loaded (no extra request).
+    expect(screen.getByTestId('booking-details-no')).toHaveTextContent(`#${BOOKING_NO}`);
     expect(screen.getByTestId('tab-ServicesTab').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('tab-bar')).toBeTruthy();
     await fireEvent.press(within(detail).getByTestId('light-screen-back'));
@@ -401,8 +416,7 @@ describe('Booking detail title', () => {
     jest.spyOn(bookingService, 'bookingDetail').mockImplementationOnce(
       id => new Promise(resolve => (release = () => resolve(real(id)))),
     );
-    await openMyBookings();
-    await fireEvent.press(await screen.findByTestId(`booking-${BOOKING_ID}`));
+    await renderDetail();
     const header = () => within(screen.getByTestId('booking-detail')).getByRole('header');
     expect(await screen.findByTestId('booking-detail')).toBeTruthy();
     expect(header()).toHaveTextContent(t.detailLoadingTitle);

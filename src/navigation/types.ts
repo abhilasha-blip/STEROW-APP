@@ -4,6 +4,7 @@ import type { DrawerScreenProps } from '@react-navigation/drawer';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import type { CountryCode } from '@/constants/countries';
 import type { OnboardingProfileInitialValues } from '@/screens/onboarding/useOnboardingProfileForm';
+import type { BookingDetailSectionKey } from '@/types/bookingDetail';
 import type { LatLng } from '@/utils/booking/haversine';
 
 export type AuthMode = 'signin' | 'signup';
@@ -61,6 +62,11 @@ export type HomeStackParamList = {
   MyBookings: undefined;
   /** One booking (/bookings/:id on the web). */
   BookingDetail: { id: string };
+  /**
+   * Booking Details (docs/design/booking-details): vehicle card + accordion. Opened from a My Bookings card.
+   * `section`: the section to open first (default Booking Overview).
+   */
+  BookingDetails: { bookingId: string; section?: BookingDetailSectionKey };
   /** Refer a Friend (drawer row, dashboard "Refer & Earn" slide). */
   ReferFriend: undefined;
 };
@@ -84,7 +90,7 @@ export type DealersStackParamList = {
  * The Services tab's stack: the same My Bookings list and booking detail as the Home stack (same route
  * names and components, so a booking opens the same detail screen from either place).
  */
-export type ServicesStackParamList = Pick<HomeStackParamList, 'MyBookings' | 'BookingDetail'>;
+export type ServicesStackParamList = Pick<HomeStackParamList, 'MyBookings' | 'BookingDetail' | 'BookingDetails'>;
 
 /** Bottom tabs (Home, Services = My Bookings, Rewards = My Rewards, Dealers, and a "Coming soon" Help tab). */
 export type TabParamList = {
