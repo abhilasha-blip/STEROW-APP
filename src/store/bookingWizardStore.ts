@@ -3,7 +3,6 @@ import {
   CONCERN_MAX_LENGTH,
   type InputMethod,
   type LogisticsMode,
-  type PaymentPreference,
 } from '@/constants/bookingEnums';
 
 /**
@@ -36,7 +35,6 @@ export type WizardValues = {
   logisticsMode: LogisticsMode;
   pickup: PickupState;
   drop: DropState;
-  paymentPreference: PaymentPreference;
   submission: Submission;
 };
 
@@ -54,7 +52,6 @@ type Actions = {
   setLogisticsMode: (mode: LogisticsMode) => void;
   setPickup: (patch: Partial<PickupState>) => void;
   setDrop: (patch: Partial<DropState>) => void;
-  setPaymentPreference: (p: PaymentPreference) => void;
   setSubmission: (patch: Partial<Submission>) => void;
   reset: () => void;
 };
@@ -76,7 +73,6 @@ export const initialWizardValues: WizardValues = {
   logisticsMode: 'both',
   pickup: { text: '', phone: '', lat: null, lng: null, placeId: null },
   drop: { sameAsPickup: false, confirmLater: false, text: '', phone: '' },
-  paymentPreference: 'cod',
   submission: { bookingId: null, bookingNo: null, packagesDone: false, logisticsDone: false },
 };
 
@@ -108,7 +104,6 @@ export const useBookingWizardStore = create<WizardState>()((set, get) => ({
     }
     set({ drop });
   },
-  setPaymentPreference: paymentPreference => set({ paymentPreference }),
   setSubmission: patch => set({ submission: { ...get().submission, ...patch } }),
   reset: () => set(initialWizardValues),
 }));

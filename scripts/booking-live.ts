@@ -154,7 +154,6 @@ async function main() {
     logisticsMode: 'both',
     pickup: { text: PICKUP, phone: PHONE, lat: null, lng: null, placeId: null },
     drop: { sameAsPickup: false, confirmLater: true, text: '', phone: PHONE },
-    paymentPreference: 'cod',
   };
   const out: Record<string, unknown> = {};
   const booking = buildServiceBooking(v, pre.centre!);

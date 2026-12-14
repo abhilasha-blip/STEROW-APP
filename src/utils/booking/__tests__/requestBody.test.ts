@@ -42,7 +42,6 @@ const WEB: WizardValues = {
   logisticsMode: 'both',
   pickup: { text: 'Kondapur, Hyderabad, Telangana, India', phone: '9999999999', lat: 17.47, lng: 78.36, placeId: 'ChIJ' },
   drop: { sameAsPickup: false, confirmLater: true, text: '', phone: '9999999999' },
-  paymentPreference: 'cod',
 };
 
 describe('request bodies = the web\'s, exactly', () => {
@@ -118,8 +117,9 @@ describe('request bodies = the web\'s, exactly', () => {
     expect(buildServiceBooking({ ...WEB, logisticsMode: 'self' }, CENTRE).logistics_mode).toBe('self');
   });
 
-  it('online payment value is the (UNVERIFIED) "online"', () => {
-    expect(buildServiceBooking({ ...WEB, paymentPreference: 'online' }, CENTRE).payment_preference).toBe('online');
+  it('payment: always cash on delivery ("cod"); there is no online option', () => {
+    expect(buildServiceBooking(WEB, CENTRE).payment_preference).toBe('cod');
+    expect(buildServiceBooking({ ...WEB, requestType: 'concern', concernText: 'x' }, CENTRE).payment_preference).toBe('cod');
   });
 
   it('refuses to build without a slot / vehicle / odometer', () => {

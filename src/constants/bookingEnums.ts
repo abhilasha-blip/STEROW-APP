@@ -29,15 +29,11 @@ export const modeHasDrop = (m: LogisticsMode) => m === 'both' || m === 'drop';
 
 /* --------------------------------------- payment_preference --------------------------------------- */
 
-export const PAYMENT_PREFERENCES = ['online', 'cod'] as const;
-export type PaymentPreference = (typeof PAYMENT_PREFERENCES)[number];
-export const PAYMENT_PREFERENCE_VALUE: Record<PaymentPreference, string> = {
-  /** TODO(backend): UNVERIFIED best guess for "Pay online". Not used in the live test. */
-  online: 'online',
-  /** Verified (web capture). */
-  cod: 'cod',
-};
-export const VERIFIED_PAYMENT_PREFERENCES: readonly PaymentPreference[] = ['cod'];
+/**
+ * Cash on delivery is the only payment the app offers ("Pay online" was removed): every booking sends
+ * `payment_preference: "cod"` (verified, web capture).
+ */
+export const PAYMENT_PREFERENCE_COD = 'cod';
 
 /* ------------------------------------- booking_packages.item_type ------------------------------------ */
 

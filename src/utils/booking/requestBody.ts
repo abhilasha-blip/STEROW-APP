@@ -5,7 +5,7 @@ import {
   LOGISTICS_MODE_VALUE,
   modeHasDrop,
   modeHasPickup,
-  PAYMENT_PREFERENCE_VALUE,
+  PAYMENT_PREFERENCE_COD,
 } from '@/constants/bookingEnums';
 import type { BookingCentre, CatalogService } from '@/services/bookingTypes';
 import type { WizardValues } from '@/store/bookingWizardStore';
@@ -76,7 +76,8 @@ export function buildServiceBooking(v: WizardValues, centre: BookingCentre): Ser
     slot_start: need(v.slotStart, 'slot start'),
     slot_end: need(v.slotEnd, 'slot end'),
     logistics_mode: LOGISTICS_MODE_VALUE[v.logisticsMode],
-    payment_preference: PAYMENT_PREFERENCE_VALUE[v.paymentPreference],
+    // Cash on delivery only.
+    payment_preference: PAYMENT_PREFERENCE_COD,
   };
 }
 

@@ -439,11 +439,7 @@ export const strings = {
       confirmDropLater: 'Confirm drop address after service completion',
       confirmDropLaterHelp: "We'll ask you to confirm the drop address once your service is complete.",
       paymentTitle: 'Payment',
-      paymentSubtitle: 'How would you like to pay when your vehicle is dropped back?',
-      payments: {
-        online: { title: 'Pay online', subtitle: 'Pay the invoice online before delivery' },
-        cod: { title: 'Cash on delivery', subtitle: 'Pay the driver by cash/UPI at drop' },
-      },
+      paymentCod: 'Cash on delivery: pay the driver by cash/UPI at drop',
       estimateNote: 'You will receive an estimate before any work begins.',
       slotRequired: 'Choose a date and time slot.',
     },

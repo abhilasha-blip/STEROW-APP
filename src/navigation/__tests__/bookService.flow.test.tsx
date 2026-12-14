@@ -345,6 +345,11 @@ describe('Step 4 – slot, pickup / drop, submit', () => {
     await step2Service('svc-ac');
     await step3();
     await pickFirstSlot();
+    // Payment: one fixed "Cash on delivery" row, no choice (no "Pay online", no radios).
+    expect(screen.getByTestId('payment-cod')).toHaveTextContent('Cash on delivery: pay the driver by cash/UPI at drop');
+    expect(screen.queryByTestId('payment-online')).toBeNull();
+    expect(screen.queryByText(/Pay online/i)).toBeNull();
+    expect(screen.getByTestId('payment-cod').props.accessibilityRole).toBeUndefined();
     await fireEvent.changeText(screen.getByTestId('pickup-text'), 'Kondapur, Hyderabad, Telangana, India');
     await fireEvent.press(screen.getByTestId('drop-later'));
     await fireEvent.press(screen.getByTestId(SUBMIT));

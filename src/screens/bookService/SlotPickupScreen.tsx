@@ -6,7 +6,7 @@ import AppText from '@/components/AppText';
 import BlockingNotice from '@/components/documents/BlockingNotice';
 import LinkButton from '@/components/LinkButton';
 import { useToast } from '@/components/Toast';
-import { LOGISTICS_MODES, modeHasDrop, modeHasPickup, PAYMENT_PREFERENCES } from '@/constants/bookingEnums';
+import { LOGISTICS_MODES, modeHasDrop, modeHasPickup } from '@/constants/bookingEnums';
 import { strings } from '@/constants/strings';
 import { useBookingCatalogs, useBookingCentres, useBranchSlots } from '@/hooks/booking/useBookingData';
 import { useSubmitBooking } from '@/hooks/booking/useSubmitBooking';
@@ -90,12 +90,11 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
       logisticsMode: s.logisticsMode,
       sameAsPickup: s.drop.sameAsPickup,
       confirmLater: s.drop.confirmLater,
-      paymentPreference: s.paymentPreference,
     })),
   );
   const errors = useBookingWizardStore(useShallow(slotStepErrors));
   const filled = useBookingWizardStore(useShallow(s => ({ pickupText: s.pickup.text.length > 0, dropText: s.drop.text.length > 0 })));
-  const { setSlot, setLogisticsMode, setDrop, setPaymentPreference } = useBookingWizardStore.getState();
+  const { setSlot, setLogisticsMode, setDrop } = useBookingWizardStore.getState();
   const centres = useBookingCentres();
   const centre = centres.data?.find(c => c.branchId === v.centerId) ?? null;
   const slots = useBranchSlots(v.centerId);
@@ -317,18 +316,12 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
         )}
 
         <View style={styles.divider} />
-        <SectionHeading title={t.paymentTitle} subtitle={t.paymentSubtitle} />
-        <View style={styles.radios} accessibilityRole="radiogroup" accessibilityLabel={t.paymentTitle}>
-          {PAYMENT_PREFERENCES.map(p => (
-            <RadioRow
-              key={p}
-              testID={`payment-${p}`}
-              title={t.payments[p].title}
-              subtitle={t.payments[p].subtitle}
-              selected={v.paymentPreference === p}
-              onPress={() => setPaymentPreference(p)}
-            />
-          ))}
+        <SectionHeading title={t.paymentTitle} />
+        {/* Cash on delivery is the only option: a fixed row, no choice to make. */}
+        <View testID="payment-cod" style={styles.paymentRow} accessible accessibilityLabel={t.paymentCod}>
+          <AppText variant="body" color="booking.text">
+            {t.paymentCod}
+          </AppText>
         </View>
         <AppText variant="hint" color="booking.subtitle" style={styles.note}>
           {t.estimateNote}
@@ -370,6 +363,15 @@ const makeStyles = ({ colors, radius }: Theme) =>
     error: { marginTop: 8 },
     divider: { height: 1, backgroundColor: colors.booking.divider, marginVertical: 24 },
     radios: { gap: 8, marginTop: 12 },
+    paymentRow: {
+      marginTop: 12,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      borderRadius: radius.md,
+      borderWidth: 1,
+      borderColor: colors.booking.cardBorder,
+      backgroundColor: colors.booking.card,
+    },
     radioRow: {
       flexDirection: 'row',
       alignItems: 'center',
