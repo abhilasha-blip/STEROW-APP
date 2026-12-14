@@ -1,28 +1,102 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useReducedMotion } from 'react-native-reanimated';
+import BookmarkIcon from '@/assets/icons/booking-detail/bookmark.svg';
 import CheckIcon from '@/assets/icons/booking-detail/check.svg';
+import PlusIcon from '@/assets/icons/booking-detail/plus.svg';
 import RefreshIcon from '@/assets/icons/booking-detail/refresh.svg';
+import TrashIcon from '@/assets/icons/booking-detail/trash.svg';
+import ChevronRight from '@/assets/icons/dashboard/chevron-right.svg';
 import AppText from '@/components/AppText';
 import { bookingDetailStrings as t } from '@/constants/bookingDetailStrings';
-import { useThemedStyles, type Theme } from '@/theme';
-import type { BookingEstimation } from '@/types/bookingDetail';
+import type { EstimateDraftApi } from '@/hooks/booking/useEstimateDraft';
+import { useTheme, useThemedStyles, type Theme } from '@/theme';
+import type { BookingEstimation, EstimationLine } from '@/types/bookingDetail';
 import { formatInr } from '@/utils/booking/bookingDetailFormat';
-import { DashedAddButton, DetailButton, EmptyState, StatusChip, useComingSoon } from './parts';
+import { animateNextLayout } from './AccordionSection';
+import { DashedAddButton, DetailButton, EmptyState, IconButton, IconTile, StatusChip, useComingSoon } from './parts';
 
 const e = t.estimations;
 
+/** Saved for Later (design 10): header with count + chevron (expanded by default); rows with "+ Add". */
+function SavedForLater({ lines, onRestore }: { lines: EstimationLine[]; onRestore?: (id: string) => void }) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const reduced = useReducedMotion();
+  const [open, setOpen] = useState(true);
+  if (lines.length === 0) {
+    return null;
+  }
+  return (
+    <View testID="estimation-saved" style={styles.saved}>
+      <Pressable
+        testID="estimation-saved-toggle"
+        onPress={() => {
+          animateNextLayout(reduced);
+          setOpen(o => !o);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={e.saved(lines.length)}
+        accessibilityState={{ expanded: open }}
+        style={({ pressed }) => [styles.savedHead, pressed && styles.pressed]}
+      >
+        <IconTile icon={BookmarkIcon} size={32} iconSize={18} />
+        <AppText variant="rowTitle" color="bookingDetail.text" style={styles.name}>
+          {e.saved(lines.length)}
+        </AppText>
+        <View style={open ? styles.chevronUp : styles.chevronDown}>
+          <ChevronRight width={22} height={22} color={colors.bookingDetail.icon} />
+        </View>
+      </Pressable>
+      {open &&
+        lines.map(line => (
+          <View key={line.id} testID={`estimation-saved-${line.id}`} style={styles.savedRow}>
+            <AppText variant="rowSubtitle" color="bookingDetail.text" style={styles.name}>
+              {line.name}
+            </AppText>
+            {onRestore && (
+              <Pressable
+                testID={`estimation-restore-${line.id}`}
+                onPress={() => onRestore(line.id)}
+                accessibilityRole="button"
+                accessibilityLabel={e.addBackA11y(line.name)}
+                hitSlop={6}
+                style={({ pressed }) => [styles.addBack, pressed && styles.pressed]}
+              >
+                <PlusIcon width={16} height={16} color={colors.bookingDetail.accent} />
+                <AppText variant="tinyStrong" color="bookingDetail.accent">
+                  {e.addBack}
+                </AppText>
+              </Pressable>
+            )}
+          </View>
+        ))}
+    </View>
+  );
+}
+
 /**
- * C. Estimations (03): the vendor's estimate, read-only for the customer: items, labour, spare parts,
- * Subtotal, Tax (18% GST), the Total band. While it waits for the customer (status "sent"): "+ Add Service /
- * Item", Accept Estimation and Revise Estimation ("Coming soon"). Accepted / revision requested: a chip.
+ * C. Estimations (03 → 10): the vendor's estimate. While it waits for the customer (status "sent"), each
+ * line has Save for later (bookmark) and Remove (trash, confirmed); saved lines sit in "Saved for Later"
+ * and can be added back; Subtotal, Tax and the Total band follow the table at once. Then "+ Add Service /
+ * Item", Accept and Revise ("Coming soon"). UI phase: the edits are local (useEstimateDraft, held by the
+ * screen) and reset when Booking Details is opened again. Accepted / revision requested: read-only + chip.
  */
-export default function EstimationsSection({ estimation }: { estimation: BookingEstimation | null }) {
+export default function EstimationsSection({ estimation, draft }: { estimation: BookingEstimation | null; draft: EstimateDraftApi }) {
+  const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const soon = useComingSoon();
   if (!estimation) {
     return <EmptyState title={e.empty} help={e.emptyHelp} testID="estimation-empty" />;
   }
   const awaiting = estimation.status === 'sent';
+  const { lines, saved } = draft.draft;
+  const { subtotal, taxAmount, totalAmount } = draft.totals;
+  const confirmRemove = (line: EstimationLine) =>
+    Alert.alert(e.removeTitle, line.name, [
+      { text: e.removeCancel, style: 'cancel' },
+      { text: e.removeConfirm, style: 'destructive', onPress: () => draft.remove(line.id) },
+    ]);
   return (
     <View testID="estimation">
       <View style={[styles.row, styles.headRow]}>
@@ -32,15 +106,39 @@ export default function EstimationsSection({ estimation }: { estimation: Booking
         <AppText variant="centreName" color="bookingDetail.muted">
           {e.columnAmount}
         </AppText>
+        {awaiting && <View style={styles.actionsSpacer} />}
       </View>
-      {estimation.lines.map((line, i) => (
-        <View key={line.id} testID={`estimation-line-${line.id}`} style={[styles.row, i > 0 && styles.divider]}>
+      {lines.length === 0 && (
+        <AppText testID="estimation-table-empty" variant="rowSubtitle" color="bookingDetail.muted" style={styles.tableEmpty}>
+          {e.tableEmpty}
+        </AppText>
+      )}
+      {lines.map((line, i) => (
+        <View key={line.id} testID={`estimation-line-${line.id}`} style={[styles.row, awaiting && styles.editRow, i > 0 && styles.divider]}>
           <AppText variant="rowSubtitle" color="bookingDetail.text" style={styles.name}>
             {line.name}
           </AppText>
           <AppText variant="rowSubtitle" color="bookingDetail.text" style={styles.amount}>
             {formatInr(line.amount)}
           </AppText>
+          {awaiting && (
+            <View style={styles.lineActions}>
+              <IconButton
+                testID={`estimation-save-${line.id}`}
+                icon={BookmarkIcon}
+                color={colors.bookingDetail.accent}
+                onPress={() => draft.save(line.id)}
+                accessibilityLabel={e.saveA11y(line.name)}
+              />
+              <IconButton
+                testID={`estimation-remove-${line.id}`}
+                icon={TrashIcon}
+                color={colors.bookingDetail.danger}
+                onPress={() => confirmRemove(line)}
+                accessibilityLabel={e.removeA11y(line.name)}
+              />
+            </View>
+          )}
         </View>
       ))}
       <View style={styles.totals}>
@@ -49,16 +147,18 @@ export default function EstimationsSection({ estimation }: { estimation: Booking
             {e.subtotal}
           </AppText>
           <AppText variant="rowTitle" color="bookingDetail.text">
-            {formatInr(estimation.subtotal)}
+            {formatInr(subtotal)}
           </AppText>
+          {awaiting && <View style={styles.actionsSpacer} />}
         </View>
         <View testID="estimation-tax" style={styles.row}>
           <AppText variant="rowSubtitle" color="bookingDetail.subtle" style={styles.name}>
             {e.tax(estimation.taxRatePercent)}
           </AppText>
           <AppText variant="rowSubtitle" color="bookingDetail.subtle">
-            {formatInr(estimation.taxAmount)}
+            {formatInr(taxAmount)}
           </AppText>
+          {awaiting && <View style={styles.actionsSpacer} />}
         </View>
       </View>
       <View testID="estimation-total" style={styles.band}>
@@ -66,38 +166,55 @@ export default function EstimationsSection({ estimation }: { estimation: Booking
           {e.total}
         </AppText>
         <AppText variant="bookingTitle" color="bookingDetail.text">
-          {formatInr(estimation.totalAmount)}
+          {formatInr(totalAmount)}
         </AppText>
       </View>
       {awaiting ? (
         <View style={styles.actions}>
           <DashedAddButton testID="estimation-add" label={t.addServiceItem} onPress={soon} />
+          <SavedForLater lines={saved} onRestore={draft.restore} />
           <View style={styles.buttons}>
             <DetailButton testID="estimation-accept" label={e.accept} icon={CheckIcon} filled onPress={soon} style={styles.button} />
             <DetailButton testID="estimation-revise" label={e.revise} icon={RefreshIcon} onPress={soon} style={styles.button} />
           </View>
         </View>
-      ) : estimation.status === 'approved' || estimation.status === 'rejected' ? (
-        <View style={styles.statusChip}>
-          <StatusChip
-            testID="estimation-status"
-            label={estimation.status === 'approved' ? e.statusApproved : e.statusRejected}
-            variant={estimation.status === 'approved' ? 'success' : 'warning'}
-            icon={estimation.status === 'approved' ? CheckIcon : RefreshIcon}
-          />
-        </View>
-      ) : null}
+      ) : (
+        <>
+          {saved.length > 0 && (
+            <View style={styles.actions}>
+              <SavedForLater lines={saved} />
+            </View>
+          )}
+          {(estimation.status === 'approved' || estimation.status === 'rejected') && (
+            <View style={styles.statusChip}>
+              <StatusChip
+                testID="estimation-status"
+                label={estimation.status === 'approved' ? e.statusApproved : e.statusRejected}
+                variant={estimation.status === 'approved' ? 'success' : 'warning'}
+                icon={estimation.status === 'approved' ? CheckIcon : RefreshIcon}
+              />
+            </View>
+          )}
+        </>
+      )}
     </View>
   );
 }
 
+/** Two 44 pt icon buttons after each amount while the estimate is editable. */
+const LINE_ACTIONS_WIDTH = 88;
+
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
+    editRow: { paddingVertical: 0, gap: 8 },
     headRow: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.bookingDetail.divider },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.bookingDetail.divider },
     name: { flex: 1 },
     amount: { minWidth: 72, textAlign: 'right' },
+    lineActions: { flexDirection: 'row', width: LINE_ACTIONS_WIDTH },
+    actionsSpacer: { width: LINE_ACTIONS_WIDTH - 4 },
+    tableEmpty: { paddingVertical: 12, textAlign: 'center' },
     totals: { marginTop: 4, borderTopWidth: 1, borderTopColor: colors.bookingDetail.divider },
     band: {
       flexDirection: 'row',
@@ -113,4 +230,29 @@ const makeStyles = ({ colors, radius }: Theme) =>
     buttons: { flexDirection: 'row', gap: 12 },
     button: { flex: 1 },
     statusChip: { marginTop: 12, flexDirection: 'row' },
+    saved: { gap: 8 },
+    savedHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+    chevronUp: { transform: [{ rotate: '-90deg' }] },
+    chevronDown: { transform: [{ rotate: '90deg' }] },
+    savedRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      minHeight: 48,
+      paddingHorizontal: 12,
+      borderRadius: radius.md,
+      backgroundColor: colors.bookingDetail.band,
+    },
+    addBack: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      minHeight: 32,
+      paddingHorizontal: 10,
+      borderRadius: radius.sm,
+      borderWidth: 1,
+      borderColor: colors.bookingDetail.accent,
+      backgroundColor: colors.bookingDetail.card,
+    },
+    pressed: { opacity: 0.7 },
   });

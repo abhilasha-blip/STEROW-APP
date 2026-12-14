@@ -75,8 +75,14 @@ const PACKAGES: BookingPackageItem[] = [
   { id: 'p5', itemType: 'package', name: 'General Health Check (40 point)', price: 0 },
 ];
 
-/** 03: ₹7,300 + 18% GST ₹1,314 = ₹8,614. */
-const estimation = (status: BookingEstimation['status'], now: Date): BookingEstimation => ({
+/** Design 10: two lines set aside for later (not in the totals). */
+const SAVED_FOR_LATER: BookingEstimation['savedForLater'] = [
+  { id: 'e-wheel', name: 'Wheel Alignment & Balancing', amount: 1600, kind: 'service' },
+  { id: 'e-battery', name: 'Battery Health Check', amount: 300, kind: 'service' },
+];
+
+/** 03 / 10: 7 lines, ₹7,300 + 18% GST ₹1,314 = ₹8,614; `saved` adds the two Saved for Later lines. */
+const estimation = (status: BookingEstimation['status'], now: Date, saved = false): BookingEstimation => ({
   id: 'est-1',
   status,
   lines: [
@@ -84,6 +90,7 @@ const estimation = (status: BookingEstimation['status'], now: Date): BookingEsti
     { id: 'e-labour', name: 'Labour Charges', amount: 1200, kind: 'labour' },
     { id: 'e-parts', name: 'Spare Parts (Estimated)', amount: 2750, kind: 'parts' },
   ],
+  savedForLater: saved ? SAVED_FOR_LATER : [],
   subtotal: 7300,
   taxRatePercent: 18,
   taxAmount: 1314,
@@ -251,7 +258,7 @@ export function buildBookingDetailFixture(scenario: BookingDetailScenario, booki
       return {
         ...base,
         overview: ov(0, true, 'Ramesh Kumar'),
-        estimation: estimation('sent', now),
+        estimation: estimation('sent', now, true),
         pickupDrop: { mode: 'both', serviceCenterName: CENTRE_SHORT, pickup: pickupLeg('completed', false), drop: dropLeg(true) },
         inspections: inspections(3, now),
         track: null,

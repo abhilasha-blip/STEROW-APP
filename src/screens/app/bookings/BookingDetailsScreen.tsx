@@ -15,6 +15,7 @@ import LightScreen from '@/components/LightScreen';
 import LinkButton from '@/components/LinkButton';
 import { bookingDetailStrings as t } from '@/constants/bookingDetailStrings';
 import { useBookingDetailSections } from '@/hooks/booking/useBookingDetailSections';
+import { useEstimateDraft, type EstimateDraftApi } from '@/hooks/booking/useEstimateDraft';
 import type { BookingsScreenProps } from '@/navigation/types';
 import { useTheme, useThemedStyles } from '@/theme';
 import { BOOKING_DETAIL_SECTIONS, type BookingDetailSectionKey, type BookingDetailSections } from '@/types/bookingDetail';
@@ -47,14 +48,14 @@ const ICONS: Record<BookingDetailSectionKey, Icon> = {
 const SCROLL_GAP = 8;
 
 /** One section's body (props in, no data fetching: everything comes from useBookingDetailSections). */
-function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey; data: BookingDetailSections }) {
+function SectionBody({ sectionKey, data, estimateDraft }: { sectionKey: BookingDetailSectionKey; data: BookingDetailSections; estimateDraft: EstimateDraftApi }) {
   switch (sectionKey) {
     case 'overview':
       return <BookingOverviewSection overview={data.overview} />;
     case 'services':
       return <ServiceDetailsSection services={data.services} />;
     case 'estimations':
-      return <EstimationsSection estimation={data.estimation} />;
+      return <EstimationsSection estimation={data.estimation} draft={estimateDraft} />;
     case 'pickupDrop':
       return <PickupDropSection pickupDrop={data.pickupDrop} />;
     case 'inspections':
@@ -79,6 +80,8 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
 export default function BookingDetailsScreen({ navigation, route }: BookingsScreenProps<'BookingDetails'>) {
   const { bookingId, section } = route.params;
   const { data, isLoading, refetch } = useBookingDetailSections(bookingId);
+  /** The customer's local estimate edits: kept while the screen is open, across collapsing the section. */
+  const estimateDraft = useEstimateDraft(data?.estimation ?? null);
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const reduced = useReducedMotion();
@@ -142,7 +145,7 @@ export default function BookingDetailsScreen({ navigation, route }: BookingsScre
           summary={key === 'overview' ? overviewSummary(data.overview) : undefined}
           onLayout={onSectionLayout(key)}
         >
-          <SectionBody sectionKey={key} data={data} />
+          <SectionBody sectionKey={key} data={data} estimateDraft={estimateDraft} />
         </AccordionSection>
       ))}
     </LightScreen>

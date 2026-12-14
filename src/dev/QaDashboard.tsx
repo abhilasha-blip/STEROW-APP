@@ -10,7 +10,7 @@
  * drawer screens (my-profile, my-documents, share-access, share-access-empty, my-vehicles), add-vehicle,
  * My Documents → Upload documents with saved documents in each status (upload-documents-locked,
  * upload-documents-expired), the Book a Service steps (book-*, see BOOK_SERVICE_SCENARIOS) and Booking Details
- * (booking-details-01-overview … -09-logs: docs/qa/booking-details, fixture scenarios). App.tsx
+ * (booking-details-01-overview … -12-invoice-unpaid-center: docs/qa/booking-details, fixture scenarios). App.tsx
  * only requires this file under __DEV__.
  */
 import React, { useEffect, useRef } from 'react';
@@ -142,6 +142,7 @@ const BOOKING_DETAILS_SCENARIOS: Record<string, Scenario> = {
   'booking-details-07-service-gallery': details('inService', 'gallery'),
   'booking-details-08-invoice': details('completed', 'invoice'),
   'booking-details-09-logs': details('completed', 'logs'),
+  'booking-details-10-estimations-v2': details('estimateSent', 'estimations'),
 };
 
 /**

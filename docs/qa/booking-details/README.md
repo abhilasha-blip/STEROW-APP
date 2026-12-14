@@ -18,6 +18,7 @@ xcrun simctl launch booted com.sterow.app -qaScenario booking-details-01-overvie
 | 07-service-gallery.png | inService | 07-service-gallery.jpeg |
 | 08-invoice.png | completed | 08-invoice.jpeg |
 | 09-logs.png | completed | 09-logs.jpeg |
+| 10-estimations-v2.png | estimateSent | 10-estimations-v2.jpg (replaces 03) |
 
 ## Visible differences from the references
 
@@ -38,5 +39,6 @@ By screen:
 - **07 Gallery:** the thumbnails are placeholders. The footnote "Files stay available for 7 days after upload." was added.
 - **08 Invoice:** matches the layout. Download / Share / Print are below the fold.
 - **09 Logs:** entries from before today show the date ("13 Dec 2026, 08:12 PM"), not "Yesterday"; the formatter only words Today and Tomorrow.
+- **10 Estimations v2:** each line has Save for later (bookmark) and Remove (trash) as 44 pt touch targets, so longer names ("Air Filter Cleaning / Replacement", "Brake Inspection & Cleaning", "General Health Check (40 point)") wrap onto two lines; in the design they fit on one. The screenshot shows the table; "+ Add Service / Item", Saved for Later (2) and Accept / Revise are below the fold (covered by the component tests). Edits are local and reset when the screen is opened again; a removed line cannot be restored in this phase.
 
 Fixed during QA: the gallery thumbnails drew at zero width on the device (a percentage width combined with aspectRatio); the map markers didn't sit on the route ends; and the Track header wrapped "Service Items (5)" onto two lines.

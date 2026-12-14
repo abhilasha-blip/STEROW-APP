@@ -84,6 +84,11 @@ export type BookingEstimation = {
   id: string;
   status: EstimationStatus;
   lines: EstimationLine[];
+  /**
+   * Lines the customer set aside ("Saved for Later"): not in the subtotal. TODO(backend): no column or
+   * line status for this is known yet (booking_estimation lines' status?).
+   */
+  savedForLater: EstimationLine[];
   subtotal: number;
   taxRatePercent: number;
   /** booking_estimations.taxes. */
