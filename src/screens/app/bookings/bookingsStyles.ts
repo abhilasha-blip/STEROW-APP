@@ -34,7 +34,6 @@ export const makeBookingsStyles = ({ colors, radius, spacing }: Theme) =>
     actionDisabled: { opacity: 0.5 },
     call: { alignSelf: 'flex-start' },
     loadMore: { alignSelf: 'center', marginTop: 8 },
-    filters: { marginTop: 12, gap: 8 },
     countRow: { marginTop: 4, gap: 2 },
     subRow: { paddingLeft: 12 },
     lineGroup: { gap: 2 },

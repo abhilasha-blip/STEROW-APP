@@ -15,6 +15,7 @@ import { istDateTime, longDate, to12h } from '@/utils/booking/time';
 import { makeBookingsStyles } from './bookingsStyles';
 import BookingFilterBar from './components/BookingFilterBar';
 import BookingStatusBadge from './components/BookingStatusBadge';
+import StatusFilterSheet from './components/StatusFilterSheet';
 
 const t = strings.myBookings;
 
@@ -76,14 +77,15 @@ export default function MyBookingsScreen({ navigation }: BookingsScreenProps<'My
   const { colors } = useTheme();
   const styles = useThemedStyles(makeBookingsStyles);
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState<string | null>(null);
-  const q = useMyBookings(status);
+  const [statuses, setStatuses] = useState<string[]>([]);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const q = useMyBookings(statuses);
   const { refetch, hasNextPage, isFetchingNextPage, fetchNextPage } = q;
   const pages = q.data?.pages ?? [];
   const all = pages.flatMap(p => p.items);
   const searching = query.trim().length > 0;
   const items = searching ? all.filter(b => matchesBookingSearch(b, query)) : all;
-  const filtered = searching || status !== null;
+  const filtered = searching || statuses.length > 0;
   const capped = searching && !!hasNextPage && pages.length >= BOOKINGS_SEARCH_MAX_PAGES;
   const total = pages[0]?.total ?? null;
   const count = searching ? items.length : total ?? all.length;
@@ -103,7 +105,7 @@ export default function MyBookingsScreen({ navigation }: BookingsScreenProps<'My
 
   const clear = () => {
     setQuery('');
-    setStatus(null);
+    setStatuses([]);
   };
 
   return (
@@ -111,7 +113,7 @@ export default function MyBookingsScreen({ navigation }: BookingsScreenProps<'My
       <AppText variant="body" color="booking.subtitle">
         {t.subtitle}
       </AppText>
-      <BookingFilterBar query={query} onQuery={setQuery} status={status} onStatus={setStatus} />
+      <BookingFilterBar query={query} onQuery={setQuery} activeFilters={statuses.length} onFilter={() => setFilterOpen(true)} />
       {q.isLoading ? (
         <ActivityIndicator testID="my-bookings-loading" color={colors.input.lightSpinner} style={styles.state} />
       ) : q.isError && !all.length ? (
@@ -174,6 +176,15 @@ export default function MyBookingsScreen({ navigation }: BookingsScreenProps<'My
           }
         />
       )}
+      <StatusFilterSheet
+        visible={filterOpen}
+        value={statuses}
+        onApply={s => {
+          setStatuses(s);
+          setFilterOpen(false);
+        }}
+        onClose={() => setFilterOpen(false)}
+      />
     </LightScreen>
   );
 }

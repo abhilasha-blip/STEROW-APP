@@ -3,7 +3,8 @@ import { bookingService } from '@/services/bookingService';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { strings } from '@/constants/strings';
-import { BOOKINGS_SEARCH_MAX_PAGES } from '@/constants/bookingEnums';
+import { StyleSheet } from 'react-native';
+import { BOOKING_STATUSES, BOOKING_STATUS_LABELS, BOOKINGS_SEARCH_MAX_PAGES } from '@/constants/bookingEnums';
 import { remainingLabel } from '@/hooks/booking/useAcceptCountdown';
 import { BOOKING_ID, BOOKING_NO, bookingBackend } from '../../../test/msw/booking';
 import { makeSession, resetMyVehicles, setOnboardingBackend, UID, vehicleRow } from '../../../test/msw/fixtures';
@@ -199,25 +200,66 @@ describe('My Bookings', () => {
     expect(await screen.findByTestId('booking-detail-services-none')).toHaveTextContent(t.none);
   });
 
-  it('status filter: on the server (status=eq.<DB value>), "N records" from its count; "No records" → clear', async () => {
-    bookingBackend.bookings = [row(0, 'requested'), row(1, 'paid'), row(2, 'at_center')];
+  it('filter: an icon button (label "Filter", >= 44) opens a sheet with a Status multi-select; Apply filters on the server (status=in.(…)); a dot while active; Clear', async () => {
+    bookingBackend.bookings = [row(0, 'requested'), row(1, 'paid'), row(2, 'at_center'), row(3, 'cancelled')];
     await openMyBookings();
     await screen.findByTestId(`booking-${BOOKING_ID}`);
-    expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(3));
-    await fireEvent.press(screen.getByTestId('my-bookings-status'));
-    await fireEvent.press(await screen.findByTestId('my-bookings-status-option-at_center'));
-    await waitFor(() => expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(1)));
+    expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(4));
+    // The old "Status" select is gone; the icon button takes its place.
+    expect(screen.queryByTestId('my-bookings-status')).toBeNull();
+    const button = screen.getByTestId('my-bookings-filter');
+    expect(button.props.accessibilityLabel).toBe('Filter');
+    expect(button.props.accessibilityRole).toBe('button');
+    const box = StyleSheet.flatten(button.props.style);
+    expect(box.width).toBeGreaterThanOrEqual(44);
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(screen.queryByTestId('my-bookings-filter-dot')).toBeNull();
+
+    await fireEvent.press(button);
+    const sheet = await screen.findByTestId('bookings-filter-sheet');
+    expect(within(sheet).getByRole('header', { name: 'Status' })).toBeTruthy();
+    // Every status, Cancelled included, in the web's order.
+    expect(within(sheet).getAllByRole('checkbox').map(c => c.props.accessibilityLabel)).toEqual(BOOKING_STATUSES.map(s => BOOKING_STATUS_LABELS[s]));
+    expect(within(sheet).getByTestId('bookings-filter-status-cancelled')).toHaveTextContent('Cancelled');
+    await fireEvent.press(within(sheet).getByTestId('bookings-filter-status-at_center'));
+    await fireEvent.press(within(sheet).getByTestId('bookings-filter-status-cancelled'));
+    expect(within(sheet).getByTestId('bookings-filter-status-cancelled').props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(within(sheet).getByTestId('bookings-filter-apply'));
+
+    await waitFor(() => expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(2)));
+    expect(bookingBackend.listStatuses).toContain('in.(at_center,cancelled)');
     expect(screen.getByTestId('booking-b-2-status')).toHaveTextContent('At service center');
+    expect(screen.getByTestId('booking-b-3-status')).toHaveTextContent('Cancelled');
     expect(screen.queryByTestId(`booking-${BOOKING_ID}`)).toBeNull();
-    expect(bookingBackend.listStatuses).toContain('eq.at_center');
-    await fireEvent.press(screen.getByTestId('my-bookings-status'));
-    // 16 options: the sheet has a search box (rows past the first screen are virtualised).
-    await fireEvent.changeText(await screen.findByTestId('my-bookings-status-search'), 'deliv');
-    await fireEvent.press(await screen.findByTestId('my-bookings-status-option-delivered'));
+    expect(screen.getByTestId('my-bookings-filter-dot')).toBeTruthy();
+    expect(screen.getByTestId('my-bookings-filter').props.accessibilityValue).toEqual({ text: '2 statuses selected' });
+
+    // Reopening shows the applied ticks; closing without Apply changes nothing.
+    await fireEvent.press(screen.getByTestId('my-bookings-filter'));
+    expect(screen.getByTestId('bookings-filter-status-at_center').props.accessibilityState).toMatchObject({ checked: true });
+    await fireEvent.press(screen.getByTestId('bookings-filter-status-paid'));
+    await fireEvent.press(screen.getByTestId('bookings-filter-sheet-close'));
+    expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(2));
+
+    // Clear: the whole list again, no dot.
+    await fireEvent.press(screen.getByTestId('my-bookings-filter'));
+    await fireEvent.press(await screen.findByTestId('bookings-filter-clear'));
+    await waitFor(() => expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(4)));
+    expect(screen.queryByTestId('my-bookings-filter-dot')).toBeNull();
+  });
+
+  it('filter with no match → "No records" → clear', async () => {
+    bookingBackend.bookings = [row(0, 'requested')];
+    await openMyBookings();
+    await screen.findByTestId(`booking-${BOOKING_ID}`);
+    await fireEvent.press(screen.getByTestId('my-bookings-filter'));
+    await fireEvent.press(await screen.findByTestId('bookings-filter-status-delivered'));
+    await fireEvent.press(screen.getByTestId('bookings-filter-apply'));
     expect(await screen.findByTestId('my-bookings-no-records')).toHaveTextContent(t.noRecords, { exact: false });
+    expect(bookingBackend.listStatuses).toContain('in.(delivered)');
     await fireEvent.press(screen.getByTestId('my-bookings-clear'));
-    await waitFor(() => expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(3)));
-    expect(screen.getByTestId(`booking-${BOOKING_ID}`)).toBeTruthy(); // "All" again (served from its cached list)
+    await waitFor(() => expect(screen.getByTestId('my-bookings-count')).toHaveTextContent(t.records(1)));
+    expect(screen.queryByTestId('my-bookings-filter-dot')).toBeNull();
   });
 
   it('search: booking no, plate (spaces ignored), vehicle, centre, branch; covers every page; "No records"', async () => {

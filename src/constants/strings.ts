@@ -529,6 +529,12 @@ export const strings = {
     searchPlaceholder: 'Search records…',
     searchA11y: 'Search bookings',
     statusFilterTitle: 'Status',
+    /** The filter icon button (exact label from the spec) and its sheet. */
+    filterA11y: 'Filter',
+    filterActiveA11y: (n: number) => `${n} ${n === 1 ? 'status' : 'statuses'} selected`,
+    filterSheetTitle: 'Filter',
+    filterApply: 'Apply',
+    filterClear: 'Clear',
     all: 'All',
     records: (n: number) => `${n} ${n === 1 ? 'record' : 'records'}`,
     noRecords: 'No records',

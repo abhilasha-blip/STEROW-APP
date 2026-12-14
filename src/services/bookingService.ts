@@ -300,15 +300,15 @@ function toListItem(r: z.infer<typeof BookingRow>, label: z.infer<typeof Booking
 
 /**
  * One page (25) of the user's bookings, newest first, with their labels (vehicle, centre) and the exact
- * count for the filter (`Prefer: count=exact`, as the web). `status`: a DB value (BOOKING_STATUSES) or null
- * for all.
+ * count for the filter (`Prefer: count=exact`, as the web). `statuses`: DB values (BOOKING_STATUSES) to
+ * keep (`status=in.(…)`); empty = all.
  */
-async function listBookings(uid: string, page: number, status: string | null = null): Promise<BookingPage> {
+async function listBookings(uid: string, page: number, statuses: readonly string[] = []): Promise<BookingPage> {
   const from = page * BOOKINGS_PAGE_SIZE;
   const supabase = getSupabase();
   let q = supabase.from(REST.SERVICE_BOOKINGS).select('*', { count: 'exact' }).eq('customer_id', uid);
-  if (status) {
-    q = q.eq('status', status);
+  if (statuses.length) {
+    q = q.in('status', [...statuses]);
   }
   const [rows, labels] = await Promise.all([
     q.order('created_at', { ascending: false }).range(from, from + BOOKINGS_PAGE_SIZE - 1),

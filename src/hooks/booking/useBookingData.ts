@@ -37,6 +37,8 @@ export function useOpenBookingVehicles(vehicleIds: readonly string[]) {
 }
 const EMPTY_SET: ReadonlySet<string> = new Set();
 
+const NO_STATUSES: readonly string[] = [];
+
 /** Step 1: "Previous reading" of the chosen vehicle. */
 export function useLatestOdometer(vehicleId: string | null) {
   return useQuery<number, ApiError>({
@@ -71,12 +73,13 @@ export function useBranchSlots(branchId: string | null, now: () => Date = () => 
   return { ...schedule, days };
 }
 
-/** My Bookings: pages of 25, newest first; `status` = a DB status value, or null for all. */
-export function useMyBookings(status: string | null = null) {
+/** My Bookings: pages of 25, newest first; `statuses` = DB status values to keep (empty = all). */
+export function useMyBookings(statuses: readonly string[] = NO_STATUSES) {
   const uid = useAuthStore(s => s.user?.id);
+  const key = statuses.length ? [...statuses].sort().join(',') : null;
   return useInfiniteQuery({
-    queryKey: queryKeys.myBookingsList(uid ?? '', status),
-    queryFn: ({ pageParam }) => bookingService.listBookings(uid as string, pageParam, status),
+    queryKey: queryKeys.myBookingsList(uid ?? '', key),
+    queryFn: ({ pageParam }) => bookingService.listBookings(uid as string, pageParam, statuses),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => (last.hasMore ? pages.length : undefined),
     enabled: !!uid,

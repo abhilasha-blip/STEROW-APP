@@ -147,13 +147,14 @@ export const bookingHandlers = [
           .map(b => ({ vehicle_id: b.vehicle_id, status: b.status ?? null })),
       );
     }
-    // supabase-js .range(from, to) → offset / limit; `status=eq.x` filters; count=exact → Content-Range.
+    // supabase-js .range(from, to) → offset / limit; `status=eq.x` / `status=in.(x,y)` filter; count=exact → Content-Range.
     const offset = Number(u.searchParams.get('offset') ?? 0);
     const limit = Number(u.searchParams.get('limit') ?? 1000);
     const status = u.searchParams.get('status') ?? '';
     bookingBackend.listPages.push(offset);
     bookingBackend.listStatuses.push(status);
-    const rows = status ? bookingBackend.bookings.filter(b => `eq.${b.status}` === status) : bookingBackend.bookings;
+    const keep = status.startsWith('in.(') ? status.slice(4, -1).split(',') : status.startsWith('eq.') ? [status.slice(3)] : null;
+    const rows = keep ? bookingBackend.bookings.filter(b => keep.includes(String(b.status))) : bookingBackend.bookings;
     const page = rows.slice(offset, offset + limit);
     const range = page.length ? `${offset}-${offset + page.length - 1}/${rows.length}` : `*/${rows.length}`;
     return HttpResponse.json(page, { headers: { 'Content-Range': range } });
