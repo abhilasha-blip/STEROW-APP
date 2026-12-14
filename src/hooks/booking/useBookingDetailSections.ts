@@ -131,7 +131,9 @@ export function useBookingDetailSections(bookingId: string, now?: Date): Booking
     };
   }, [preview, liveData, bookingId, scenario, nowMs, cachedItem, cachedOdometer]);
   const { refetch } = live;
-  const retry = useCallback(() => void refetch(), [refetch]);
+  const retry = useCallback(() => {
+    refetch();
+  }, [refetch]);
   return {
     data,
     isPreview: preview,
