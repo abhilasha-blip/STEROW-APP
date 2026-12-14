@@ -18,6 +18,7 @@ import { BOOKING_DETAIL_SECTIONS, type BookingDetailSectionKey, type BookingDeta
 import AccordionSection, { animateNextLayout } from './details/AccordionSection';
 import BookingOverviewSection, { overviewSummary } from './details/BookingOverviewSection';
 import EstimationsSection from './details/EstimationsSection';
+import InspectionsSection from './details/InspectionsSection';
 import { EmptyState, type Icon } from './details/parts';
 import PickupDropSection from './details/PickupDropSection';
 import ServiceDetailsSection from './details/ServiceDetailsSection';
@@ -49,6 +50,8 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
       return <EstimationsSection estimation={data.estimation} />;
     case 'pickupDrop':
       return <PickupDropSection pickupDrop={data.pickupDrop} />;
+    case 'inspections':
+      return <InspectionsSection inspections={data.inspections} />;
     default:
       return <EmptyState title={t.comingSoon} testID={`section-${sectionKey}-pending`} />;
   }
