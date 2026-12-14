@@ -29,6 +29,7 @@ import type {
   BookingPackageInsert,
   ServiceBookingInsert,
 } from '@/utils/booking/requestBody';
+import { CLOSED_BOOKING_STATUSES, isBookingInProcess, isOpenBookingRejection } from '@/utils/booking/openBooking';
 import { logger } from '@/utils/logger';
 import type {
   BookableVehicle,
@@ -80,6 +81,37 @@ async function bookableVehicles(): Promise<BookableVehicle[]> {
 async function latestOdometer(vehicleId: string): Promise<number> {
   const res = unwrap(await getSupabase().rpc(RPC.VEHICLE_LATEST_ODOMETER, { _vehicle: vehicleId }));
   return parseOrThrow(LatestOdometer, res.data, RPC.VEHICLE_LATEST_ODOMETER) ?? 0;
+}
+
+/* ------------------------------------- Open bookings per vehicle ------------------------------------- */
+
+const OpenBookingRow = z.object({ vehicle_id: z.string(), status: z.string().nullable() });
+
+/**
+ * Of `vehicleIds`, the ones with a booking still in process (isBookingInProcess: any status except
+ * delivered / cancelled / rejected; unknown or missing counts as open). The user's bookings as RLS
+ * shows them, filtered on the server by vehicle_id and status.
+ */
+async function openBookingVehicleIds(vehicleIds: readonly string[]): Promise<Set<string>> {
+  if (!vehicleIds.length) {
+    return new Set();
+  }
+  const closed = `(${CLOSED_BOOKING_STATUSES.join(',')})`;
+  const res = await getSupabase()
+    .from(REST.SERVICE_BOOKINGS)
+    .select('vehicle_id,status')
+    .in('vehicle_id', [...vehicleIds])
+    .or(`status.is.null,status.not.in.${closed}`);
+  const rows = parseOrThrow(z.array(OpenBookingRow), unwrap(res).data ?? [], `${REST.SERVICE_BOOKINGS} open`);
+  return new Set(rows.filter(r => isBookingInProcess(r.status)).map(r => r.vehicle_id));
+}
+
+/** The vehicle already has a booking in process: a new one is refused (by the app or the server). */
+export class VehicleBookingInProcessError extends Error {
+  constructor(readonly vehicleId: string) {
+    super('Vehicle has a booking in process');
+    this.name = 'VehicleBookingInProcessError';
+  }
 }
 
 /* ------------------------------------------- Submit ------------------------------------------- */
@@ -190,7 +222,18 @@ async function submit(
     onProgress(p);
   };
   if (!p.bookingId || !p.bookingNo) {
-    const created = await insertServiceBooking(input.booking);
+    // Re-checked right before the insert: the vehicle may have been booked since step 1.
+    const vehicleId = input.booking.vehicle_id;
+    if ((await openBookingVehicleIds([vehicleId])).has(vehicleId)) {
+      throw new VehicleBookingInProcessError(vehicleId);
+    }
+    let created: { id: string; bookingNo: string };
+    try {
+      created = await insertServiceBooking(input.booking);
+    } catch (e) {
+      // The server's own refusal (if it enforces one): the same message as the app's check.
+      throw isOpenBookingRejection(normalizeError(e)) ? new VehicleBookingInProcessError(vehicleId) : e;
+    }
     update({ bookingId: created.id, bookingNo: created.bookingNo });
   }
   const bookingId = p.bookingId!;
@@ -461,6 +504,7 @@ async function bookingAccess(permissions: readonly Permission[]): Promise<Bookin
 export const bookingService = {
   bookableVehicles,
   latestOdometer,
+  openBookingVehicleIds,
   submit,
   listBookings,
   bookingDetail,

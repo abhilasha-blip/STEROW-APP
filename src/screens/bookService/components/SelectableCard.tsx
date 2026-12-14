@@ -9,6 +9,12 @@ type Props = PropsWithChildren<{
   role: 'radio' | 'checkbox';
   accessibilityLabel: string;
   disabled?: boolean;
+  /**
+   * Shown dimmed but still tappable, so the screen can say why it can't be chosen (unlike `disabled`, which
+   * Pressable also applies to accessibilityState and so blocks the press). Say why in accessibilityHint.
+   */
+  unavailable?: boolean;
+  accessibilityHint?: string;
   /** step1/2 cards are r12, list rows and chips r8. */
   radius?: 8 | 12;
   testID?: string;
@@ -25,6 +31,8 @@ function SelectableCard({
   role,
   accessibilityLabel,
   disabled = false,
+  unavailable = false,
+  accessibilityHint,
   radius = 12,
   testID,
   style,
@@ -38,12 +46,13 @@ function SelectableCard({
       disabled={disabled}
       accessibilityRole={role}
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       accessibilityState={{ checked: selected, selected, disabled }}
       style={({ pressed }) => [
         styles.card,
         { borderRadius: radius },
         selected && styles.selected,
-        disabled && styles.disabled,
+        (disabled || unavailable) && styles.disabled,
         pressed && styles.pressed,
         style,
       ]}

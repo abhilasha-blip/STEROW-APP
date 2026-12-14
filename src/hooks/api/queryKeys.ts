@@ -31,6 +31,8 @@ export const queryKeys = {
   /** One list per status filter ('all' = none); under myBookings so its invalidation refreshes every list. */
   myBookingsList: (uid: string, status: string | null) => ['bookings', uid, 'list', status ?? 'all'] as const,
   bookingDetail: (uid: string, id: string) => ['bookings', uid, 'detail', id] as const,
+  /** Vehicles with a booking in process (Choose Vehicle); under myBookings so a new booking refreshes it. */
+  openBookingVehicles: (uid: string, vehicleIds: readonly string[]) => ['bookings', uid, 'open-vehicles', vehicleIds.join(',')] as const,
   bookingAccess: (uid: string) => ['booking', 'access', uid] as const,
 } as const;
 

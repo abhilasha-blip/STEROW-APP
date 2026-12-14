@@ -5,10 +5,11 @@ import LinkButton from '@/components/LinkButton';
 import OutlineButton from '@/components/OutlineButton';
 import TextField from '@/components/TextField';
 import { strings } from '@/constants/strings';
-import { useBookableVehicles, useLatestOdometer } from '@/hooks/booking/useBookingData';
+import { useBookableVehicles, useLatestOdometer, useOpenBookingVehicles } from '@/hooks/booking/useBookingData';
 import type { BookServiceStackScreenProps } from '@/navigation/types';
 import { useBookingWizardStore } from '@/store/bookingWizardStore';
-import { useTheme, useThemedStyles, type Theme } from '@/theme';
+import { badgeColors } from '@/screens/app/bookings/components/BookingStatusBadge';
+import { useTheme, useThemedStyles, type ColorToken, type Theme } from '@/theme';
 import { formatKm, validateOdometer } from '@/utils/booking/odometer';
 import { canContinueVehicle } from '@/utils/booking/rules';
 import BookingLayout, { useRevealOnFocus } from './components/BookingLayout';
@@ -32,17 +33,21 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
   const odometer = useBookingWizardStore(s => s.odometer);
   const { setVehicle, preselectVehicle, setOdometer } = useBookingWizardStore.getState();
   const list = React.useMemo(() => vehicles.data ?? [], [vehicles.data]);
-  const selected = list.find(v => v.id === vehicleId) ?? null;
+  const ids = React.useMemo(() => list.map(v => v.id), [list]);
+  // A vehicle with a booking in process can't be chosen (re-checked again on submit).
+  const { inProcess, checked } = useOpenBookingVehicles(ids);
+  const [blockedTap, setBlockedTap] = React.useState<string | null>(null);
+  const selected = list.find(v => v.id === vehicleId && !inProcess.has(v.id)) ?? null;
   const previous = useLatestOdometer(selected?.id ?? null);
   const touched = useRef(false);
   const [showError, setShowError] = React.useState(false);
 
   // A single vehicle is preselected (the new one after "Add another vehicle" is set by that flow).
   useEffect(() => {
-    if (!selected && list.length === 1) {
+    if (!selected && checked && list.length === 1 && !inProcess.has(list[0].id)) {
       preselectVehicle(list[0].id);
     }
-  }, [selected, list, preselectVehicle]);
+  }, [selected, checked, list, inProcess, preselectVehicle]);
 
   // A failed refetch keeps the last reading: use it whenever there is one.
   const loaded = previous.data !== undefined;
@@ -81,14 +86,17 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
         ) : (
           list.map(v => {
             const isSelected = v.id === selected?.id;
+            const busy = inProcess.has(v.id);
             return (
               <SelectableCard
                 key={v.id}
                 testID={`book-vehicle-${v.id}`}
                 role="radio"
                 selected={isSelected}
-                onPress={() => setVehicle(v.id)}
-                accessibilityLabel={`${v.name}, ${v.vehicleNumber}`}
+                onPress={() => (busy ? setBlockedTap(v.id) : (setBlockedTap(null), setVehicle(v.id)))}
+                accessibilityLabel={busy ? `${v.name}, ${v.vehicleNumber}, ${t.inProcessBadge}` : `${v.name}, ${v.vehicleNumber}`}
+                unavailable={busy}
+                accessibilityHint={busy ? t.inProcessMessage : undefined}
                 style={styles.card}
               >
                 <View style={styles.imageBox}>
@@ -101,11 +109,24 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
                   <AppText variant="rowSubtitle" color="booking.meta" numberOfLines={1} style={styles.number}>
                     {v.vehicleNumber}
                   </AppText>
+                  {busy && (
+                    <View testID={`book-vehicle-${v.id}-in-process`} style={[styles.badge, { backgroundColor: colors.booking[BUSY.bg] }]}>
+                      <View style={[styles.badgeDot, { backgroundColor: colors.booking[BUSY.dot] }]} />
+                      <AppText variant="tinyStrong" color={`booking.${BUSY.text}` as ColorToken}>
+                        {t.inProcessBadge}
+                      </AppText>
+                    </View>
+                  )}
                 </View>
-                <SelectionIndicator kind="radio" selected={isSelected} testID={`book-vehicle-${v.id}-radio`} />
+                {!busy && <SelectionIndicator kind="radio" selected={isSelected} testID={`book-vehicle-${v.id}-radio`} />}
               </SelectableCard>
             );
           })
+        )}
+        {!!blockedTap && inProcess.has(blockedTap) && (
+          <AppText testID="book-vehicle-in-process-message" variant="hint" color="status.error" accessibilityRole="alert" accessibilityLiveRegion="polite">
+            {t.inProcessMessage}
+          </AppText>
         )}
         {!vehicles.isLoading && !vehicles.isError && (
           <OutlineButton
@@ -151,8 +172,13 @@ export default function ChooseVehicleScreen({ navigation }: BookServiceStackScre
 
 /* step1.svg: cards 354×94 (r12) 8pt apart, 16pt under the subtitle; photo 96×64 (r12) 17pt in; text 12pt
  * after it; radio 17pt from the right edge. */
+/** The "Booking in process" pill uses the My Bookings "in progress" badge colours. */
+const BUSY = badgeColors('progress');
+
 const makeStyles = ({ radius }: Theme) =>
   StyleSheet.create({
+    badge: { flexDirection: 'row', alignSelf: 'flex-start', alignItems: 'center', gap: 4, marginTop: 6, height: 22, paddingHorizontal: 8, borderRadius: radius.pill },
+    badgeDot: { width: 6, height: 6, borderRadius: 3 },
     list: { marginTop: 20, gap: 8 },
     card: { flexDirection: 'row', alignItems: 'center', minHeight: 94, paddingLeft: 16, paddingRight: 16 },
     imageBox: { width: 96, height: 64, borderRadius: radius.md, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },

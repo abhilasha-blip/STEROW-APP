@@ -100,7 +100,7 @@ type Scenario = {
   /** Params for `screen` (e.g. a Book a Service step). */
   params?: object;
   /** Book a Service: wizard values (+ data overrides) seeded before the flow opens. */
-  booking?: () => { wizard?: Partial<WizardValues>; vehicles?: typeof QA_BOOKABLE; centres?: typeof QA_CENTRES_WITH_COORDS };
+  booking?: () => { wizard?: Partial<WizardValues>; vehicles?: typeof QA_BOOKABLE; centres?: typeof QA_CENTRES_WITH_COORDS; inProcess?: string[] };
   dl: typeof DL | null;
   counts: DashboardCounts;
   /** user_details (default: PROFILE, complete). */
@@ -127,7 +127,11 @@ const service = { ...base, requestType: 'custom' as const, serviceIds: ['s-ac'] 
 const atSlot = { ...service, centerId: 'b1', ...qaSlot() };
 const pickupFilled = { text: 'Kondapur, Hyderabad, Telangana, India', phone: '9999999999', lat: null, lng: null, placeId: null };
 type Step = 'BookVehicle' | 'BookServices' | 'BookCentre' | 'BookSlot';
-const book = (step: Step, wizard?: Partial<WizardValues>, extra?: { vehicles?: typeof QA_BOOKABLE; centres?: typeof QA_CENTRES_WITH_COORDS }): Scenario => ({
+const book = (
+  step: Step,
+  wizard?: Partial<WizardValues>,
+  extra?: { vehicles?: typeof QA_BOOKABLE; centres?: typeof QA_CENTRES_WITH_COORDS; inProcess?: string[] },
+): Scenario => ({
   vehicles: VEHICLES,
   dl: DL,
   counts: COUNTS,
@@ -139,6 +143,8 @@ const BOOK_SERVICE_SCENARIOS: Record<string, Scenario> = {
   'book-step1': book('BookVehicle', base),
   'book-step1-error': book('BookVehicle', { vehicleId: 'v2', odometer: '900' }),
   'book-step1-empty': book('BookVehicle', {}, { vehicles: [] }),
+  /** v1 has a booking in process: badge, not selectable. */
+  'book-step1-in-process': book('BookVehicle', base, { inProcess: ['v1'] }),
   'book-step2-concern': book('BookServices', { ...base, requestType: 'concern', concernText: 'Brakes squeak when stopping and the AC is not cooling.' }),
   'book-step2-custom': book('BookServices', { ...base, requestType: 'custom', serviceIds: ['s-ac', 's-vac'] }),
   'book-step3': book('BookCentre', { ...service, centerId: 'b1' }),

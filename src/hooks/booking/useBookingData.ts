@@ -21,6 +21,22 @@ export function useBookableVehicles() {
   });
 }
 
+/**
+ * Step 1: which of the vehicles have a booking in process (they can't be booked again). Always re-read
+ * when step 1 opens; an error or loading = none known (the submit re-checks before inserting).
+ */
+export function useOpenBookingVehicles(vehicleIds: readonly string[]) {
+  const uid = useAuthStore(s => s.user?.id);
+  const query = useQuery<Set<string>, ApiError>({
+    queryKey: queryKeys.openBookingVehicles(uid ?? '', vehicleIds),
+    queryFn: () => bookingService.openBookingVehicleIds(vehicleIds),
+    enabled: !!uid && vehicleIds.length > 0,
+    staleTime: 0,
+  });
+  return { inProcess: query.data ?? EMPTY_SET, checked: vehicleIds.length === 0 || query.isFetched };
+}
+const EMPTY_SET: ReadonlySet<string> = new Set();
+
 /** Step 1: "Previous reading" of the chosen vehicle. */
 export function useLatestOdometer(vehicleId: string | null) {
   return useQuery<number, ApiError>({

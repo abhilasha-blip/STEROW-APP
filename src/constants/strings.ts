@@ -350,6 +350,8 @@ export const strings = {
       previousReading: (km: string) => `Previous reading: ${km} km`,
       previousLoading: 'Loading previous reading…',
       changeHint: 'You can change this vehicle before confirming your booking.',
+      inProcessBadge: 'Booking in process',
+      inProcessMessage: 'Service booking is in process for this vehicle.',
     },
     service: {
       title: 'Choose Service',

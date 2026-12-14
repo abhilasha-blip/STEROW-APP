@@ -101,7 +101,10 @@ export const QA_DETAIL: BookingDetail = {
 };
 
 /** Puts the backend-shaped data in the query cache (no network) and the wizard values in the store. */
-export function seedBooking(uid: string, opts: { wizard?: Partial<WizardValues>; vehicles?: BookableVehicle[]; centres?: BookingCentre[] }) {
+export function seedBooking(
+  uid: string,
+  opts: { wizard?: Partial<WizardValues>; vehicles?: BookableVehicle[]; centres?: BookingCentre[]; inProcess?: string[] },
+) {
   const fresh = { staleTime: Infinity, gcTime: Infinity };
   const set = <T,>(key: readonly unknown[], data: T) => {
     queryClient.setQueryDefaults(key, fresh);
@@ -110,6 +113,7 @@ export function seedBooking(uid: string, opts: { wizard?: Partial<WizardValues>;
   const vehicles = opts.vehicles ?? QA_BOOKABLE;
   set(queryKeys.bookableVehicles(uid), vehicles);
   vehicles.forEach(v => set(queryKeys.latestOdometer(v.id), v.currentOdometer ?? 0));
+  set(queryKeys.openBookingVehicles(uid, vehicles.map(v => v.id)), new Set(opts.inProcess ?? []));
   set(queryKeys.bookingServices(), QA_SERVICES);
   const centres = opts.centres ?? QA_CENTRES;
   set(queryKeys.bookingCentres(), centres);

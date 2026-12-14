@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toUserError } from '@/api/errorMessages';
-import { BookingRolledBackError, bookingService, PartialBookingError } from '@/services/bookingService';
+import { BookingRolledBackError, bookingService, PartialBookingError, VehicleBookingInProcessError } from '@/services/bookingService';
 import type { BookingCentre, CatalogService } from '@/services/bookingTypes';
 import { queryKeys } from '@/hooks/api/queryKeys';
 import { strings } from '@/constants/strings';
@@ -56,6 +56,11 @@ export function useSubmitBooking(catalog: { services: readonly CatalogService[] 
         if (__DEV__) {
           // Raw error for debugging (dev only; Reactotron isn't set up in this project).
           logger.warn('booking submit failed', e);
+        }
+        if (e instanceof VehicleBookingInProcessError) {
+          // Booked since step 1 (or the server refused it): nothing was created.
+          queryClient.invalidateQueries({ queryKey: queryKeys.myBookings(uid) });
+          return { status: 'error', message: strings.bookService.vehicle.inProcessMessage };
         }
         if (e instanceof BookingRolledBackError) {
           // Undone on the server: nothing is booked and the progress is reset; the user just submits again.

@@ -75,6 +75,8 @@ export const bookingBackend = {
   listPages: [] as number[],
   /** The `status` param of each list request ('' = none). */
   listStatuses: [] as string[],
+  /** The `vehicle_id` param of each open-booking check (step 1 and right before the submit). */
+  openChecks: [] as string[],
 };
 const initial = JSON.parse(JSON.stringify(bookingBackend));
 export function resetBookingBackend(): void {
@@ -132,6 +134,18 @@ export const bookingHandlers = [
     if (id) {
       const row = bookingBackend.bookings.find(b => b.id === id);
       return row ? HttpResponse.json(row) : HttpResponse.json({ code: 'PGRST116', message: 'not found' }, { status: 406 });
+    }
+    // The open-bookings check: `vehicle_id=in.(a,b)` + `or=(status.is.null,status.not.in.(…closed))`.
+    const vehicleIn = u.searchParams.get('vehicle_id');
+    if (vehicleIn) {
+      bookingBackend.openChecks.push(vehicleIn);
+      const ids = vehicleIn.replace(/^in\.\(|\)$/g, '').split(',');
+      const closed = /status\.not\.in\.\(([^)]*)\)/.exec(u.searchParams.get('or') ?? '')?.[1]?.split(',') ?? [];
+      return HttpResponse.json(
+        bookingBackend.bookings
+          .filter(b => ids.includes(String(b.vehicle_id)) && (b.status == null || !closed.includes(String(b.status))))
+          .map(b => ({ vehicle_id: b.vehicle_id, status: b.status ?? null })),
+      );
     }
     // supabase-js .range(from, to) → offset / limit; `status=eq.x` filters; count=exact → Content-Range.
     const offset = Number(u.searchParams.get('offset') ?? 0);
