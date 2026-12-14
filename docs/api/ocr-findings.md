@@ -125,6 +125,21 @@ keeps what the user had for the dates. The confidence check stays defensive (unu
 Date format for a filled date could not be seen (both empty on the sample); the app accepts
 `YYYY-MM-DD`, timestamps and `DD/MM/YYYY`. `/ocr/document` and `/ocr/rc` were **not** probed (one call only).
 
+## 5b. Live probe of `/ocr/document` (2026-12-14, approved: one call each for RC, Insurance, Pollution, FASTag)
+
+Script: `scripts/probe-ocr-documents.ts --yes --images <dir>`. The body is `{ table, image }` with each
+type's table (`vdocs_regcertificate`, `vdocs_insurance`, `vdocs_pollution`, `vdocs_fastag`). The images are
+generated, clearly marked DUMMY samples with invented values (not committed). `design/onboarding/sample-rc.png`
+was **not** used: it looks like a real card (state emblems, a named owner and an address, no DUMMY mark).
+
+**Result: no OCR call was made.** Signing in with the test login (`/auth/otp/request` + `/auth/otp/verify`,
+as `probe-ocr.ts` does) answered **HTTP 400**, so the run stopped before the first OCR request (no retry, as
+approved). The script now prints both sign-in steps' status and the server's `error.code` / `error.message`
+for the next run.
+
+So the response shapes of RC / Insurance / Pollution / FASTag are still **unconfirmed**: the adapters are
+unchanged and `verified.ts` keeps them off (manual entry). `OCR_ENABLED` stays `false`.
+
 ## 6. Open questions for the backend
 
 1. Is the public `/ocr/*` billed per call (OCR provider)? Any rate limit per user?
