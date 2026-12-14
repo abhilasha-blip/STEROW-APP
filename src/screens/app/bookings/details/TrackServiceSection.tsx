@@ -33,10 +33,10 @@ export default function TrackServiceSection({ track, now }: { track: BookingTrac
   return (
     <View testID="track" style={styles.panel}>
       <View style={styles.head}>
-        <AppText variant="bookingTitle" color="bookingDetail.title" style={styles.flex}>
+        <AppText variant="bookingTitle" color="bookingDetail.title" numberOfLines={1} style={styles.title}>
           {k.items(track.items.length)}
         </AppText>
-        <AppText testID="track-updated" variant="meta" color="bookingDetail.subtle">
+        <AppText testID="track-updated" variant="meta" color="bookingDetail.subtle" style={styles.updated}>
           {k.lastUpdated(formatDateTimeRelative(track.lastUpdatedAt, now))}
         </AppText>
         <IconButton testID="track-refresh" icon={RefreshIcon} color={colors.bookingDetail.accent} onPress={soon} accessibilityLabel={k.refreshA11y} />
@@ -67,6 +67,9 @@ const makeStyles = ({ colors, radius }: Theme) =>
     panel: { gap: 8 },
     head: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     flex: { flex: 1 },
+    /** The title keeps one line; "Last updated" takes what's left and wraps right-aligned. */
+    title: { flexShrink: 0 },
+    updated: { flex: 1, textAlign: 'right' },
     row: {
       flexDirection: 'row',
       alignItems: 'center',

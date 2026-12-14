@@ -1,6 +1,6 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Path, Rect } from 'react-native-svg';
 import CarIcon from '@/assets/icons/dashboard/car.svg';
 import PinIcon from '@/assets/icons/book-service/pin.svg';
 import AppText from '@/components/AppText';
@@ -21,9 +21,9 @@ export type MapPreviewProps = {
 
 /** Area names drawn on the placeholder (its own illustration, not real map data). */
 const AREAS = [
-  { label: 'Gachibowli', left: '22%', top: '22%' },
-  { label: 'Kondapur', left: '48%', top: '14%' },
-  { label: 'Hitec City', left: '52%', top: '72%' },
+  { label: 'Gachibowli', left: '6%', top: '24%' },
+  { label: 'Kondapur', left: '20%', top: '84%' },
+  { label: 'Hitec City', left: '50%', top: '72%' },
 ] as const;
 
 /**
@@ -36,7 +36,7 @@ export default function MapPreview({ destinationName, driverDistanceLabel, testI
   const c = colors.bookingDetail;
   return (
     <View testID={testID} style={styles.map} accessible accessibilityRole="image" accessibilityLabel={t.pickupDrop.mapA11y(destinationName)}>
-      <Svg width="100%" height="100%" viewBox="0 0 320 120" preserveAspectRatio="xMidYMid slice" style={StyleSheet.absoluteFill}>
+      <Svg width="100%" height="100%" viewBox="0 0 320 120" preserveAspectRatio="none" style={StyleSheet.absoluteFill}>
         <Rect x={0} y={0} width={320} height={120} fill={c.mapLand} />
         <Path d="M-10 30 C 20 20, 30 50, 10 70 S -10 90, -10 90 Z" fill={c.mapWater} />
         <Path d="M250 80 C 270 70, 300 85, 290 105 S 250 110, 250 80 Z" fill={c.mapWater} />
@@ -45,7 +45,6 @@ export default function MapPreview({ destinationName, driverDistanceLabel, testI
         <Path d="M0 55 L 320 40 M 90 0 L 120 120 M 200 0 L 170 120 M 0 100 L 320 95 M 260 0 L 300 120" stroke={c.mapRoad} strokeWidth={5} />
         <Path d="M240 120 L 320 50" stroke={c.mapHighway} strokeWidth={3} />
         <Path d="M38 86 L 70 98 L 120 88 L 150 76 L 165 82 L 200 80 L 225 60 L 245 48 L 262 46" stroke={c.mapRoute} strokeWidth={3} fill="none" strokeLinejoin="round" />
-        <Circle cx={38} cy={86} r={11} fill={c.mapRoute} />
       </Svg>
       {AREAS.map(a => (
         <AppText key={a.label} variant="meta" color="bookingDetail.mapLabel" style={[styles.area, { left: a.left, top: a.top }]} maxFontSizeMultiplier={1}>
@@ -94,18 +93,22 @@ const makeStyles = ({ colors, radius }: Theme) => {
   return StyleSheet.create({
     map: { height: 120, borderRadius: radius.md, overflow: 'hidden', backgroundColor: colors.bookingDetail.mapLand },
     area: { position: 'absolute' },
+    /** Markers sit on the route's ends: (38, 86) and (262, 46) of the 320 x 120 drawing. */
     car: {
       position: 'absolute',
-      left: '7.5%',
-      top: '62%',
-      width: 22,
-      height: 22,
-      borderRadius: 11,
+      left: '11.9%',
+      top: '71.7%',
+      marginLeft: -12,
+      marginTop: -12,
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      backgroundColor: colors.bookingDetail.mapRoute,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    driverBubble: { ...bubble, left: '18%', top: '38%' },
-    pin: { position: 'absolute', right: '15%', top: '14%' },
-    destBubble: { ...bubble, right: 6, top: 6, maxWidth: '40%' },
+    driverBubble: { ...bubble, left: '18%', top: '40%' },
+    pin: { position: 'absolute', left: '81.9%', top: '38.3%', marginLeft: -12, marginTop: -22 },
+    destBubble: { ...bubble, right: '21%', top: 6, maxWidth: '52%' },
   });
 };

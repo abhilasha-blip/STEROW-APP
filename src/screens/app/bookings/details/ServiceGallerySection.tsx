@@ -122,7 +122,8 @@ const makeStyles = ({ colors, radius }: Theme) =>
     groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     round: { borderRadius: 20 },
     thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-    thumb: { width: '31.5%', aspectRatio: 1.35, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.bookingDetail.photo },
+    // A fixed height: '%' width + aspectRatio in a wrapping row lays out at zero width on device.
+    thumb: { width: '31.5%', height: 76, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.bookingDetail.photo },
     placeholder: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
     pressed: { opacity: 0.8 },
     overlay: { position: 'absolute', bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: radius.sm, backgroundColor: colors.bookingDetail.photoScrim },
