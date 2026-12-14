@@ -9,7 +9,8 @@
  * profile-email-missing / -missing-screen / profile-email-saved-screen (email bug before / after), services-tab, drawer, the
  * drawer screens (my-profile, my-documents, share-access, share-access-empty, my-vehicles), add-vehicle,
  * My Documents → Upload documents with saved documents in each status (upload-documents-locked,
- * upload-documents-expired) and the Book a Service steps (book-*, see BOOK_SERVICE_SCENARIOS). App.tsx
+ * upload-documents-expired), the Book a Service steps (book-*, see BOOK_SERVICE_SCENARIOS) and Booking Details
+ * (booking-details-01-overview … -09-logs: docs/qa/booking-details, fixture scenarios). App.tsx
  * only requires this file under __DEV__.
  */
 import React, { useEffect, useRef } from 'react';
@@ -26,6 +27,8 @@ import MainNavigator from '@/navigation/MainNavigator';
 import type { HomeStackParamList } from '@/navigation/types';
 import { useAuthStore } from '@/store/auth.store';
 import type { WizardValues } from '@/store/bookingWizardStore';
+import { __setBookingDetailScenario, type BookingDetailScenario } from '@/config/bookingDetail';
+import type { BookingDetailSectionKey } from '@/types/bookingDetail';
 import { QA_BOOKABLE, QA_CENTRES_WITH_COORDS, QA_DETAIL, qaSlot, seedBooking } from './QaBooking';
 import { QA_CATALOG } from './QaOnboarding';
 import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, QA_DEALERS_LONG, QA_DEALER_EXTRAS_LONG, QA_REWARDS_EMPTY, QA_REWARDS_LONG, seedDealerDetail, seedDealers, seedReferral, seedRewards } from './QaLoyalty';
@@ -116,6 +119,29 @@ type Scenario = {
   tabParams?: object;
   /** Seeds the loyalty / dealer adapters (src/dev/QaLoyalty). */
   loyalty?: (uid: string) => void;
+  /** Booking Details: the fixture scenario every booking opens with. */
+  bookingDetail?: BookingDetailScenario;
+};
+
+/** Booking Details, one launch per reference (docs/design/booking-details 01–09), that section open. */
+const details = (scenario: BookingDetailScenario, section: BookingDetailSectionKey): Scenario => ({
+  vehicles: VEHICLES,
+  dl: DL,
+  counts: COUNTS,
+  screen: 'BookingDetails',
+  params: { bookingId: 'qa-booking', section },
+  bookingDetail: scenario,
+});
+const BOOKING_DETAILS_SCENARIOS: Record<string, Scenario> = {
+  'booking-details-01-overview': details('inService', 'overview'),
+  'booking-details-02-service-details': details('requested', 'services'),
+  'booking-details-03-estimations': details('estimateSent', 'estimations'),
+  'booking-details-04-pickup-drop': details('pickupEnRoute', 'pickupDrop'),
+  'booking-details-05-inspections': details('inService', 'inspections'),
+  'booking-details-06-track-service': details('inService', 'track'),
+  'booking-details-07-service-gallery': details('inService', 'gallery'),
+  'booking-details-08-invoice': details('completed', 'invoice'),
+  'booking-details-09-logs': details('completed', 'logs'),
 };
 
 /**
@@ -193,6 +219,7 @@ export const QA_DASHBOARD_SCENARIOS: Record<string, Scenario> = {
   'upload-documents-locked': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'UploadDocuments', params: { vehicleId: 'v1' }, docs: LOCKED_DOCS },
   'upload-documents-expired': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'UploadDocuments', params: { vehicleId: 'v1' }, docs: EXPIRED_DOCS },
   ...BOOK_SERVICE_SCENARIOS,
+  ...BOOKING_DETAILS_SCENARIOS,
   // Refer a Friend, My Rewards, Service Dealers, Dealers Details (src/dev/QaLoyalty).
   'refer-friend': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'ReferFriend', loyalty: uid => seedReferral(uid) },
   'refer-friend-long': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'ReferFriend', loyalty: uid => seedReferral(uid, QA_REFERRAL_LONG) },
@@ -265,6 +292,7 @@ function seed(s: Scenario) {
   queryClient.setQueryData(queryKeys.vehicleCatalog(), QA_CATALOG);
   qaSeeders.forEach(f => f(UID, s));
   s.loyalty?.(UID);
+  __setBookingDetailScenario(s.bookingDetail ?? null);
   if (s.booking) {
     seedBooking(UID, s.booking());
   }

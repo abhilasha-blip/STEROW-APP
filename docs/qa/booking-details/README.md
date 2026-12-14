@@ -1,0 +1,42 @@
+# Booking Details: simulator QA
+
+These were captured on the iPhone 18 Pro simulator (iOS, debug build, fixture data, `BOOKING_DETAIL_PREVIEW = true`).
+Each screenshot opens straight into one state through the dev QA harness:
+
+```sh
+xcrun simctl launch booted com.sterow.app -qaScenario booking-details-01-overview   # … through 09-logs
+```
+
+| Screenshot | Fixture scenario | Reference |
+|---|---|---|
+| 01-overview.png | inService | docs/design/booking-details/01-overview.jpeg |
+| 02-service-details.png | requested | 02-service-details.jpeg |
+| 03-estimations.png | estimateSent | 03-estimations.jpeg |
+| 04-pickup-drop.png | pickupEnRoute | 04-pickup-drop.jpeg |
+| 05-inspections.png | inService | 05-inspections.jpeg |
+| 06-track-service.png | inService | 06-track-service.jpeg |
+| 07-service-gallery.png | inService | 07-service-gallery.jpeg |
+| 08-invoice.png | completed | 08-invoice.jpeg |
+| 09-logs.png | completed | 09-logs.jpeg |
+
+## Visible differences from the references
+
+All screens:
+- Each collapsed section is a separate card. In 01–03 the reference groups the rows below the open section into one card.
+- Collapsed rows are 56 pt tall, for the 44 pt minimum touch target, so they are a little taller than in the mockups.
+- The vehicle card is pinned above the accordion, so it stays visible while you scroll.
+- The vehicle image is the app's grey placeholder car. The status chip next to the booking number is an addition and is not in the references.
+- Times use a two-digit hour ("02:18 PM").
+
+By screen:
+- **01 Overview:** "AutoCare Garage, Gachibowli" wraps onto two lines at this width.
+- **02 Service details:** matches the reference: trash icons and the dashed Add button appear only while the booking is requested.
+- **03 Estimations:** the table, totals and band match. The Accept / Revise buttons are below the fold. The estimate line rows have no trash icons.
+- **04 Pickup / Drop:** the map is a static drawn placeholder, not a live map tile. The driver avatar shows initials instead of a photo.
+- **05 Inspections:** the photos are grey placeholders, because no sample images ship with the fixtures. Capture is off, so empty slots show "Awaiting photo" and no Take Photo button.
+- **06 Track service:** "Last updated" wraps onto two lines next to the title.
+- **07 Gallery:** the thumbnails are placeholders. The footnote "Files stay available for 7 days after upload." was added.
+- **08 Invoice:** matches the layout. Download / Share / Print are below the fold.
+- **09 Logs:** entries from before today show the date ("13 Dec 2026, 08:12 PM"), not "Yesterday"; the formatter only words Today and Tomorrow.
+
+Fixed during QA: the gallery thumbnails drew at zero width on the device (a percentage width combined with aspectRatio); the map markers didn't sit on the route ends; and the Track header wrapped "Service Items (5)" onto two lines.
