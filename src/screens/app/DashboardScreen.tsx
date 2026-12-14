@@ -172,7 +172,7 @@ export default function DashboardScreen({ navigation }: HomeStackScreenProps<'Ho
   }, [queryClient, uid]);
 
   return (
-    <MotionProvider focused={focused}>
+    <MotionProvider focused={focused} entrance="launch">
       <View testID="dashboard" style={styles.root}>
         {/* Dark behind the hero only: shows when pulling to refresh (shorter than the hero, so the
             hero's rounded bottom corners stay on the light page). */}

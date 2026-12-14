@@ -19,6 +19,7 @@ import AppText from '@/components/AppText';
 import { strings } from '@/constants/strings';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import type { TabParamList } from './types';
+import { TAB_INDICATOR_SLIDES } from './transitions';
 
 export const TABS: Record<keyof TabParamList, { label: string; icon: React.FC<SvgProps> }> = {
   HomeTab: { label: strings.tabs.home, icon: Home },
@@ -89,8 +90,9 @@ const TabItem = memo(function TabItemImpl({
 });
 
 /**
- * Spotlight v2 tab bar: a floating white pill with an accent pill sliding behind the active tab (350ms,
- * cubic-bezier .2,.8,.2,1; UI thread) and white active icon / label. It keeps its own layout space
+ * Spotlight v2 tab bar: a floating white pill with an accent pill behind the active tab (it moves without
+ * a transition; TAB_INDICATOR_SLIDES brings back the 350ms cubic-bezier .2,.8,.2,1 slide) and white
+ * active icon / label. It keeps its own layout space
  * under the screens (it isn't laid over them), so no screen's content can hide behind it. Not rendered
  * at all when the focused tab's `tabBarStyle` says `display: 'none'` (Book a Service).
  */
@@ -109,8 +111,8 @@ export default function TabBar({ state, navigation, descriptors }: BottomTabBarP
       return;
     }
     const to = state.index * tabW;
-    // First layout: put the indicator in place; afterwards slide.
-    x.value = placed.current && !reduced ? withTiming(to, SLIDE) : to;
+    // First layout: put the indicator in place; afterwards it jumps (TAB_INDICATOR_SLIDES: slide).
+    x.value = TAB_INDICATOR_SLIDES && placed.current && !reduced ? withTiming(to, SLIDE) : to;
     placed.current = true;
   }, [state.index, tabW, reduced, x]);
 

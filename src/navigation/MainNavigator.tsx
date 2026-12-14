@@ -36,6 +36,7 @@ import BookingDetailScreen from '@/screens/app/bookings/BookingDetailScreen';
 import MyBookingsScreen from '@/screens/app/bookings/MyBookingsScreen';
 import { homeScreens } from './homeScreens';
 import { isInBookingFlow } from './bookingFlow';
+import { SHELL_TRANSITION } from './transitions';
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
 const Tabs = createBottomTabNavigator<TabParamList>();
@@ -78,7 +79,8 @@ function HomeStack() {
     <Home.Navigator
       screenOptions={{
         headerShown: false,
-        animation: 'slide_from_right',
+        // Drawer rows and dashboard tiles open these screens instantly (transitions.ts).
+        animation: SHELL_TRANSITION,
         contentStyle: { backgroundColor: colors.dashboard.background },
       }}
     >
@@ -146,7 +148,7 @@ function ServicesStack() {
   const { colors } = useTheme();
   return (
     <Services.Navigator
-      screenOptions={{ headerShown: false, animation: 'slide_from_right', contentStyle: { backgroundColor: colors.dashboard.background } }}
+      screenOptions={{ headerShown: false, animation: SHELL_TRANSITION, contentStyle: { backgroundColor: colors.dashboard.background } }}
     >
       <Services.Screen name="MyBookings" component={ServicesBookings} />
       <Services.Screen name="BookingDetail" component={BookingDetailScreen} />
@@ -177,7 +179,7 @@ function TabsNavigator({ navigation }: DrawerParamScreenProps<'Tabs'>) {
     navigation.setOptions({ swipeEnabled: !inBooking });
   }, [navigation, inBooking]);
   return (
-    <Tabs.Navigator screenOptions={{ headerShown: false }} tabBar={renderTabBar}>
+    <Tabs.Navigator screenOptions={{ headerShown: false, animation: SHELL_TRANSITION }} tabBar={renderTabBar}>
       <Tabs.Screen name="HomeTab" component={HomeStack} options={inBooking ? HIDDEN_TAB_BAR : undefined} />
       <Tabs.Screen name="ServicesTab" component={ServicesStack} />
       <Tabs.Screen name="RewardsTab" component={MyRewardsScreen} />

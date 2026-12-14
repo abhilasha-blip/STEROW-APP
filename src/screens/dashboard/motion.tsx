@@ -19,21 +19,68 @@ import {
  * Blur / background / unmount cancel every loop (cancelAnimation) and park it at its rest value;
  * focus / foreground start it again from the top, so a loop is never left stopped or half-run.
  */
-type Motion = { running: boolean; reduced: boolean };
+type Motion = {
+  running: boolean;
+  reduced: boolean;
+  /** Whether entrances (fade + rise on mount) may play here: only on the first dashboard of the launch. */
+  entrance: boolean;
+};
 
 /** Outside a MotionProvider (isolated component tests): static, like reduce motion. */
-const MotionContext = createContext<Motion>({ running: false, reduced: true });
+const MotionContext = createContext<Motion>({ running: false, reduced: true, entrance: false });
 
 export const useMotion = () => useContext(MotionContext);
 
-export function MotionProvider({ focused, children }: { focused: boolean; children: ReactNode }) {
+/**
+ * The entrance plays once per app launch: on the first dashboard mount. In memory only (never persisted),
+ * so a cold start plays it again; set once that dashboard loses focus or unmounts, after which no screen
+ * (dashboard remounts, tab switches, focus, back navigation, the loyalty / dealer screens) replays it.
+ */
+let launchEntrancePlayed = false;
+export const markLaunchEntrancePlayed = () => {
+  launchEntrancePlayed = true;
+};
+/** Tests only: a fresh "app launch". */
+export const resetLaunchEntranceForTests = () => {
+  launchEntrancePlayed = false;
+};
+
+type ProviderProps = {
+  focused: boolean;
+  /**
+   * 'launch' (the dashboard): entrances play if this is the launch's first dashboard. 'none' (default):
+   * content is shown in place at once.
+   */
+  entrance?: 'launch' | 'none';
+  children: ReactNode;
+};
+
+export function MotionProvider({ focused, entrance: mode = 'none', children }: ProviderProps) {
   const reduced = useReducedMotion();
   const [appActive, setAppActive] = useState(AppState.currentState !== 'background');
+  // Decided at mount: this provider is the launch's first dashboard or not.
+  const [entrance] = useState(() => mode === 'launch' && !launchEntrancePlayed);
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s: AppStateStatus) => setAppActive(s === 'active'));
     return () => sub.remove();
   }, []);
-  const value = useMemo(() => ({ running: focused && appActive && !reduced, reduced }), [focused, appActive, reduced]);
+  useEffect(() => {
+    if (entrance && !focused) {
+      markLaunchEntrancePlayed();
+    }
+  }, [entrance, focused]);
+  useEffect(
+    () => () => {
+      if (entrance) {
+        markLaunchEntrancePlayed();
+      }
+    },
+    [entrance],
+  );
+  const value = useMemo(
+    () => ({ running: focused && appActive && !reduced, reduced, entrance }),
+    [focused, appActive, reduced, entrance],
+  );
   return <MotionContext.Provider value={value}>{children}</MotionContext.Provider>;
 }
 
@@ -74,12 +121,16 @@ export function useLoop(
 export const ENTRANCE_MS = 600;
 const RISE = 14;
 
-/** Fade + rise 14pt once on mount (600ms after `delay`). Reduce motion: shown in place at once. */
+/**
+ * Fade + rise 14pt on mount (600ms after `delay`), only on the launch's first dashboard (see
+ * MotionProvider). Anywhere else, and under reduce motion: shown in place at once.
+ */
 export function useEntrance(delay: number) {
-  const { reduced } = useMotion();
-  const v = useSharedValue(reduced ? 1 : 0);
+  const { reduced, entrance } = useMotion();
+  const still = reduced || !entrance;
+  const v = useSharedValue(still ? 1 : 0);
   useEffect(() => {
-    v.value = reduced ? 1 : withDelay(delay, withTiming(1, { duration: ENTRANCE_MS, easing: EASE_OUT }));
+    v.value = still ? 1 : withDelay(delay, withTiming(1, { duration: ENTRANCE_MS, easing: EASE_OUT }));
     // Mount only: a later focus doesn't replay the entrance. (Reduce motion switched on mid-way still
     // snaps to the end below.)
     // eslint-disable-next-line react-hooks/exhaustive-deps

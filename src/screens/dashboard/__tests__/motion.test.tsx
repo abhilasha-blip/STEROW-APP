@@ -2,7 +2,8 @@ import React from 'react';
 import { AppState, Text } from 'react-native';
 import { act, render, screen } from '@testing-library/react-native';
 import * as Reanimated from 'react-native-reanimated';
-import { MotionProvider, useEntrance, useLoop, useMotion } from '../motion';
+import { MotionProvider, resetLaunchEntranceForTests, useEntrance, useLoop, useMotion } from '../motion';
+import { SHELL_TRANSITION, TAB_INDICATOR_SLIDES } from '@/navigation/transitions';
 
 type Listener = (s: string) => void;
 
@@ -64,5 +65,77 @@ describe('dashboard motion', () => {
   it('outside a provider (isolated components): static', async () => {
     await render(<Probe />);
     expect(screen.getByTestId('probe')).toHaveTextContent('stop 0.5 1');
+  });
+
+  describe('entrance: once per app launch', () => {
+    /** Entrance opacity right after mount: 0 = it is going to animate in, 1 = shown in place. */
+    function Entrance() {
+      const enter = useEntrance(0) as unknown as { opacity: number };
+      return <Text testID="enter">{String(enter.opacity)}</Text>;
+    }
+    const withTiming = () => jest.spyOn(Reanimated, 'withTiming').mockImplementation((() => 0) as never);
+    beforeEach(() => resetLaunchEntranceForTests());
+
+    it('plays on the first dashboard mount only; a remount (sign out/in, back, focus) shows it in place', async () => {
+      withTiming();
+      const first = await render(
+        <MotionProvider focused entrance="launch">
+          <Entrance />
+        </MotionProvider>,
+      );
+      expect(screen.getByTestId('enter')).toHaveTextContent('0');
+      await first.unmount();
+      await render(
+        <MotionProvider focused entrance="launch">
+          <Entrance />
+        </MotionProvider>,
+      );
+      expect(screen.getByTestId('enter')).toHaveTextContent('1');
+    });
+
+    it('a blur (tab switch, drawer screen) ends it, even without an unmount', async () => {
+      withTiming();
+      // The first dashboard stays mounted; a second one mounts after the blur (e.g. a stack remount).
+      const tree = (focused: boolean, second: boolean) => (
+        <>
+          <MotionProvider focused={focused} entrance="launch">
+            <Entrance />
+          </MotionProvider>
+          {second && (
+            <MotionProvider focused entrance="launch">
+              <Entrance />
+            </MotionProvider>
+          )}
+        </>
+      );
+      const view = await render(tree(true, false));
+      await view.rerender(tree(false, false));
+      await view.rerender(tree(false, true));
+      expect(screen.getAllByTestId('enter').map(e => e.props.children)).toEqual(['0', '1']);
+    });
+
+    it('other screens (tabs, drawer screens) never play an entrance', async () => {
+      await render(
+        <MotionProvider focused>
+          <Entrance />
+        </MotionProvider>,
+      );
+      expect(screen.getByTestId('enter')).toHaveTextContent('1');
+    });
+
+    it('reduce motion: the first dashboard shows it in place too', async () => {
+      jest.spyOn(Reanimated, 'useReducedMotion').mockReturnValue(true);
+      await render(
+        <MotionProvider focused entrance="launch">
+          <Entrance />
+        </MotionProvider>,
+      );
+      expect(screen.getByTestId('enter')).toHaveTextContent('1');
+    });
+  });
+
+  it('tab switches and drawer screens: no transition; the tab pill jumps', () => {
+    expect(SHELL_TRANSITION).toBe('none');
+    expect(TAB_INDICATOR_SLIDES).toBe(false);
   });
 });
