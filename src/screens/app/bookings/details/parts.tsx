@@ -109,6 +109,7 @@ export function DetailButton({
   icon: I,
   onPress,
   filled = false,
+  lines = 1,
   testID,
   style,
 }: {
@@ -116,6 +117,8 @@ export function DetailButton({
   icon?: Icon;
   onPress: () => void;
   filled?: boolean;
+  /** Label lines before it truncates (2 for narrow buttons, so the label wraps instead). */
+  lines?: number;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -131,7 +134,7 @@ export function DetailButton({
       style={({ pressed }) => [styles.button, filled ? styles.buttonFilled : styles.buttonOutline, pressed && styles.pressed, style]}
     >
       {I && <I width={18} height={18} color={fg} />}
-      <AppText variant="spotButton" color={filled ? 'bookingDetail.onPrimary' : 'bookingDetail.accent'} numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.buttonLabel}>
+      <AppText variant="spotButton" color={filled ? 'bookingDetail.onPrimary' : 'bookingDetail.accent'} numberOfLines={lines} maxFontSizeMultiplier={1.2} style={styles.buttonLabel}>
         {label}
       </AppText>
     </Pressable>
@@ -213,7 +216,7 @@ const makeStyles = ({ colors, radius }: Theme) =>
     },
     buttonFilled: { backgroundColor: colors.bookingDetail.primary },
     buttonOutline: { borderWidth: 1, borderColor: colors.bookingDetail.outline, backgroundColor: colors.bookingDetail.card },
-    buttonLabel: { flexShrink: 1 },
+    buttonLabel: { flexShrink: 1, textAlign: 'center' },
     iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
     iconButtonBordered: { borderWidth: 1, borderColor: colors.bookingDetail.outline, backgroundColor: colors.bookingDetail.card },
     empty: { paddingVertical: 20, alignItems: 'center', gap: 4 },

@@ -19,6 +19,7 @@ import AccordionSection, { animateNextLayout } from './details/AccordionSection'
 import BookingOverviewSection, { overviewSummary } from './details/BookingOverviewSection';
 import EstimationsSection from './details/EstimationsSection';
 import InspectionsSection from './details/InspectionsSection';
+import InvoiceSection from './details/InvoiceSection';
 import { EmptyState, type Icon } from './details/parts';
 import PickupDropSection from './details/PickupDropSection';
 import ServiceDetailsSection from './details/ServiceDetailsSection';
@@ -58,6 +59,8 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
       return <TrackServiceSection track={data.track} />;
     case 'gallery':
       return <ServiceGallerySection gallery={data.gallery} />;
+    case 'invoice':
+      return <InvoiceSection invoice={data.invoice} />;
     default:
       return <EmptyState title={t.comingSoon} testID={`section-${sectionKey}-pending`} />;
   }
