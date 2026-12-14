@@ -17,6 +17,7 @@ import type { BookingsScreenProps } from '@/navigation/types';
 import { BOOKING_DETAIL_SECTIONS, type BookingDetailSectionKey, type BookingDetailSections } from '@/types/bookingDetail';
 import AccordionSection, { animateNextLayout } from './details/AccordionSection';
 import BookingOverviewSection, { overviewSummary } from './details/BookingOverviewSection';
+import EstimationsSection from './details/EstimationsSection';
 import { EmptyState, type Icon } from './details/parts';
 import ServiceDetailsSection from './details/ServiceDetailsSection';
 import VehicleSummaryCard from './details/VehicleSummaryCard';
@@ -43,6 +44,8 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
       return <BookingOverviewSection overview={data.overview} />;
     case 'services':
       return <ServiceDetailsSection services={data.services} />;
+    case 'estimations':
+      return <EstimationsSection estimation={data.estimation} />;
     default:
       return <EmptyState title={t.comingSoon} testID={`section-${sectionKey}-pending`} />;
   }
