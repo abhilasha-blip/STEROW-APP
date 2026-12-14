@@ -37,7 +37,9 @@ export default function UploadDocumentsScreen({ navigation, route }: HomeStackSc
   const { saved } = useSavedVehicleDocuments(uid, route.params.vehicleId);
   // Read-only (locked) cards are never saved.
   const toSave = withoutLocked(values, saved);
-  const canSave = !!vehicle && canProceedDocuments(toSave) && !save.isPending;
+  // A document being read (OCR): Save waits until its review form is shown.
+  const [reading, setReading] = useState(false);
+  const canSave = !!vehicle && canProceedDocuments(toSave) && !save.isPending && !reading;
   const [rcOpen, setRcOpen] = useState(false);
 
   // Android back closes the RC form first.
@@ -104,6 +106,7 @@ export default function UploadDocumentsScreen({ navigation, route }: HomeStackSc
         values={values}
         vehicleNumber={vehicle?.vehicleNumber}
         saved={saved}
+        onReadingChange={setReading}
         onManual={vehicle ? { rc: () => setRcOpen(true) } : undefined}
         onChange={(key: DocumentKey, entry: DocumentEntry) => setValues(v => ({ ...v, [key]: entry }))}
       />

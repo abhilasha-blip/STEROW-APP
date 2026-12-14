@@ -256,12 +256,14 @@ export const strings = {
   },
   /** Autofill from an uploaded document (OCR). */
   autofill: {
-    reading: 'Reading your document…',
+    reading: 'Reading your document...',
     title: 'Check the details',
     subtitle: 'We read these from your document. Please check them before you confirm.',
     autoFilled: 'Auto-filled – please check',
     confirm: 'Confirm',
-    couldNotRead: 'Could not read the document. Please enter the details.',
+    couldNotRead: "We couldn't read this document. Please enter the details.",
+    useScanned: 'Use scanned value',
+    scannedValue: (value: string) => `Scanned: ${value}`,
     fields: {
       dlNumber: 'DL Number',
       issuedOn: 'Issued on',

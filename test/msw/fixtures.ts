@@ -199,6 +199,8 @@ export const ocrFixtures = {
     },
   },
   empty: { data: {} },
+  /** The licence route's own "nothing read": every key present, all empty (as the live probe). */
+  dlEmpty: { data: { dl_number: '', issued_on: '', valid_upto: '', vehicle_classes: [] } },
   lowConfidence: { data: { dl_number: 'TS01', confidence: 0.2 } },
   couldNotRead: { error: { code: 'bad_request', message: 'Could not read the document' } },
 };

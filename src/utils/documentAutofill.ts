@@ -47,29 +47,6 @@ export const AUTOFILL_FIELDS: Record<AutofillDocType, readonly AutofillFieldSpec
   fastag: [text('fastagId', true)],
 };
 
-/**
- * The OCR response's keys → the form's fields. DL: the web's `{ dl_number, issued_on, valid_upto,
- * vehicle_classes }`. Documents: `/ocr/document` answers a column map of the vdocs table (the web
- * spreads it into the form), so the table's columns come first; a few common aliases follow
- * (docs/api/ocr-findings.md).
- */
-const RESPONSE_KEYS: Record<AutofillDocType, Partial<Record<AutofillField, readonly string[]>>> = {
-  dl: { dlNumber: ['dl_number'], issuedOn: ['issued_on'], validUpto: ['valid_upto'] },
-  rc: {
-    registrationNumber: ['registration_number', 'rc_number', 'vehicle_number'],
-    regDate: ['reg_date', 'registration_date'],
-    validUpto: ['valid_upto', 'fitness_upto'],
-    makeModel: ['maker_model', 'make_model'],
-    fuelType: ['fuel_type', 'fuel'],
-    chassisNumber: ['chassis_number'],
-    engineNumber: ['engine_number'],
-    colour: ['colour', 'color'],
-  },
-  insurance: { policyNo: ['policy_no', 'policy_number'], insurer: ['insurer'], validUpto: ['end_date', 'valid_upto'] },
-  pollution: { certificateNo: ['certificate_no'], validUpto: ['validity_expiry_date', 'valid_upto'] },
-  fastag: { fastagId: ['fastag_id'] },
-};
-
 const DATE_FIELDS = new Set<AutofillField>(['issuedOn', 'validUpto', 'regDate']);
 /** Upper-case, as the manual forms type them. */
 const UPPER_FIELDS = new Set<AutofillField>(
@@ -102,42 +79,40 @@ export function normalizeAutofillValue(field: AutofillField, value: unknown): st
   return UPPER_FIELDS.has(field) ? v.toUpperCase() : v;
 }
 
-/** The OCR response → the form's fields (only the non-empty ones). */
-export function fromOcrResponse(docType: AutofillDocType, raw: Record<string, unknown>): AutofillValues {
-  const out: AutofillValues = {};
-  for (const { key } of AUTOFILL_FIELDS[docType]) {
-    for (const k of RESPONSE_KEYS[docType][key] ?? []) {
-      const v = normalizeAutofillValue(key, raw[k]);
-      if (v) {
-        out[key] = v;
-        break;
-      }
-    }
-  }
-  // RC: make + model as separate names (the web's /ocr/rc shape).
-  if (docType === 'rc' && !out.makeModel) {
-    const mm = [raw.make, raw.model].filter(x => typeof x === 'string' && x.trim()).join(' ').trim();
-    if (mm) {
-      out.makeModel = mm;
-    }
-  }
-  return out;
-}
+/** What a read gives the review form. */
+export type AutofillMerge = {
+  values: AutofillValues;
+  /** Filled from the document (the field was empty): "Auto-filled – please check". */
+  filled: AutofillField[];
+  /**
+   * Read values that differ from what the user already typed: never applied on their own; the review
+   * form offers "Use scanned value" for each.
+   */
+  scanned: AutofillValues;
+};
 
 /**
- * The web's merge rule: a read value replaces the form's value only when it is non-empty. Returns the
- * merged values and which fields were filled from the document ("Auto-filled – please check").
+ * A read value fills a field only when the field is empty. A field the user already typed keeps their
+ * value; a different read value is kept aside (`scanned`) until they tap "Use scanned value".
  */
-export function mergeAutofill(form: AutofillValues, extracted: AutofillValues): { values: AutofillValues; filled: AutofillField[] } {
+export function mergeAutofill(form: AutofillValues, extracted: AutofillValues): AutofillMerge {
   const values: AutofillValues = { ...form };
   const filled: AutofillField[] = [];
+  const scanned: AutofillValues = {};
   for (const [k, v] of Object.entries(extracted) as [AutofillField, string | undefined][]) {
-    if (v && v.trim()) {
-      values[k] = v;
+    const read = v?.trim();
+    if (!read) {
+      continue;
+    }
+    const typed = form[k]?.trim();
+    if (!typed) {
+      values[k] = read;
       filled.push(k);
+    } else if (typed !== read) {
+      scanned[k] = read;
     }
   }
-  return { values, filled };
+  return { values, filled, scanned };
 }
 
 /* ----------------------------- vehicle documents ↔ the card's details ----------------------------- */

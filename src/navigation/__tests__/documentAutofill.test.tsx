@@ -3,6 +3,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { launchImageLibrary } from 'react-native-image-picker';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { __setFeatureFlagsForTests } from '@/config/features';
+import { __setOcrVerifiedForTests } from '@/services/ocr';
 import { strings } from '@/constants/strings';
 import { logger } from '@/utils/logger';
 import { makeSession, ocrFixtures, resetMyVehicles, setOnboardingBackend, TEST_OTP, vehicleRow } from '../../../test/msw/fixtures';
@@ -20,6 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   __setFeatureFlagsForTests();
+  __setOcrVerifiedForTests();
   resetAppState();
 });
 
@@ -76,12 +78,19 @@ async function pickFile(key: string, uri = 'file:///tmp/policy.jpg') {
 }
 
 describe('autofill on the document cards', () => {
-  it('success: "Reading your document…" → review form pre-filled + "Auto-filled – please check" → Confirm → saved', async () => {
+  it('a confirmed type: "Reading your document..." (Save disabled) → review pre-filled + "Auto-filled" → Confirm → saved', async () => {
     __setFeatureFlagsForTests({ OCR_ENABLED: true });
+    __setOcrVerifiedForTests({ insurance: true });
     const ocr = ocrRepliesHeld(urls.ocrDocument, ocrFixtures.insurance);
     await openUploadDocuments();
+    // Another card ready to save, so only the read keeps Save disabled.
+    await fireEvent.press(screen.getByTestId('document-fastag-manual'));
+    await fireEvent.changeText(await screen.findByTestId('document-fastag-details-fastagId'), 'ft-1');
+    await fireEvent.press(screen.getByTestId('document-fastag-details-save'));
+    await screen.findByTestId('document-fastag-added');
     await pickFile('insurance');
-    expect(await screen.findByTestId('document-insurance-reading')).toHaveTextContent(a.reading);
+    expect(await screen.findByTestId('document-insurance-reading')).toHaveTextContent('Reading your document...');
+    expect(screen.getByTestId('upload-documents-save').props.accessibilityState).toMatchObject({ disabled: true });
     await ocr.release();
     await screen.findByTestId('document-insurance-autofill');
     expect(screen.getByTestId('document-insurance-autofill-policyNo').props.value).toBe('OG-27-1901-1800-00012345');
@@ -107,8 +116,9 @@ describe('autofill on the document cards', () => {
     });
   });
 
-  it('partial: only what was read is marked; what the user typed before stays', async () => {
+  it('typed values are never overwritten: "Use scanned value" applies a read value; empty fields are filled', async () => {
     __setFeatureFlagsForTests({ OCR_ENABLED: true });
+    __setOcrVerifiedForTests({ insurance: true });
     ocrReplies(urls.ocrDocument, { data: { policy_no: 'P-9', insurer: '', end_date: null } });
     await openUploadDocuments();
     await fireEvent.press(screen.getByTestId('document-insurance-manual'));
@@ -122,20 +132,41 @@ describe('autofill on the document cards', () => {
     await screen.findByTestId('document-insurance-added');
     await pickFile('insurance');
     await screen.findByTestId('document-insurance-autofill');
-    expect(screen.getByTestId('document-insurance-autofill-policyNo').props.value).toBe('P-9');
+    // Typed "OLD-1" stays; the read "P-9" is only offered.
+    expect(screen.getByTestId('document-insurance-autofill-policyNo').props.value).toBe('OLD-1');
+    expect(screen.getByTestId('document-insurance-autofill-policyNo-scanned')).toHaveTextContent(`${a.scannedValue('P-9')}${a.useScanned}`);
+    expect(screen.queryByTestId('document-insurance-autofill-policyNo-auto')).toBeNull();
     expect(screen.getByTestId('document-insurance-autofill-insurer').props.value).toBe('HDFC Ergo');
-    expect(screen.getByTestId('document-insurance-autofill-policyNo-auto')).toBeTruthy();
-    expect(screen.queryByTestId('document-insurance-autofill-insurer-auto')).toBeNull();
+    expect(screen.queryByTestId('document-insurance-autofill-insurer-scanned')).toBeNull();
     expect(screen.queryByTestId('document-insurance-autofill-validUpto-auto')).toBeNull();
+    await fireEvent.press(screen.getByTestId('document-insurance-autofill-policyNo-use-scanned'));
+    expect(screen.getByTestId('document-insurance-autofill-policyNo').props.value).toBe('P-9');
+    expect(screen.getByTestId('document-insurance-autofill-policyNo-auto')).toBeTruthy();
+    expect(screen.queryByTestId('document-insurance-autofill-policyNo-scanned')).toBeNull();
   });
 
-  it('failure: the toast "Could not read the document. Please enter the details." + the manual form', async () => {
+  it.each(['rc', 'insurance', 'pollution', 'fastag'] as const)(
+    '%s (response shape not confirmed): no OCR call; "We couldn\'t read this document..." + the manual form',
+    async key => {
+      __setFeatureFlagsForTests({ OCR_ENABLED: true });
+      const calls = ocrReplies(urls.ocrDocument, ocrFixtures.insurance);
+      await openUploadDocuments();
+      await pickFile(key);
+      expect(await screen.findByTestId(`document-${key}-autofill-manual`)).toHaveTextContent(
+        "We couldn't read this document. Please enter the details.",
+      );
+      expect(screen.getByTestId(`document-${key}-autofill-confirm`)).toBeTruthy();
+      expect(calls()).toBe(0);
+    },
+  );
+
+  it('a confirmed type that fails: "We couldn\'t read this document. Please enter the details." + the manual form', async () => {
     __setFeatureFlagsForTests({ OCR_ENABLED: true });
+    __setOcrVerifiedForTests({ fastag: true });
     ocrReplies(urls.ocrDocument, ocrFixtures.couldNotRead, 400);
     await openUploadDocuments();
     await pickFile('fastag');
-    expect(await screen.findByText(a.couldNotRead)).toBeTruthy();
-    await screen.findByTestId('document-fastag-autofill');
+    expect(await screen.findByTestId('document-fastag-autofill-manual')).toHaveTextContent(a.couldNotRead);
     expect(screen.getByTestId('document-fastag-autofill-fastagId').props.value).toBe('');
     expect(screen.queryByTestId('document-fastag-autofill-fastagId-auto')).toBeNull();
     await fireEvent.changeText(screen.getByTestId('document-fastag-autofill-fastagId'), 'ft9');
@@ -143,8 +174,9 @@ describe('autofill on the document cards', () => {
     await screen.findByTestId('document-fastag-added');
   });
 
-  it('leaving the screen while reading: the read is dropped, no "Could not read" toast afterwards', async () => {
+  it('leaving the screen while reading: the read is dropped, no "couldn\'t read" message afterwards', async () => {
     __setFeatureFlagsForTests({ OCR_ENABLED: true });
+    __setOcrVerifiedForTests({ insurance: true });
     const ocr = ocrRepliesHeld(urls.ocrDocument, ocrFixtures.couldNotRead, 400);
     const info = jest.spyOn(logger, 'info');
     await openUploadDocuments();
@@ -152,7 +184,7 @@ describe('autofill on the document cards', () => {
     await screen.findByTestId('document-insurance-reading');
     await fireEvent.press(screen.getByTestId('light-screen-back'));
     await screen.findByTestId('my-documents');
-    // Unmount aborts the request: read() returns "failed" and the hook stops before any toast / state update.
+    // Unmount aborts the request: read() returns "failed" and the hook stops before any state update.
     await waitFor(() => expect(info).toHaveBeenCalledWith('ocr failed', { docType: 'insurance', reason: 'error' }));
     await ocr.release();
     expect(screen.queryByText(a.couldNotRead)).toBeNull();
@@ -210,12 +242,12 @@ describe('autofill on the driving licence (2/3)', () => {
     });
   });
 
-  it('a network failure → the toast + the manual form (no retry)', async () => {
+  it('a network failure → "We couldn\'t read this document..." + the manual form (no retry)', async () => {
     __setFeatureFlagsForTests({ OCR_ENABLED: true });
     server.use(http.post(urls.ocrDrivingLicense, () => HttpResponse.error()));
     await onStep2();
     await pickLicence();
-    expect(await screen.findByText(a.couldNotRead)).toBeTruthy();
+    expect(await screen.findByTestId('dl-autofill-manual')).toHaveTextContent(a.couldNotRead);
     expect(screen.getByTestId('dl-autofill-dlNumber').props.value).toBe('');
   });
 

@@ -1,32 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ocrService } from '@/api/services/ocr.service';
 import type { LocalFile } from '@/api/services/storage.service';
-import { useToast } from '@/components/Toast';
-import { strings } from '@/constants/strings';
 import { mergeAutofill, type AutofillDocType, type AutofillField, type AutofillValues } from '@/utils/documentAutofill';
 
 export type AutofillState =
   | { phase: 'idle' }
-  /** "Reading your document…" (spinner on the card). */
+  /** "Reading your document..." (spinner on the card; Save disabled). */
   | { phase: 'reading' }
-  /** The review form: pre-filled values; `filled` were read from the document ("Auto-filled – please check"). */
-  | { phase: 'review'; values: AutofillValues; filled: AutofillField[] };
+  /**
+   * The review form, every field editable. `filled`: read into an empty field ("Auto-filled – please
+   * check"). `scanned`: read values that differ from what the user typed ("Use scanned value").
+   * `manual`: nothing could be read (or the type isn't confirmed): "We couldn't read this document.
+   * Please enter the details." with the values as they were.
+   */
+  | { phase: 'review'; values: AutofillValues; filled: AutofillField[]; scanned: AutofillValues; manual: boolean };
 
 /**
  * Autofill from an uploaded document: after a file is picked → reading → a review form pre-filled with
  * what was read (each field editable) → Confirm hands the values back. The OCR flag off → nothing
  * happens (`start` resolves false) and the user fills the form as before. A timeout, an unreadable
- * document or nothing read → the toast "Could not read the document. Please enter the details." and the
- * same form with the current values (manual).
+ * document, nothing read or an unconfirmed document type → the same form in manual mode.
  */
 export function useDocumentAutofill(docType: AutofillDocType) {
-  const toast = useToast();
   const [state, setState] = useState<AutofillState>({ phase: 'idle' });
   const abort = useRef<AbortController | null>(null);
 
   useEffect(() => () => abort.current?.abort(), []);
 
-  /** Reads `file`; `current` = the form's values now (a read value replaces one only if non-empty). */
+  /** Reads `file`; `current` = the form's values now (a typed value is never replaced on its own). */
   const start = useCallback(
     async (file: LocalFile, current: AutofillValues): Promise<boolean> => {
       if (!ocrService.isAvailable(docType)) {
@@ -41,19 +42,17 @@ export function useDocumentAutofill(docType: AutofillDocType) {
         return false;
       }
       if (result.status === 'ok') {
-        const { values, filled } = mergeAutofill(current, result.fields);
-        setState({ phase: 'review', values, filled });
+        setState({ phase: 'review', ...mergeAutofill(current, result.fields), manual: false });
         return true;
       }
       if (result.status === 'unavailable') {
         setState({ phase: 'idle' });
         return false;
       }
-      toast.error(strings.autofill.couldNotRead);
-      setState({ phase: 'review', values: current, filled: [] });
+      setState({ phase: 'review', values: current, filled: [], scanned: {}, manual: true });
       return true;
     },
-    [docType, toast],
+    [docType],
   );
 
   /** Closes the review form (Confirm or dismiss); a read in progress is dropped. */
@@ -63,4 +62,11 @@ export function useDocumentAutofill(docType: AutofillDocType) {
   }, []);
 
   return { state, start, close, reading: state.phase === 'reading' };
+}
+
+/** The review sheet's props from the hook's state (closed unless reviewing). */
+export function autofillSheetProps(state: AutofillState) {
+  return state.phase === 'review'
+    ? { visible: true, values: state.values, filled: state.filled, scanned: state.scanned, manual: state.manual }
+    : { visible: false, values: {}, filled: [], scanned: {}, manual: false };
 }

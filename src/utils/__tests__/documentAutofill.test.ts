@@ -1,12 +1,12 @@
 import {
   autofillValuesFromFields,
   fieldsFromAutofillValues,
-  fromOcrResponse,
   mergeAutofill,
   normalizeAutofillValue,
   normalizeDate,
 } from '@/utils/documentAutofill';
 import { bytesToBase64, toDataUrl } from '@/utils/base64';
+import { OCR_ADAPTERS, parseOcrResponse } from '@/services/ocr';
 
 describe('normalizeDate → YYYY-MM-DD', () => {
   it.each([
@@ -36,49 +36,62 @@ describe('normalizeAutofillValue', () => {
   });
 });
 
-describe('fromOcrResponse (the web contract → the form)', () => {
-  it('DL: { dl_number, issued_on, valid_upto, vehicle_classes }', () => {
-    expect(fromOcrResponse('dl', { dl_number: ' ts01 ', issued_on: '15/01/2020', valid_upto: '2040-01-14', vehicle_classes: ['LMV'] })).toEqual({
+describe('OCR adapters (src/services/ocr): zod-validated, mapped keys only', () => {
+  it('DL (confirmed): { dl_number, issued_on, valid_upto, vehicle_classes }', () => {
+    expect(parseOcrResponse('dl', { dl_number: ' ts01 ', issued_on: '15/01/2020', valid_upto: '2040-01-14', vehicle_classes: ['LMV'] })).toEqual({
       dlNumber: 'TS01',
       issuedOn: '2020-01-15',
       validUpto: '2040-01-14',
     });
+    // The live response's empty values ("") are dropped.
+    expect(parseOcrResponse('dl', { dl_number: 'TS01', issued_on: '', valid_upto: '', vehicle_classes: [] })).toEqual({ dlNumber: 'TS01' });
   });
 
-  it('documents: the vdocs columns (insurance end_date → Valid up to); empty values dropped', () => {
-    expect(fromOcrResponse('insurance', { policy_no: 'p1', insurer: '', end_date: '2027-08-31T00:00:00' })).toEqual({
+  it('DL: not that shape (no dl_number, wrong types) → null', () => {
+    expect(parseOcrResponse('dl', { name: 'X', address: 'Y' })).toBeNull();
+    expect(parseOcrResponse('dl', { dl_number: 12, issued_on: '', valid_upto: '' })).toBeNull();
+  });
+
+  it('documents: the vdocs columns only (insurance end_date → Valid up to); empty values dropped', () => {
+    expect(parseOcrResponse('insurance', { policy_no: 'p1', insurer: '', end_date: '2027-08-31T00:00:00' })).toEqual({
       policyNo: 'P1',
       validUpto: '2027-08-31',
     });
-    expect(fromOcrResponse('pollution', { certificate_no: 'puc1', validity_expiry_date: '2026-12-10' })).toEqual({
+    expect(parseOcrResponse('pollution', { certificate_no: 'puc1', validity_expiry_date: '2026-12-10' })).toEqual({
       certificateNo: 'PUC1',
       validUpto: '2026-12-10',
     });
-    expect(fromOcrResponse('fastag', { fastag_id: '34161FA8' })).toEqual({ fastagId: '34161FA8' });
+    expect(parseOcrResponse('fastag', { fastag_id: '34161FA8' })).toEqual({ fastagId: '34161FA8' });
   });
 
-  it('RC: columns + aliases; make + model joined', () => {
+  it('RC: no guessed aliases (rc_number, color, make + model are ignored)', () => {
     expect(
-      fromOcrResponse('rc', { rc_number: 'ts09ev2345', reg_date: '2023-03-20', color: 'Black', make: 'MG', model: 'ZS EV', fuel_type: 'Electric' }),
-    ).toEqual({ registrationNumber: 'TS09EV2345', regDate: '2023-03-20', colour: 'Black', makeModel: 'MG ZS EV', fuelType: 'Electric' });
+      parseOcrResponse('rc', { rc_number: 'ts09ev2345', reg_date: '2023-03-20', color: 'Black', make: 'MG', model: 'ZS EV', fuel_type: 'Electric' }),
+    ).toEqual({ regDate: '2023-03-20', fuelType: 'Electric' });
   });
 
-  it('unknown keys are ignored', () => {
-    expect(fromOcrResponse('dl', { name: 'X', address: 'Y' })).toEqual({});
+  it('every adapter maps response keys to fields its review form shows', () => {
+    for (const adapter of Object.values(OCR_ADAPTERS)) {
+      expect(Object.keys(adapter.fields).length).toBeGreaterThan(0);
+    }
   });
 });
 
-describe('mergeAutofill: a read value replaces a form value only if non-empty', () => {
-  it('keeps what the user had when the document has nothing for it', () => {
-    const { values, filled } = mergeAutofill(
+describe('mergeAutofill: a read value never replaces what the user typed', () => {
+  it('fills empty fields; a typed field keeps its value and the different read value is set aside', () => {
+    const r = mergeAutofill(
       { dlNumber: 'TS01', issuedOn: '2020-01-15', validUpto: '' },
       { dlNumber: 'TS0120110012345', issuedOn: '', validUpto: '2040-01-14' },
     );
-    expect(values).toEqual({ dlNumber: 'TS0120110012345', issuedOn: '2020-01-15', validUpto: '2040-01-14' });
-    expect(filled).toEqual(['dlNumber', 'validUpto']);
+    expect(r.values).toEqual({ dlNumber: 'TS01', issuedOn: '2020-01-15', validUpto: '2040-01-14' });
+    expect(r.filled).toEqual(['validUpto']);
+    expect(r.scanned).toEqual({ dlNumber: 'TS0120110012345' });
+  });
+  it('the same value as typed: nothing to offer', () => {
+    expect(mergeAutofill({ policyNo: 'A' }, { policyNo: 'A' })).toEqual({ values: { policyNo: 'A' }, filled: [], scanned: {} });
   });
   it('nothing read → nothing changes', () => {
-    expect(mergeAutofill({ policyNo: 'A' }, {})).toEqual({ values: { policyNo: 'A' }, filled: [] });
+    expect(mergeAutofill({ policyNo: 'A' }, {})).toEqual({ values: { policyNo: 'A' }, filled: [], scanned: {} });
   });
 });
 

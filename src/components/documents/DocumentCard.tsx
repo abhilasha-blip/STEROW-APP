@@ -1,4 +1,4 @@
-import React, { memo, useRef, useState } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { SvgProps } from 'react-native-svg';
 import CheckCircle from '@/assets/icons/check-circle.svg';
@@ -22,7 +22,7 @@ import {
   type DocumentEntry,
   type DocumentFieldValues,
 } from '@/screens/onboarding/schemas/documents.schema';
-import { useDocumentAutofill } from '@/hooks/useDocumentAutofill';
+import { autofillSheetProps, useDocumentAutofill } from '@/hooks/useDocumentAutofill';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { autofillValuesFromFields, fieldsFromAutofillValues } from '@/utils/documentAutofill';
 import { getDocumentStatus } from '@/utils/documentStatus';
@@ -56,6 +56,8 @@ export type DocumentCardProps = {
    * read-only (details, status, View); Pollution stays uploadable and only shows its status.
    */
   saved?: MyDocument;
+  /** The uploaded file is being read (OCR): the screen disables Save meanwhile. */
+  onReadingChange?: (reading: boolean) => void;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 };
@@ -76,6 +78,7 @@ function DocumentCard({
   vehicleNumber,
   onManual,
   saved,
+  onReadingChange,
   testID = `document-${documentKey}`,
   style,
 }: DocumentCardProps) {
@@ -91,6 +94,13 @@ function DocumentCard({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [error, setError] = useState<string | undefined>();
   const autofill = useDocumentAutofill(documentKey);
+  const reading = autofill.reading;
+  useEffect(() => {
+    if (reading) {
+      onReadingChange?.(true);
+      return () => onReadingChange?.(false);
+    }
+  }, [reading, onReadingChange]);
   // The latest entry for the review sheet's Confirm (the file was attached after the read started).
   const latest = useRef(entry);
   latest.current = entry;
@@ -244,10 +254,8 @@ function DocumentCard({
       />
       <AutofillReviewSheet
         testID={`${testID}-autofill`}
-        visible={autofill.state.phase === 'review'}
+        {...autofillSheetProps(autofill.state)}
         docType={documentKey}
-        values={autofill.state.phase === 'review' ? autofill.state.values : {}}
-        filled={autofill.state.phase === 'review' ? autofill.state.filled : []}
         onClose={autofill.close}
         onConfirm={values => {
           const current = latest.current;

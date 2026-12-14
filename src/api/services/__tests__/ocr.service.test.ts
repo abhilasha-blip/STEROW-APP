@@ -3,6 +3,7 @@ import { __resetAppClientForTests } from '@/api/appClient';
 import { ocrService } from '@/api/services/ocr.service';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { __setFeatureFlagsForTests } from '@/config/features';
+import { __setOcrVerifiedForTests } from '@/services/ocr';
 import { makeSession, ocrFixtures } from '../../../../test/msw/fixtures';
 import { requestLog, server } from '../../../../test/msw/server';
 import { urls } from '../../../../test/msw/urls';
@@ -26,7 +27,10 @@ beforeEach(async () => {
   requestLog.length = 0;
   __setFeatureFlagsForTests({ OCR_ENABLED: true });
 });
-afterEach(() => __setFeatureFlagsForTests());
+afterEach(() => {
+  __setFeatureFlagsForTests();
+  __setOcrVerifiedForTests();
+});
 
 describe('ocrService.read', () => {
   it('flag off (default): "unavailable", nothing is sent', async () => {
@@ -48,7 +52,22 @@ describe('ocrService.read', () => {
     expect(call.headers.get('authorization')).toMatch(/^Bearer /);
   });
 
-  it('documents: POST /ocr/document { table, image }; RC fields from the table columns', async () => {
+  it.each(['rc', 'insurance', 'pollution', 'fastag'] as const)(
+    '%s: shape not confirmed → failed (unverified), nothing is sent',
+    async docType => {
+      reply(urls.ocrDocument, ocrFixtures.insurance);
+      await expect(ocrService.read(docType, JPG)).resolves.toEqual({ status: 'failed', reason: 'unverified' });
+      expect(requestLog.filter(r => r.url.includes('/ocr/'))).toEqual([]);
+    },
+  );
+
+  it('DL: a response that is not the confirmed shape → failed (unreadable)', async () => {
+    reply(urls.ocrDrivingLicense, { data: { licence_no: 'TS01', expiry: '2040-01-14' } });
+    await expect(ocrService.read('dl', JPG)).resolves.toEqual({ status: 'failed', reason: 'unreadable' });
+  });
+
+  it('documents once confirmed: POST /ocr/document { table, image }; RC fields from the table columns only', async () => {
+    __setOcrVerifiedForTests({ rc: true });
     reply(urls.ocrDocument, ocrFixtures.rc);
     const r = await ocrService.read('rc', { ...JPG, mimeType: 'image/png' });
     expect(r).toEqual({
@@ -57,7 +76,6 @@ describe('ocrService.read', () => {
         registrationNumber: 'TS09 EV 2345',
         regDate: '2023-03-20',
         validUpto: '2038-03-20',
-        makeModel: 'MG ZS EV',
         fuelType: 'electric',
         chassisNumber: 'MZ1AB2CD3EF456789',
         engineNumber: 'EN12345',
@@ -77,7 +95,8 @@ describe('ocrService.read', () => {
 
   it.each([
     ['"could not read" error', ocrFixtures.couldNotRead, 400, 'unreadable'],
-    ['nothing read', ocrFixtures.empty, 200, 'empty'],
+    ['nothing read (the confirmed shape, all empty)', ocrFixtures.dlEmpty, 200, 'empty'],
+    ['an empty object (not the licence shape)', ocrFixtures.empty, 200, 'unreadable'],
     ['low confidence', ocrFixtures.lowConfidence, 200, 'lowConfidence'],
     ['server error', { error: { code: 'internal', message: 'boom' } }, 500, 'error'],
   ] as const)('failure: %s → failed (%s)', async (_label, body, status, reason) => {
@@ -86,6 +105,7 @@ describe('ocrService.read', () => {
   });
 
   it('timeout → failed (timeout), never thrown', async () => {
+    __setOcrVerifiedForTests({ insurance: true });
     server.use(
       http.post(urls.ocrDocument, async () => {
         await delay(200);

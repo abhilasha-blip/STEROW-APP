@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import CheckCircle from '@/assets/icons/check-circle.svg';
 import AppText from '@/components/AppText';
 import BottomSheet from '@/components/BottomSheet';
@@ -17,6 +17,7 @@ import {
 } from '@/utils/documentAutofill';
 
 const a = strings.autofill;
+const EMPTY: AutofillValues = {};
 
 export type AutofillReviewSheetProps = {
   visible: boolean;
@@ -25,6 +26,10 @@ export type AutofillReviewSheetProps = {
   values: AutofillValues;
   /** Fields read from the document: marked "Auto-filled – please check". */
   filled: readonly AutofillField[];
+  /** Read values that differ from what the user typed: shown with "Use scanned value" (not applied). */
+  scanned?: AutofillValues;
+  /** Nothing could be read: "We couldn't read this document. Please enter the details." */
+  manual?: boolean;
   onConfirm: (values: AutofillValues) => void;
   onClose: () => void;
   testID?: string;
@@ -39,7 +44,9 @@ export default function AutofillReviewSheet({
   visible,
   docType,
   values: initial,
-  filled,
+  filled: initialFilled,
+  scanned: initialScanned = EMPTY,
+  manual = false,
   onConfirm,
   onClose,
   testID = `autofill-${docType}`,
@@ -47,23 +54,43 @@ export default function AutofillReviewSheet({
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [values, setValues] = useState<AutofillValues>(initial);
+  const [filled, setFilled] = useState<readonly AutofillField[]>(initialFilled);
+  const [scanned, setScanned] = useState<AutofillValues>(initialScanned);
   useEffect(() => {
     if (visible) {
       setValues(initial);
+      setFilled(initialFilled);
+      setScanned(initialScanned);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- reset each time the sheet opens
   }, [visible]);
 
   const set = (k: AutofillField, v: string) => setValues(prev => ({ ...prev, [k]: v }));
+  /** "Use scanned value": the read value replaces what was typed (still editable). */
+  const applyScanned = (k: AutofillField) => {
+    const v = scanned[k];
+    if (v === undefined) {
+      return;
+    }
+    set(k, v);
+    setFilled(prev => (prev.includes(k) ? prev : [...prev, k]));
+    setScanned(({ [k]: _, ...rest }) => rest);
+  };
 
   return (
     <BottomSheet testID={testID} visible={visible} onClose={onClose} title={a.title} scrollableContent>
       <View style={styles.body}>
-        <AppText variant="hint" color="text.onLightMuted">
-          {a.subtitle}
+        <AppText
+          testID={manual ? `${testID}-manual` : undefined}
+          variant="hint"
+          color={manual ? 'status.errorOnLight' : 'text.onLightMuted'}
+          accessibilityLiveRegion={manual ? 'polite' : undefined}
+        >
+          {manual ? a.couldNotRead : a.subtitle}
         </AppText>
         {AUTOFILL_FIELDS[docType].map(({ key, kind, upper }) => {
           const auto = filled.includes(key);
+          const read = scanned[key];
           return (
             <View key={key} style={styles.field}>
               {kind === 'date' ? (
@@ -85,6 +112,24 @@ export default function AutofillReviewSheet({
                   maxLength={DOCUMENT_NUMBER_MAX_LENGTH}
                   returnKeyType="done"
                 />
+              )}
+              {read !== undefined && (
+                <View testID={`${testID}-${key}-scanned`} style={styles.scannedRow}>
+                  <AppText variant="tiny" color="text.onLightMuted" numberOfLines={1} style={styles.scannedText}>
+                    {a.scannedValue(read)}
+                  </AppText>
+                  <Pressable
+                    testID={`${testID}-${key}-use-scanned`}
+                    onPress={() => applyScanned(key)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${a.fields[key]}: ${a.useScanned}`}
+                    style={styles.useScanned}
+                  >
+                    <AppText variant="tinyStrong" color="text.link">
+                      {a.useScanned}
+                    </AppText>
+                  </Pressable>
+                </View>
               )}
               {auto && (
                 <View testID={`${testID}-${key}-auto`} style={styles.autoChip} accessibilityLabel={`${a.fields[key]}: ${a.autoFilled}`}>
@@ -129,4 +174,7 @@ const makeStyles = ({ colors, radius, spacing }: Theme) =>
       backgroundColor: colors.documents.autofillHintBackground,
     },
     confirm: { marginTop: 28 },
+    scannedRow: { flexDirection: 'row', alignItems: 'center', marginTop: 4, marginLeft: 12, gap: 8 },
+    scannedText: { flexShrink: 1 },
+    useScanned: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 4 },
   });

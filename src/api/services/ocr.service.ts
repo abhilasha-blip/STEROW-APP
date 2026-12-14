@@ -1,23 +1,22 @@
 import { z } from 'zod';
 import { isFeatureEnabled } from '@/config/features';
 import { toDataUrl } from '@/utils/base64';
-import { fromOcrResponse, type AutofillDocType, type AutofillValues } from '@/utils/documentAutofill';
+import { isOcrShapeVerified, OCR_ADAPTERS, parseOcrResponse } from '@/services/ocr';
+import type { AutofillDocType, AutofillValues } from '@/utils/documentAutofill';
 import { logger } from '@/utils/logger';
 import { appPost } from '../appClient';
-import { ENDPOINTS } from '../endpoints';
 import { normalizeError } from '../errors';
 import { readLocalFile } from '../files';
 import type { LocalFile } from './storage.service';
-import { DOCUMENT_TABLES } from './vehicleDocuments.service';
 
 /**
  * Document OCR: the ONLY place that calls the backend's OCR. Behind the OCR_ENABLED flag (default off):
- * off → `unavailable` and the user types the details, as before. Contract (docs/api/ocr-findings.md):
- * - licence: `POST APP/ocr/driving-license { image }` → `{ dl_number, issued_on, valid_upto, vehicle_classes }`
- * - RC / insurance / PUC / FASTag: `POST APP/ocr/document { table, image }` → that vdocs table's columns
- * where `image` is a data URL ("data:image/jpeg;base64,…"), as the web's FileReader.readAsDataURL.
+ * off → `unavailable` and the user types the details, as before. Each document type has an adapter
+ * (src/services/ocr: path, body, zod schema, field map; docs/api/ocr-findings.md). A type whose response
+ * shape isn't confirmed by a live call is never sent: `failed (unverified)` → the manual form.
+ * `image` is a data URL ("data:image/jpeg;base64,…"), as the web's FileReader.readAsDataURL.
  */
-export type OcrFailure = 'timeout' | 'unreadable' | 'lowConfidence' | 'empty' | 'error';
+export type OcrFailure = 'timeout' | 'unreadable' | 'lowConfidence' | 'empty' | 'error' | 'unverified';
 
 export type OcrReadResult =
   | { status: 'ok'; fields: AutofillValues }
@@ -29,9 +28,7 @@ export const OCR_TIMEOUT_MS = 30_000;
 /** A response carrying an overall `confidence` (0–1) below this is treated as unreadable. */
 export const OCR_MIN_CONFIDENCE = 0.5;
 
-const { OCR } = ENDPOINTS.APP;
-
-/** Any JSON object (unknown keys are ignored; values are validated field by field). */
+/** Any JSON object (for the optional overall `confidence`); the adapter's schema validates the fields. */
 const Response = z.record(z.string(), z.unknown());
 
 const UNREADABLE = /could not read|couldn't read|unable to read|not readable|unreadable|no text|not a (driving )?licen[cs]e|invalid image/i;
@@ -55,13 +52,16 @@ async function read(
   if (!isFeatureEnabled('OCR_ENABLED')) {
     return { status: 'unavailable' };
   }
+  if (!isOcrShapeVerified(docType)) {
+    return { status: 'failed', reason: 'unverified' };
+  }
+  const adapter = OCR_ADAPTERS[docType];
   try {
     const image = toDataUrl(file.mimeType, await readLocalFile(file.uri));
-    const raw = await appPost(
-      docType === 'dl' ? OCR.DRIVING_LICENSE : OCR.DOCUMENT,
-      docType === 'dl' ? { image } : { table: DOCUMENT_TABLES[docType], image },
-      { signal: options.signal, timeoutMs: options.timeoutMs ?? OCR_TIMEOUT_MS },
-    );
+    const raw = await appPost(adapter.path, adapter.body(image), {
+      signal: options.signal,
+      timeoutMs: options.timeoutMs ?? OCR_TIMEOUT_MS,
+    });
     const parsed = Response.safeParse(raw);
     if (!parsed.success) {
       return { status: 'failed', reason: 'unreadable' };
@@ -70,7 +70,10 @@ async function read(
     if (typeof confidence === 'number' && confidence < OCR_MIN_CONFIDENCE) {
       return { status: 'failed', reason: 'lowConfidence' };
     }
-    const fields = fromOcrResponse(docType, parsed.data);
+    const fields = parseOcrResponse(docType, parsed.data);
+    if (!fields) {
+      return { status: 'failed', reason: 'unreadable' };
+    }
     if (!Object.keys(fields).length) {
       return { status: 'failed', reason: 'empty' };
     }

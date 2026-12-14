@@ -71,26 +71,30 @@ count ? toast.success(`Filled ${count} field${count > 1 ? 's' : ''} from the doc
 
 **RC from the vehicle form** (`/ocr/rc`, `index-*.js`): `{ vehicle_number, rc_number, make, model,
 variant, fuel_type, color, chassis_number, registration_year, registration_month }`; the web matches
-make / model / variant **names** to the master ids. The app's RC card uses `/ocr/document` (the RC
-table's columns, incl. `valid_upto` and `engine_number`, which `/ocr/rc` lacks) and also accepts
-`make` + `model` / `color` / `rc_number` as aliases if they come back.
+make / model / variant **names** to the master ids. The app's RC card would use `/ocr/document` (the RC
+table's columns, incl. `valid_upto` and `engine_number`, which `/ocr/rc` lacks), with no aliases.
 
 ## 4. What the app does with it
 
-- `ocrService.read(docType, file)` → `ok { fields } | unavailable | failed { reason }`;
-  `docType` = `dl | rc | insurance | pollution | fastag`.
+- One adapter per document type in `src/services/ocr/` (path, request body, zod schema, field map).
+  Only response keys seen in a real response, or the vdocs table's own columns, are mapped: **no
+  aliases** (`rc_number`, `color`, `make` + `model`, `maker_model` were removed).
+- `src/services/ocr/verified.ts`: which types are confirmed by a live response. Today **only `dl`**.
+  RC / Insurance / Pollution / FASTag are never sent: the user gets the manual form and *"We couldn't
+  read this document. Please enter the details."* Flip one line per type once its live call confirms
+  the adapter.
+- `ocrService.read(docType, file)` → `ok { fields } | unavailable | failed { reason }`
+  (`reason` includes `unverified`); `docType` = `dl | rc | insurance | pollution | fastag`.
 - **Flag `OCR_ENABLED` (`src/config/features.ts`, default `false`)**: off → `unavailable`, no request;
   the user fills the form as today.
-- Merge rule (as the web): a read value replaces a form value **only if non-empty**; dates normalised
-  to `YYYY-MM-DD` (also accepts `DD/MM/YYYY`, `DD-MM-YYYY`, timestamps); DL / registration / policy /
-  certificate / FASTag / chassis / engine numbers upper-case and trimmed (`src/utils/documentAutofill.ts`).
-- Failures → the manual form + the toast *"Could not read the document. Please enter the details."*:
-  a timeout (30 s), a 4xx / "could not read" error, an empty map, or `confidence` < 0.5 if the
-  response carries one (the web shows no confidence; this is defensive).
-- Review form: every field editable; the read ones marked *"Auto-filled – please check"*; Confirm puts
-  them in the card / form, saved with the rest on Next / Save.
-- Not used: `vehicle_classes` (the app doesn't collect them yet); RC make / model text is shown for
-  review but not saved (it needs the master-id matching the web does).
+- Merge rule: a read value fills a field **only if the field is empty**. A field the user already
+  typed keeps their value; a different read value is shown under it with **"Use scanned value"**.
+  Dates normalised to `YYYY-MM-DD` (also `DD/MM/YYYY`, `DD-MM-YYYY`, timestamps); numbers upper-case.
+- While reading: *"Reading your document..."* on the card / upload box, and Save is disabled
+  (Upload documents, Driving Licence).
+- Failures (timeout 30 s, 4xx / "could not read", not the adapter's shape, nothing read, `confidence`
+  < 0.5) → the same review form in manual mode with the message above.
+- Review form: every field editable; the read ones marked *"Auto-filled – please check"*.
 
 ## 5. Live probe of the public route (2026-11-26, one call, approved)
 

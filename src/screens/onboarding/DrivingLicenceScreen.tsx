@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Controller } from 'react-hook-form';
 import Driver from '@/assets/icons/dashboard/driver.svg';
@@ -17,7 +17,7 @@ import TextField from '@/components/TextField';
 import UploadBox from '@/components/UploadBox';
 import { DL_MAX_LENGTH, ONBOARDING_STEP, ONBOARDING_TOTAL_STEPS } from '@/constants/onboarding';
 import { strings } from '@/constants/strings';
-import { useDocumentAutofill } from '@/hooks/useDocumentAutofill';
+import { autofillSheetProps, useDocumentAutofill } from '@/hooks/useDocumentAutofill';
 import { getDocumentStatus } from '@/utils/documentStatus';
 import { normalizeDlNumber } from '@/utils/validation';
 import { showDlOr, type DrivingLicenceFormValues } from './schemas/drivingLicence.schema';
@@ -119,11 +119,29 @@ export default function DrivingLicenceScreen({
   );
 }
 
-export function DrivingLicenceFields({ dl, showOr, first = true }: { dl: DrivingLicenceForm; showOr: boolean; first?: boolean }) {
+export function DrivingLicenceFields({
+  dl,
+  showOr,
+  first = true,
+  onReadingChange,
+}: {
+  dl: DrivingLicenceForm;
+  showOr: boolean;
+  first?: boolean;
+  /** The licence photo is being read (OCR): the screen disables Save meanwhile. */
+  onReadingChange?: (reading: boolean) => void;
+}) {
   const reveal = useRevealOnFocus();
   const [sourceSheet, setSourceSheet] = useState(false);
   const { control, errors } = dl;
   const autofill = useDocumentAutofill('dl');
+  const reading = autofill.reading;
+  useEffect(() => {
+    if (reading) {
+      onReadingChange?.(true);
+      return () => onReadingChange?.(false);
+    }
+  }, [reading, onReadingChange]);
 
   return (
     <>
@@ -225,10 +243,8 @@ export function DrivingLicenceFields({ dl, showOr, first = true }: { dl: Driving
       />
       <AutofillReviewSheet
         testID="dl-autofill"
-        visible={autofill.state.phase === 'review'}
+        {...autofillSheetProps(autofill.state)}
         docType="dl"
-        values={autofill.state.phase === 'review' ? autofill.state.values : {}}
-        filled={autofill.state.phase === 'review' ? autofill.state.filled : []}
         onClose={autofill.close}
         onConfirm={values => {
           dl.applyAutofill(values);

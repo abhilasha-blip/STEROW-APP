@@ -56,6 +56,8 @@ function DrivingLicenceEditForm({
   // A new licence replaces the expired one: the form starts empty.
   const save = useSaveDrivingLicenceStep(uid ?? '', undefined);
   const [blocked, setBlocked] = useState<string | undefined>();
+  // The licence photo being read (OCR): Save waits for the review form.
+  const [reading, setReading] = useState(false);
   const dl = useDrivingLicenceForm({
     onSkip: onDone,
     onNext: values =>
@@ -89,7 +91,7 @@ function DrivingLicenceEditForm({
             labelVariant="buttonStrong"
             showArrow={false}
             loading={save.isPending}
-            disabled={save.isPending}
+            disabled={save.isPending || reading}
             onPress={dl.submit}
           />
         )
@@ -106,7 +108,14 @@ function DrivingLicenceEditForm({
         />
       )}
       {doc && <SavedDocumentCard testID="dl-saved" doc={doc} title={t.drivingLicence} icon={Driver} />}
-      {!locked && <DrivingLicenceFields dl={dl} showOr={showDlOr(ocrService.isAvailable('dl'))} first={!doc} />}
+      {!locked && (
+        <DrivingLicenceFields
+          dl={dl}
+          showOr={showDlOr(ocrService.isAvailable('dl'))}
+          first={!doc}
+          onReadingChange={setReading}
+        />
+      )}
     </LightScreen>
   );
 }

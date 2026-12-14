@@ -1,4 +1,4 @@
-import React, { memo, type ReactNode } from 'react';
+import React, { memo, useMemo, useRef, type ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import type { MyDocument } from '@/api/services/myDocuments.service';
 import { DOCUMENT_KEYS, type DocumentKey } from '@/constants/onboarding';
@@ -20,6 +20,8 @@ export type DocumentsUploadListProps = {
   onManual?: Partial<Record<DocumentKey, () => void>>;
   /** The selected vehicle's saved documents (newest per type): a card stays read-only until it expires. */
   saved?: Partial<Record<DocumentKey, MyDocument>>;
+  /** Whether any card's upload is being read (OCR): Save is disabled meanwhile. */
+  onReadingChange?: (reading: boolean) => void;
   style?: StyleProp<ViewStyle>;
   testIDPrefix?: string;
 };
@@ -35,9 +37,30 @@ function DocumentsUploadList({
   header,
   onManual,
   saved,
+  onReadingChange,
   style,
   testIDPrefix = 'document',
 }: DocumentsUploadListProps) {
+  // Cards report their own reading; the list reports "any card reading".
+  const readingKeys = useRef(new Set<DocumentKey>());
+  const handlers = useMemo(
+    () =>
+      Object.fromEntries(
+        DOCUMENT_KEYS.map(key => [
+          key,
+          (reading: boolean) => {
+            const keys = readingKeys.current;
+            if (reading) {
+              keys.add(key);
+            } else {
+              keys.delete(key);
+            }
+            onReadingChange?.(keys.size > 0);
+          },
+        ]),
+      ) as Record<DocumentKey, (reading: boolean) => void>,
+    [onReadingChange],
+  );
   return (
     <View style={[styles.list, style]}>
       {header}
@@ -50,6 +73,7 @@ function DocumentsUploadList({
           vehicleNumber={vehicleNumber}
           onManual={onManual?.[key]}
           saved={saved?.[key]}
+          onReadingChange={onReadingChange && handlers[key]}
           onChange={entry => onChange(key, entry)}
         />
       ))}
