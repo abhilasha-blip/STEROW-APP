@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { strings } from '@/constants/strings';
@@ -45,7 +46,13 @@ describe('My Documents', () => {
     expect(screen.getByTestId('my-document-rc-status')).toHaveTextContent(strings.myDocuments.expired);
     expect(screen.getByTestId('my-document-drivingLicence')).toHaveTextContent(new RegExp(strings.myDocuments.names.drivingLicence));
 
-    await fireEvent.press(screen.getByTestId('my-documents-change'));
+    // "Change" + a drop-down chevron: one tappable row, at least 44pt high.
+    const change = screen.getByTestId('my-documents-change');
+    expect(within(change).getByTestId('my-documents-change-chevron')).toBeTruthy();
+    expect(change).toHaveTextContent(strings.myDocuments.change);
+    expect(StyleSheet.flatten(change.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    expect(change.props.accessibilityLabel).toBe(strings.myDocuments.changeA11y);
+    await fireEvent.press(change);
     await fireEvent.press(await screen.findByTestId('my-documents-picker-option-v-2'));
     await waitFor(() => expect(screen.getByTestId('my-documents-vehicle')).toHaveTextContent(/TS09AB1234/));
     expect(await screen.findByTestId('my-document-fastag')).toBeTruthy();

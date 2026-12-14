@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import ChevronDown from '@/assets/icons/chevron-down.svg';
 import ChevronRight from '@/assets/icons/dashboard/chevron-right.svg';
 import DocImage from '@/assets/icons/dashboard/doc-image.svg';
 import DocPdf from '@/assets/icons/dashboard/doc-pdf.svg';
@@ -70,10 +71,17 @@ export default function MyDocumentsScreen({ navigation, route }: HomeStackScreen
           {t.selectVehicle}
         </AppText>
         {(vehicles.data?.length ?? 0) > 1 && (
-          <Pressable testID="my-documents-change" onPress={() => setPicker(true)} hitSlop={8} accessibilityRole="button">
+          <Pressable
+            testID="my-documents-change"
+            onPress={() => setPicker(true)}
+            accessibilityRole="button"
+            accessibilityLabel={t.changeA11y}
+            style={({ pressed }) => [styles.change, pressed && styles.pressed]}
+          >
             <AppText variant="cardTitle" color="dashboard.count">
               {t.change}
             </AppText>
+            <ChevronDown testID="my-documents-change-chevron" width={14} height={14} color={colors.dashboard.count} />
           </Pressable>
         )}
       </View>
@@ -170,6 +178,17 @@ function DocumentRow({ doc, onPress }: { doc: MyDocument; onPress: () => void })
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
     sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
+    // "Change" + chevron: one 44pt-high tap target (padding widens it; the negative margin keeps the
+    // text aligned with the screen edge and the row height unchanged).
+    change: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      minHeight: 44,
+      minWidth: 44,
+      paddingLeft: 12,
+      marginVertical: -12,
+    },
     listTitle: { marginTop: 32, marginBottom: 16 },
     loading: { marginVertical: 24 },
     list: { gap: 12 },
