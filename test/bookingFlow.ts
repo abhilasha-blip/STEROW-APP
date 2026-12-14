@@ -27,7 +27,7 @@ export async function step1(vehicle = 'v-1', reading = '1200') {
   await screen.findByTestId('book-services');
 }
 
-/** Step 2 with a custom service (the app offers only "Raise your concern" and "Custom service"). */
+/** Step 2 with a custom service (the app offers only "Describe Your Concern" and "Select Service"). */
 export async function step2Service(id = 'svc-ac') {
   await fireEvent.press(screen.getByTestId('service-mode-custom'));
   await fireEvent.press(await screen.findByTestId(`service-${id}`));

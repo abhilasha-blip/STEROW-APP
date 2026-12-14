@@ -59,7 +59,7 @@ const need = <T,>(v: T | null | undefined, what: string): T => {
 };
 
 /**
- * 1) service_bookings. The concern is sent only for "Raise your concern" (null otherwise, as the web).
+ * 1) service_bookings. The concern is sent only for "Describe Your Concern" (null otherwise, as the web).
  * "Talk to Technician" is chosen on step 3 and sent with any request type (the web: only with a concern).
  */
 export function buildServiceBooking(v: WizardValues, centre: BookingCentre): ServiceBookingInsert {

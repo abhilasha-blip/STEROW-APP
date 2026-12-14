@@ -89,7 +89,7 @@ describe('request bodies = the web\'s, exactly', () => {
     expect(buildServiceBooking({ ...v, concernText: '' }, CENTRE)).toMatchObject({ concern_text: null, talk_to_technician: true });
   });
 
-  it('a concern typed before switching to Custom service is not sent', () => {
+  it('a concern typed before switching to Select Service is not sent', () => {
     const v: WizardValues = { ...WEB, concernText: 'left over' };
     expect(buildServiceBooking(v, CENTRE)).toMatchObject({ concern_text: null, talk_to_technician: false });
   });

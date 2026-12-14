@@ -9,15 +9,13 @@ import { useVoiceInput } from '@/hooks/useVoiceInput';
 import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { useRevealOnFocus } from './BookingLayout';
-import SectionHeading from './SectionHeading';
 
 const t = strings.bookService.service;
 
 /**
- * "Raise your concern": "Describe your concern" with "Speak" (speech to text into the box, only when
- * speech recognition is linked on the device), a 500-character textarea with its live counter and the
- * web's placeholder. Required (step 2 Next needs non-empty text); stored in `concern_text`. "Talk to
- * Technician" is no longer here: it is chosen on step 3 (ChooseCentreScreen) for any request type.
+ * "Describe Your Concern" (the request-type card above is its heading): "Speak" (speech to text into the
+ * box, only when speech recognition is linked on the device), a 500-character textarea with its live
+ * counter and the web's placeholder. Required (step 2 Next needs non-empty text); stored in `concern_text`.
  *
  * Reads and writes the wizard itself, so typing re-renders this panel (and the summary), not step 2.
  */
@@ -35,35 +33,31 @@ export default function ConcernPanel() {
 
   return (
     <View testID="concern-panel">
-      <SectionHeading
-        title={t.concernTitle}
-        subtitle={t.concernSubtitle}
-        right={
-          voice.supported ? (
-            <Pressable
-              testID="concern-speak"
-              onPress={() => {
-                if (listening) {
-                  voice.stop();
-                } else {
-                  base.current = value.trim();
-                  voice.start();
-                }
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={listening ? t.micStopA11y : t.micA11y}
-              accessibilityState={{ selected: listening }}
-              hitSlop={8}
-              style={[styles.speak, listening && styles.speakActive]}
-            >
-              <Mic width={18} height={18} color={colors.booking.link} />
-              <AppText variant="linkSmall" color="booking.link">
-                {listening ? t.listening : t.speak}
-              </AppText>
-            </Pressable>
-          ) : undefined
-        }
-      />
+      {voice.supported && (
+        <View style={styles.speakRow}>
+          <Pressable
+            testID="concern-speak"
+            onPress={() => {
+              if (listening) {
+                voice.stop();
+              } else {
+                base.current = value.trim();
+                voice.start();
+              }
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={listening ? t.micStopA11y : t.micA11y}
+            accessibilityState={{ selected: listening }}
+            hitSlop={8}
+            style={[styles.speak, listening && styles.speakActive]}
+          >
+            <Mic width={18} height={18} color={colors.booking.link} />
+            <AppText variant="linkSmall" color="booking.link">
+              {listening ? t.listening : t.speak}
+            </AppText>
+          </Pressable>
+        </View>
+      )}
 
       <View style={[styles.box, focused && styles.boxFocused]}>
         <TextInput
@@ -107,6 +101,7 @@ export default function ConcernPanel() {
 
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
+    speakRow: { flexDirection: 'row', justifyContent: 'flex-end' },
     speak: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -119,7 +114,7 @@ const makeStyles = ({ colors, radius }: Theme) =>
     },
     speakActive: { borderColor: colors.booking.cardSelectedBorder },
     box: {
-      marginTop: 12,
+      marginTop: 8,
       minHeight: 140,
       borderRadius: radius.field,
       borderWidth: 1,

@@ -1,5 +1,8 @@
 import React, { useMemo } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import type { SvgProps } from 'react-native-svg';
+import ListIcon from '@/assets/icons/book-service/list.svg';
+import Mic from '@/assets/icons/book-service/mic.svg';
 import AppText from '@/components/AppText';
 import LinkButton from '@/components/LinkButton';
 import { strings } from '@/constants/strings';
@@ -20,10 +23,13 @@ import SelectionIndicator from './components/SelectionIndicator';
 
 const t = strings.bookService.service;
 
-/** The two request types the app offers (the web's third, Packages, was removed), in the web's order. */
-const TYPES: { type: RequestType; title: string; subtitle: string }[] = [
-  { type: 'concern', title: t.concernCard, subtitle: t.concernCardSubtitle },
-  { type: 'custom', title: t.customCard, subtitle: t.customCardSubtitle },
+/**
+ * The two request types the app offers (the web's third, Packages, was removed), in the web's order.
+ * Icons: the mic on Describe Your Concern (it takes voice input), the list on Select Service.
+ */
+const TYPES: { type: RequestType; title: string; subtitle: string; icon: React.FC<SvgProps> }[] = [
+  { type: 'concern', title: t.concernCard, subtitle: t.concernCardSubtitle, icon: Mic },
+  { type: 'custom', title: t.customCard, subtitle: t.customCardSubtitle, icon: ListIcon },
 ];
 
 /** Custom services grouped by category (title-cased labels), in the catalogue's order. */
@@ -37,11 +43,11 @@ export function groupByCategory(services: readonly CatalogService[]): { label: s
 }
 
 /**
- * Step 2 – Choose Service (step2.svg look): two request types. Raise your concern (required 500-character
- * box with a live counter, Speak = speech to text into the box) → `service_bookings.concern_text`; Custom
- * service (`booking_service_catalog` grouped by category_name, multi select, discounted price + struck list
+ * Step 2 – Choose Service (step2.svg look): two request types. Describe Your Concern (required 500-character
+ * box with a live counter, Speak = speech to text into the box) → `service_bookings.concern_text`; Select
+ * Service (`booking_service_catalog` grouped by category_name, multi select, discounted price + struck list
  * price) → one `booking_packages` row each. Then the "Booking summary" (running subtotal). Next needs a
- * non-empty concern or ≥ 1 service, for the chosen type. ("Talk to Technician" is on step 3.)
+ * non-empty concern or ≥ 1 service, for the chosen type.
  */
 export default function ChooseServiceScreen({ navigation }: BookServiceStackScreenProps<'BookServices'>) {
   const { colors } = useTheme();
@@ -67,6 +73,7 @@ export default function ChooseServiceScreen({ navigation }: BookServiceStackScre
       <View style={styles.types} accessibilityRole="radiogroup" accessibilityLabel={t.modeA11y}>
         {TYPES.map(m => {
           const selected = requestType === m.type;
+          const Icon = m.icon;
           return (
             <SelectableCard
               key={m.type}
@@ -78,6 +85,9 @@ export default function ChooseServiceScreen({ navigation }: BookServiceStackScre
               style={styles.type}
             >
               <SelectionIndicator kind="radio" selected={selected} />
+              <View testID={`service-mode-${m.type}-icon`} style={styles.typeIcon}>
+                <Icon width={20} height={20} color={colors.booking.link} />
+              </View>
               <View style={styles.typeText}>
                 <AppText variant="rowTitle" color="booking.title">
                   {m.title}
@@ -136,6 +146,15 @@ const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
     types: { gap: 8, marginTop: 20 },
     type: { flexDirection: 'row', alignItems: 'center', minHeight: 64, paddingHorizontal: 16 },
+    typeIcon: {
+      width: 36,
+      height: 36,
+      marginLeft: 12,
+      borderRadius: radius.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.booking.background,
+    },
     typeText: { marginLeft: 12, flex: 1 },
     typeSubtitle: { marginTop: 2 },
     panel: { marginTop: 24, padding: 16, borderRadius: radius.md, backgroundColor: colors.booking.card },

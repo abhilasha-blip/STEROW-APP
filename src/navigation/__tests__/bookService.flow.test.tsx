@@ -89,10 +89,18 @@ describe('Step 1 – vehicle + odometer', () => {
 });
 
 describe('Step 2 – service', () => {
-  it('only two request types (no Packages); "Raise your concern" is the default; custom: discounted price + struck list price, or the price alone', async () => {
+  it('only two request types (no Packages); "Describe Your Concern" is the default; custom: discounted price + struck list price, or the price alone', async () => {
     await openBookService();
     await step1();
-    expect(screen.getAllByTestId(/^service-mode-/).map(n => n.props.testID)).toEqual(['service-mode-concern', 'service-mode-custom']);
+    expect(screen.getAllByTestId(/^service-mode-(concern|custom)$/).map(n => n.props.testID)).toEqual([
+      'service-mode-concern',
+      'service-mode-custom',
+    ]);
+    // The cards: "Describe Your Concern" with the mic, "Select Service" with the list icon.
+    expect(screen.getByTestId('service-mode-concern')).toHaveTextContent(/^Describe Your Concern/);
+    expect(screen.getByTestId('service-mode-custom')).toHaveTextContent(/^Select Service/);
+    expect(screen.getByTestId('service-mode-concern-icon')).toBeTruthy();
+    expect(screen.getByTestId('service-mode-custom-icon')).toBeTruthy();
     expect(screen.queryByTestId('service-mode-packages')).toBeNull();
     expect(screen.queryByTestId('packages-panel')).toBeNull();
     expect(screen.getByTestId('service-mode-concern').props.accessibilityState).toMatchObject({ checked: true });
@@ -118,7 +126,7 @@ describe('Step 2 – service', () => {
     expect(disabled(S)).toBe(false);
   });
 
-  it('concern: required text, 0/500 live counter, the web placeholder, no Talk to Technician here; summary shows the request type', async () => {
+  it('concern: no duplicate "Describe Your Concern" heading; required text, 0/500 live counter, the web placeholder; summary shows the request type', async () => {
     await openBookService();
     await step1();
     await fireEvent.press(screen.getByTestId('service-mode-concern'));
@@ -126,8 +134,11 @@ describe('Step 2 – service', () => {
     expect(input.props.placeholder).toBe('e.g. Brakes squeak, AC not cooling...');
     expect(input.props.maxLength).toBe(500);
     expect(screen.getByTestId('concern-counter')).toHaveTextContent('0/500');
-    // Talk to Technician lives on step 3 now.
-    expect(screen.queryByTestId('talk-to-technician')).toBeNull();
+    // The card is the only "Describe Your Concern" option: the panel has no heading of its own (the
+    // other match is the summary's "Request type" value).
+    expect(screen.getAllByText('Describe Your Concern').map(n => n.props.testID ?? 'card')).toEqual(['card', 'booking-summary-type']);
+    expect(screen.queryAllByRole('header').filter(n => /Describe Your Concern/i.test(String(n.props.children)))).toHaveLength(0);
+    expect(screen.getByTestId('concern-panel')).not.toHaveTextContent(/Describe Your Concern/i);
     // No speech recogniser in tests: no Speak button.
     expect(screen.queryByTestId('concern-speak')).toBeNull();
     expect(screen.getByTestId('booking-summary-type')).toHaveTextContent(b.service.concernCard);

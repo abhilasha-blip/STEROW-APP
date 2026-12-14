@@ -17,7 +17,7 @@ export const REQUEST_TYPE_LABEL: Record<RequestType, string> = {
 };
 
 /**
- * "Booking summary" (steps 2–4): the request type; for Custom service the selected services with their
+ * "Booking summary" (steps 2–4): the request type; for Select Service the selected services with their
  * price (discounted ?? price) and the running subtotal; for a concern its text; "Talk to Technician" when
  * chosen (step 3); then the web's estimate note. Reads the wizard itself (never the address / phone text,
  * so typing on step 4 doesn't re-render it).

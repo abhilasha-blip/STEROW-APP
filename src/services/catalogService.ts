@@ -11,7 +11,7 @@ const { RPC } = ENDPOINTS.SUPABASE;
 /**
  * Book a Service catalogues: one RPC each, `{}` body, everything filtered / sorted on the
  * device (as the web). The package catalogue (`booking_package_catalog`) isn't loaded: the app offers only
- * "Raise your concern" and "Custom service".
+ * "Describe Your Concern" and "Select Service".
  */
 export const catalogService = {
   async services(): Promise<CatalogService[]> {
