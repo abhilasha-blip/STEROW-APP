@@ -2,8 +2,8 @@ import { OTP_LENGTH } from './auth';
 
 /** All user-facing copy. */
 /**
- * The bookings screen's one name: bottom tab, its header, the drawer row, the navigator titles and the
- * dashboard tile that opens it (tiles.serviceHistory). "Book Service" is a different screen and keeps its label.
+ * The bookings screen's one name: bottom tab, its header, the drawer row, the navigator titles, the
+ * dashboard tile and no-vehicle task row that open it (tiles / tasks.serviceHistory). "Book Service" keeps its label.
  */
 const MY_BOOKINGS = 'My Bookings';
 
@@ -128,7 +128,7 @@ export const strings = {
     active: (n: string) => `${n} Active`,
     pending: (n: string) => `${n} Pending`,
     tasks: {
-      serviceHistory: 'Services',
+      serviceHistory: MY_BOOKINGS,
       serviceHistorySubtitle: 'View your vehicle services',
       documents: 'Documents',
       documentsSubtitle: 'Update your documents',

@@ -198,12 +198,13 @@ describe('Dashboard', () => {
     expect(within(await screen.findByTestId('my-bookings')).getByRole('header')).toHaveTextContent('My Bookings');
   });
 
-  it('no vehicle: the Services task row opens My Bookings', async () => {
+  it('no vehicle: the My Bookings task row opens My Bookings', async () => {
     setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 0 });
     await launch(['documents']);
     const task = await screen.findByTestId('task-service-history');
+    expect(t.tasks.serviceHistory).toBe('My Bookings');
     expect(task).toHaveTextContent(new RegExp(`${t.tasks.serviceHistory}.*${t.tasks.serviceHistorySubtitle}`));
-    expect(task.props.accessibilityLabel).toBe(`Services. ${t.tasks.serviceHistorySubtitle}`);
+    expect(task.props.accessibilityLabel).toBe(`My Bookings. ${t.tasks.serviceHistorySubtitle}`);
     expect(screen.queryByText(/Service History/i)).toBeNull();
     await fireEvent.press(task);
     expect(await screen.findByTestId('my-bookings')).toBeTruthy();
