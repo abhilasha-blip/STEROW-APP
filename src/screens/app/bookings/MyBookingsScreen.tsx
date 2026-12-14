@@ -11,9 +11,11 @@ import type { BookingsScreenProps } from '@/navigation/types';
 import type { BookingListItem } from '@/services/bookingTypes';
 import { useTheme, useThemedStyles } from '@/theme';
 import { matchesBookingSearch } from '@/utils/booking/search';
+import { statusLabel } from '@/utils/booking/status';
 import { istDateTime, longDate, to12h } from '@/utils/booking/time';
 import { makeBookingsStyles } from './bookingsStyles';
 import BookingFilterBar from './components/BookingFilterBar';
+import BookingCardTitle, { CARD_LINES } from './components/BookingCardTitle';
 import BookingStatusBadge from './components/BookingStatusBadge';
 import StatusFilterSheet from './components/StatusFilterSheet';
 
@@ -27,7 +29,7 @@ export const slotText = (b: Pick<BookingListItem, 'slotDate' | 'slotStart' | 'sl
 
 function BookingCard({ item, onOpen }: { item: BookingListItem; onOpen: () => void }) {
   const styles = useThemedStyles(makeBookingsStyles);
-  const vehicle = [item.vehicleNumber, item.vehicleLabel].filter(Boolean).join(' · ');
+  const lines = CARD_LINES.map(line => line(item)).filter(Boolean).join(', ');
   const centre = [item.centreName, item.branchName].filter(Boolean).join(' - ');
   const booked = istDateTime(item.createdAt);
   return (
@@ -35,22 +37,15 @@ function BookingCard({ item, onOpen }: { item: BookingListItem; onOpen: () => vo
       testID={`booking-${item.id}`}
       onPress={onOpen}
       accessibilityRole="button"
-      accessibilityLabel={`${item.bookingNo}, ${vehicle}, ${centre}, ${t.date} ${booked}, ${t.slot} ${slotText(item)}`}
+      accessibilityLabel={`${lines}, ${statusLabel(item.status)}, ${centre}, ${t.date} ${booked}, ${t.slot} ${slotText(item)}`}
       style={styles.card}
     >
       <View style={styles.cardHeader}>
-        <AppText variant="cardTitle" color="booking.title">
-          {item.bookingNo}
-        </AppText>
+        <BookingCardTitle item={item} />
         <BookingStatusBadge status={item.status} testID={`booking-${item.id}-status`} />
       </View>
-      {!!vehicle && (
-        <AppText variant="body" color="booking.text">
-          {vehicle}
-        </AppText>
-      )}
       {!!centre && (
-        <AppText variant="rowSubtitle" color="booking.subtitle">
+        <AppText testID={`booking-${item.id}-centre`} variant="rowSubtitle" color="booking.subtitle">
           {centre}
         </AppText>
       )}
@@ -59,7 +54,7 @@ function BookingCard({ item, onOpen }: { item: BookingListItem; onOpen: () => vo
           {`${t.date}: ${booked}`}
         </AppText>
       )}
-      <AppText variant="rowSubtitle" color="booking.meta">
+      <AppText testID={`booking-${item.id}-slot`} variant="rowSubtitle" color="booking.meta">
         {`${t.slot}: ${slotText(item) || '—'}`}
       </AppText>
     </Pressable>

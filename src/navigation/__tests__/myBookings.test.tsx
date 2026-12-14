@@ -80,11 +80,13 @@ describe('My Bookings', () => {
 
   it('cards: booking no, vehicle, centre, booked date + time, slot, status; "N records"; 25 per page with "Load more"', async () => {
     bookingBackend.bookings = Array.from({ length: 30 }, (_, i) => row(i, 'requested', i === 0 ? '2026-12-01T06:00:58Z' : undefined));
-    bookingBackend.labels = [{ booking_id: BOOKING_ID, vehicle_number: 'TS09EV2345', vehicle_label: 'MG ZS EV', center_name: 'Kun Hyundai Service Centre', branch_name: 'Kondapur' }];
+    bookingBackend.labels = [{ booking_id: BOOKING_ID, vehicle_number: 'TS09AB1234', vehicle_label: 'Hyundai Verna 1.6 VTVT SX', center_name: 'Kun Hyundai Service Centre', branch_name: 'Kondapur' }];
     await openMyBookings();
     const card = await screen.findByTestId(`booking-${BOOKING_ID}`);
-    expect(card).toHaveTextContent(/BK-71390C91/);
-    expect(card).toHaveTextContent(/TS09EV2345 · MG ZS EV/);
+    // Line 1: order ID (booking_no) · plate; line 2: make, model, variant.
+    expect(within(card).getByTestId(`booking-${BOOKING_ID}-line1`)).toHaveTextContent('BK-71390C91 · TS09AB1234', { exact: true });
+    expect(within(card).getByTestId(`booking-${BOOKING_ID}-line2`)).toHaveTextContent('Hyundai Verna 1.6 VTVT SX', { exact: true });
+    expect(card.props.accessibilityLabel).toMatch(/^BK-71390C91 · TS09AB1234, Hyundai Verna 1.6 VTVT SX, Requested, /);
     expect(card).toHaveTextContent(/Kun Hyundai Service Centre - Kondapur/);
     expect(card).toHaveTextContent(/30 Nov 2026 · 9:30 AM – 10:30 AM/);
     expect(within(card).getByTestId(`booking-${BOOKING_ID}-date`)).toHaveTextContent(`${t.date}: 01 Dec 2026, 11:30 AM`); // IST
