@@ -14,8 +14,10 @@ import LightScreen from '@/components/LightScreen';
 import PrimaryButton from '@/components/PrimaryButton';
 import { strings } from '@/constants/strings';
 import { useMyVehicles } from '@/hooks/api/useDocumentsStep';
+import { savedLicenceDocument, useDrivingLicenceStepData } from '@/hooks/api/useDrivingLicenceStep';
 import { useMyDocuments } from '@/hooks/api/useMyDocuments';
 import type { HomeStackScreenProps } from '@/navigation/types';
+import { isLicenceLocked } from '@/screens/onboarding/DrivingLicenceScreen';
 import { useAuthStore } from '@/store/auth.store';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { formatExpiry, getDocumentStatus } from '@/utils/documentStatus';
@@ -26,8 +28,9 @@ const t = strings.myDocuments;
 
 /**
  * My Documents (design/dashboard/my-documents.png): the selected vehicle (Change → vehicle sheet), the
- * "Document List" (Insurance, Pollution, RC, FASTag, Driving License) with an Active / Expiring soon /
- * Expired pill from the expiry date, and "Upload documents" → the document cards for that vehicle.
+ * user's Driving License (per user: a static card that doesn't change with the vehicle; a new upload only
+ * once it has expired), the vehicle's "Document List" (Insurance, Pollution, RC, FASTag) with an Active /
+ * Expiring soon / Expired pill from the expiry date, and "Upload documents" → the cards for that vehicle.
  */
 export default function MyDocumentsScreen({ navigation, route }: HomeStackScreenProps<'MyDocuments'>) {
   const uid = useAuthStore(s => s.user?.id);
@@ -43,6 +46,7 @@ export default function MyDocumentsScreen({ navigation, route }: HomeStackScreen
   }, [vehicleId, vehicles.data]);
   const vehicle = vehicles.data?.find(v => v.id === vehicleId);
   const docs = useMyDocuments(uid, vehicleId);
+  const licence = useDrivingLicenceStepData(uid);
 
   // Tapping a document opens it in the app (DocumentViewer), never in the browser.
   const { open, viewer } = useDocumentViewer();
@@ -99,6 +103,13 @@ export default function MyDocumentsScreen({ navigation, route }: HomeStackScreen
         />
       )}
 
+      <LicenceCard
+        loading={licence.isLoading}
+        doc={savedLicenceDocument(licence.data)}
+        onView={open}
+        onUpload={() => navigation.navigate('DrivingLicence')}
+      />
+
       <AppText variant="sectionTitleSmall" color="dashboard.sectionTitle" style={styles.listTitle} accessibilityRole="header">
         {t.documentList}
       </AppText>
@@ -137,7 +148,65 @@ export default function MyDocumentsScreen({ navigation, route }: HomeStackScreen
   );
 }
 
-function DocumentRow({ doc, onPress }: { doc: MyDocument; onPress: () => void }) {
+/**
+ * The user's driving licence, above the vehicle's list: the same row as a document (status pill, tap to
+ * view) plus "Upload new licence" only when it is Expired (or none is saved), as on Driving Licence.
+ */
+function LicenceCard({
+  loading,
+  doc,
+  onView,
+  onUpload,
+}: {
+  loading: boolean;
+  doc: MyDocument | null;
+  onView: (doc: MyDocument) => void;
+  onUpload: () => void;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  if (loading) {
+    return <ActivityIndicator testID="my-documents-licence-loading" style={styles.licence} color={colors.input.lightSpinner} />;
+  }
+  const canUpload = !isLicenceLocked(doc);
+  return (
+    <View testID="my-documents-licence" style={styles.licence}>
+      {doc ? (
+        <DocumentRow testID="my-documents-licence-row" doc={doc} onPress={() => onView(doc)} />
+      ) : (
+        <View testID="my-documents-licence-none" style={styles.row}>
+          <View style={styles.iconTile}>
+            <DocImage width={24} height={24} color={colors.dashboard.muted} />
+          </View>
+          <View style={styles.rowText}>
+            <AppText variant="cardTitle" color="dashboard.sectionTitle">
+              {t.names.drivingLicence}
+            </AppText>
+            <AppText variant="cardSubtitle" color="dashboard.muted" style={styles.subtitle}>
+              {strings.savedDocument.notGiven}
+            </AppText>
+          </View>
+        </View>
+      )}
+      {canUpload && (
+        <Pressable
+          testID="my-documents-licence-upload"
+          onPress={onUpload}
+          accessibilityRole="button"
+          accessibilityLabel={t.uploadLicence}
+          style={({ pressed }) => [styles.licenceUpload, pressed && styles.pressed]}
+        >
+          <Upload width={18} height={18} color={colors.dashboard.count} />
+          <AppText variant="cardTitle" color="dashboard.count">
+            {t.uploadLicence}
+          </AppText>
+        </Pressable>
+      )}
+    </View>
+  );
+}
+
+function DocumentRow({ doc, onPress, testID = `my-document-${doc.key}` }: { doc: MyDocument; onPress: () => void; testID?: string }) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const status = getDocumentStatus(doc.expiry);
@@ -146,7 +215,7 @@ function DocumentRow({ doc, onPress }: { doc: MyDocument; onPress: () => void })
   const subtitle = [doc.issuer, doc.expiry ? t.expires(formatExpiry(doc.expiry)) : null].filter(Boolean).join(' • ');
   return (
     <Pressable
-      testID={`my-document-${doc.key}`}
+      testID={testID}
       onPress={onPress}
       disabled={!doc.documentPath}
       accessibilityRole="button"
@@ -161,7 +230,7 @@ function DocumentRow({ doc, onPress }: { doc: MyDocument; onPress: () => void })
           <AppText variant="cardTitle" color="dashboard.sectionTitle">
             {name}
           </AppText>
-          <StatusPill testID={`my-document-${doc.key}-status`} status={status} />
+          <StatusPill testID={`${testID}-status`} status={status} />
         </View>
         {!!subtitle && (
           <AppText variant="cardSubtitle" color="dashboard.muted" numberOfLines={1} style={styles.subtitle}>
@@ -190,6 +259,8 @@ const makeStyles = ({ colors, radius }: Theme) =>
       marginVertical: -12,
     },
     listTitle: { marginTop: 32, marginBottom: 16 },
+    licence: { marginTop: 24, gap: 8 },
+    licenceUpload: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, minHeight: 44 },
     loading: { marginVertical: 24 },
     list: { gap: 12 },
     row: {

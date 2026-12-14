@@ -6,6 +6,7 @@ import {
   makeSession,
   resetMyVehicles,
   setOnboardingBackend,
+  setDrivingLicense,
   setShareRows,
   setVdocs,
   vehicleRow,
@@ -15,6 +16,16 @@ import { urls } from '../../../test/msw/urls';
 import { renderApp, resetAppState } from '../../../test/render';
 
 beforeEach(resetAppState);
+
+type Node = { props: { children?: unknown }; children: unknown[] };
+/** Host nodes in document (screen) order. */
+const preorder = (node: Node): unknown[] => [
+  node,
+  ...(node.children as unknown[]).flatMap(c => (typeof c === 'string' ? [] : preorder(c as Node))),
+];
+/** All text under a node, joined (to compare a card before and after a change). */
+const textOf = (node: { props: { children?: unknown }; children: unknown[] }): string =>
+  (node.children as unknown[]).map(c => (typeof c === 'string' ? c : textOf(c as typeof node))).join('');
 afterEach(resetAppState);
 
 /** Signed in, onboarding done, two vehicles; then a drawer row. */
@@ -44,7 +55,13 @@ describe('My Documents', () => {
     expect(screen.getByTestId('my-document-insurance-status')).toHaveTextContent(strings.myDocuments.active);
     expect(screen.getByTestId('my-document-pollution-status')).toHaveTextContent(strings.myDocuments.expiringSoon);
     expect(screen.getByTestId('my-document-rc-status')).toHaveTextContent(strings.myDocuments.expired);
-    expect(screen.getByTestId('my-document-drivingLicence')).toHaveTextContent(new RegExp(strings.myDocuments.names.drivingLicence));
+    // The licence is per user: its own card (not in the vehicle's list), Active → no upload.
+    expect(screen.queryByTestId('my-document-drivingLicence')).toBeNull();
+    const licence = await screen.findByTestId('my-documents-licence-row');
+    expect(licence).toHaveTextContent(new RegExp(strings.myDocuments.names.drivingLicence));
+    expect(screen.getByTestId('my-documents-licence-row-status')).toHaveTextContent(strings.myDocuments.active);
+    expect(screen.queryByTestId('my-documents-licence-upload')).toBeNull();
+    const licenceText = textOf(licence);
 
     // "Change" + a drop-down chevron: one tappable row, at least 44pt high.
     const change = screen.getByTestId('my-documents-change');
@@ -57,6 +74,32 @@ describe('My Documents', () => {
     await waitFor(() => expect(screen.getByTestId('my-documents-vehicle')).toHaveTextContent(/TS09AB1234/));
     expect(await screen.findByTestId('my-document-fastag')).toBeTruthy();
     expect(screen.queryByTestId('my-document-insurance')).toBeNull();
+    // Another vehicle: the licence card is unchanged.
+    expect(textOf(screen.getByTestId('my-documents-licence-row'))).toBe(licenceText);
+  });
+
+  it('the licence card sits above "Document List"; Expired → "Upload new licence" opens Driving Licence', async () => {
+    setDrivingLicense({ valid_upto: '2020-01-14' });
+    await openFromDrawer('documents');
+    await screen.findByTestId('my-documents-licence-row');
+    expect(screen.getByTestId('my-documents-licence-row-status')).toHaveTextContent(strings.myDocuments.expired);
+    // Order on screen: the licence card, then the "Document List" heading.
+    const nodes = preorder(screen.root as unknown as Node);
+    expect(nodes.indexOf(screen.getByTestId('my-documents-licence'))).toBeLessThan(
+      nodes.indexOf(screen.getByText(strings.myDocuments.documentList)),
+    );
+    await fireEvent.press(screen.getByTestId('my-documents-licence-upload'));
+    expect(await screen.findByTestId('dl-edit')).toBeTruthy();
+  });
+
+  it('Expiring soon licence: no upload (only an Expired one can be replaced)', async () => {
+    const soon = new Date();
+    soon.setDate(soon.getDate() + 5);
+    setDrivingLicense({ valid_upto: soon.toISOString().slice(0, 10) });
+    await openFromDrawer('documents');
+    await screen.findByTestId('my-documents-licence-row');
+    expect(screen.getByTestId('my-documents-licence-row-status')).toHaveTextContent(strings.myDocuments.expiringSoon);
+    expect(screen.queryByTestId('my-documents-licence-upload')).toBeNull();
   });
 
   it('"Upload documents" → the document cards → Save adds them to the selected vehicle', async () => {

@@ -217,6 +217,7 @@ export const strings = {
     selectVehicle: 'Select Vehicle',
     change: 'Change',
     changeA11y: 'Change vehicle',
+    uploadLicence: 'Upload new licence',
     documentList: 'Document List',
     upload: 'Upload documents',
     empty: 'No documents yet for this vehicle.',

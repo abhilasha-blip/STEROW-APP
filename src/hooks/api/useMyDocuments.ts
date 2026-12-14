@@ -8,11 +8,11 @@ import { saveProfileStep, type ProfileStepResult, type ProfileStepSave } from '@
 import { queryKeys } from './queryKeys';
 import { invalidateProfileCompletion } from './useProfileCompletionRefresh';
 
-/** The selected vehicle's documents + the driving licence (My Documents). */
+/** The selected vehicle's documents (My Documents' list). The driving licence is per user: not here. */
 export function useMyDocuments(uid: string | undefined, vehicleId: string | null) {
   return useQuery<MyDocument[], ApiError>({
     queryKey: [...queryKeys.vehicleDocuments(uid ?? ''), vehicleId],
-    queryFn: () => listMyDocuments(vehicleId as string, uid as string),
+    queryFn: () => listMyDocuments(vehicleId as string),
     enabled: !!uid && !!vehicleId,
   });
 }

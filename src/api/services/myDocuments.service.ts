@@ -6,7 +6,7 @@ import { parseOrThrow } from '../schemas/auth.schemas';
 import { getSupabase } from '../supabase';
 import { DOCUMENT_TABLES } from './vehicleDocuments.service';
 
-const { REST, STORAGE } = ENDPOINTS.SUPABASE;
+const { STORAGE } = ENDPOINTS.SUPABASE;
 
 export type MyDocumentKey = DocumentKey | 'drivingLicence';
 
@@ -46,24 +46,21 @@ const NUMBER_COLUMN: Record<DocumentKey, string> = {
   fastag: 'fastag_id',
 };
 
-/** Display order (my-documents.png): Insurance, Pollution, RC, FASTag, then the driving licence. */
+/** Display order (my-documents.png): Insurance, Pollution, RC, FASTag. */
 const ORDER: DocumentKey[] = ['insurance', 'pollution', 'rc', 'fastag'];
 
 /**
- * The selected vehicle's documents (newest per type first) plus the user's driving licence. RLS limits
- * rows to vehicles the user can see.
+ * The selected vehicle's documents (newest per type first). RLS limits rows to vehicles the user can see.
+ * The driving licence is the user's, not the vehicle's: it is read on its own (useDrivingLicenceStepData).
  */
-export async function listMyDocuments(vehicleId: string, uid: string): Promise<MyDocument[]> {
+export async function listMyDocuments(vehicleId: string): Promise<MyDocument[]> {
   const supabase = getSupabase();
-  const [vdocs, dl] = await Promise.all([
-    Promise.all(
-      ORDER.map(key =>
-        supabase.from(DOCUMENT_TABLES[key]).select('*').eq('vehicle_id', vehicleId).order('create_at', { ascending: false }),
-      ),
+  const vdocs = await Promise.all(
+    ORDER.map(key =>
+      supabase.from(DOCUMENT_TABLES[key]).select('*').eq('vehicle_id', vehicleId).order('create_at', { ascending: false }),
     ),
-    supabase.from(REST.USER_DRIVING_LICENSES).select('id,dl_number,valid_upto,document_path').eq('user_id', uid).limit(1),
-  ]);
-  const docs: MyDocument[] = ORDER.flatMap((key, i) =>
+  );
+  return ORDER.flatMap((key, i) =>
     parseOrThrow(z.array(Row), unwrap(vdocs[i]).data, DOCUMENT_TABLES[key]).map(r => ({
       key,
       id: r.id,
@@ -74,19 +71,6 @@ export async function listMyDocuments(vehicleId: string, uid: string): Promise<M
       bucket: STORAGE.VEHICLE_DOCS,
     })),
   );
-  const licence = parseOrThrow(z.array(Row), unwrap(dl).data, 'user_driving_licenses')[0];
-  if (licence) {
-    docs.push({
-      key: 'drivingLicence',
-      id: licence.id,
-      issuer: null,
-      number: str(licence.dl_number),
-      expiry: day(licence.valid_upto),
-      documentPath: str(licence.document_path),
-      bucket: STORAGE.DRIVING_LICENSES,
-    });
-  }
-  return docs;
 }
 
 /**
