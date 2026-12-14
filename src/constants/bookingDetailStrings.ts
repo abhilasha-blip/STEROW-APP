@@ -91,7 +91,7 @@ export const bookingDetailStrings = {
   },
   track: {
     items: (n: number) => `Service Items (${n})`,
-    lastUpdated: (when: string) => `Last updated: ${when}`,
+    lastUpdated: (when: string) => `Updated: ${when}`,
     refreshA11y: 'Refresh service status',
     empty: 'No service items yet.',
     status: { completed: 'Completed', in_progress: 'In Progress', pending: 'Pending' } satisfies Record<ServiceItemStatus, string>,

@@ -73,6 +73,7 @@ describe('dates (Asia/Kolkata)', () => {
 
   it('formatDateTimeRelative: "Today, 05:18 PM" / "Tomorrow, …" / "27 Oct 2026, 08:12 PM"', () => {
     expect(formatDateTimeRelative('2026-12-14T11:48:00Z', NOW)).toBe('Today, 05:18 PM');
+    expect(formatDateTimeRelative('2026-12-14T08:48:00Z', NOW, { padHour: false })).toBe('Today, 2:18 PM');
     expect(formatDateTimeRelative('2026-12-15T03:30:00Z', NOW)).toBe('Tomorrow, 09:00 AM');
     expect(formatDateTimeRelative('2026-10-27T14:42:00Z', NOW)).toBe('27 Oct 2026, 08:12 PM');
     expect(formatDateTimeRelative('2026-12-14T06:30:00Z', NOW)).toBe('Today, 12:00 PM');

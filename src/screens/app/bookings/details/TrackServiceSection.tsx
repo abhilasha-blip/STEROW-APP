@@ -20,7 +20,7 @@ export const TRACK_CHIPS: Record<ServiceItemStatus, { variant: ChipVariant; icon
 };
 
 /**
- * F. Track Service (06): "Service Items (5)", "Last updated: Today, 02:18 PM" and a refresh button
+ * F. Track Service (06): "Service Items (5)", "Updated: Today, 2:18 PM" (one line each) and a refresh button
  * ("Coming soon"); one row per service with its icon tile, name, subtitle and status chip.
  */
 export default function TrackServiceSection({ track, now }: { track: BookingTrackService | null; now?: Date }) {
@@ -36,8 +36,16 @@ export default function TrackServiceSection({ track, now }: { track: BookingTrac
         <AppText variant="bookingTitle" color="bookingDetail.title" numberOfLines={1} style={styles.title}>
           {k.items(track.items.length)}
         </AppText>
-        <AppText testID="track-updated" variant="meta" color="bookingDetail.subtle" style={styles.updated}>
-          {k.lastUpdated(formatDateTimeRelative(track.lastUpdatedAt, now))}
+        <AppText
+          testID="track-updated"
+          variant="meta"
+          color="bookingDetail.subtle"
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.85}
+          style={styles.updated}
+        >
+          {k.lastUpdated(formatDateTimeRelative(track.lastUpdatedAt, now, { padHour: false }))}
         </AppText>
         <IconButton testID="track-refresh" icon={RefreshIcon} color={colors.bookingDetail.accent} onPress={soon} accessibilityLabel={k.refreshA11y} />
       </View>
@@ -67,7 +75,7 @@ const makeStyles = ({ colors, radius }: Theme) =>
     panel: { gap: 8 },
     head: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     flex: { flex: 1 },
-    /** The title keeps one line; "Last updated" takes what's left and wraps right-aligned. */
+    /** One line each: the title keeps its width; "Updated: …" takes what's left (shrinks a little if it must). */
     title: { flexShrink: 0 },
     updated: { flex: 1, textAlign: 'right' },
     row: {

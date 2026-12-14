@@ -60,15 +60,15 @@ function clock(minutes: number): string {
 
 /**
  * An ISO timestamp in Asia/Kolkata: "Today, 05:18 PM" / "Tomorrow, 09:00 AM" / "27 Oct 2026, 08:12 PM";
- * '' when unreadable.
+ * `padHour: false` → "Today, 5:18 PM". '' when unreadable.
  */
-export function formatDateTimeRelative(iso: string, now: Date = new Date()): string {
+export function formatDateTimeRelative(iso: string, now: Date = new Date(), { padHour = true }: { padHour?: boolean } = {}): string {
   const t = Date.parse(iso);
   if (!Number.isFinite(t)) {
     return '';
   }
   const { date, minutes } = istParts(new Date(t));
-  return `${relativeDayWord(date, now) ?? longDate(date)}, ${clock(minutes)}`;
+  return `${relativeDayWord(date, now) ?? longDate(date)}, ${padHour ? clock(minutes) : to12h(fromMinutes(minutes))}`;
 }
 
 /** "28 Oct 2026, 05:12 PM" in Asia/Kolkata (never relative: the invoice's "Issued on"). */
