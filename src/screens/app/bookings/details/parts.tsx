@@ -57,24 +57,25 @@ export function IconTile({ icon: I, size = 36, iconSize = 20, style }: { icon: I
   );
 }
 
-export type ChipVariant = 'success' | 'info' | 'muted' | 'warning';
+export type ChipVariant = 'success' | 'info' | 'muted' | 'warning' | 'danger';
 
-/** Tint + AA text colour of each chip variant (contrast tested). */
-export const CHIP_COLORS: Record<ChipVariant, { bg: ColorToken; text: ColorToken; icon: ColorToken }> = {
+/** Tint + AA text colour of each chip variant (contrast tested); `border` = an outlined chip. */
+export const CHIP_COLORS: Record<ChipVariant, { bg: ColorToken; text: ColorToken; icon: ColorToken; border?: ColorToken }> = {
   success: { bg: 'bookingDetail.successChip', text: 'bookingDetail.successChipText', icon: 'bookingDetail.successIcon' },
   info: { bg: 'bookingDetail.infoChip', text: 'bookingDetail.infoChipText', icon: 'bookingDetail.infoChipText' },
   muted: { bg: 'bookingDetail.mutedChip', text: 'bookingDetail.mutedChipText', icon: 'bookingDetail.mutedChipText' },
   warning: { bg: 'bookingDetail.warningChip', text: 'bookingDetail.warningChipText', icon: 'bookingDetail.warningChipText' },
+  danger: { bg: 'bookingDetail.dangerChip', text: 'bookingDetail.dangerChipText', icon: 'bookingDetail.dangerChipText', border: 'bookingDetail.dangerChipBorder' },
 };
 
-/** Pill chip: Completed (success), In Progress (info), Pending (muted), Pay on delivery (warning). */
+/** Pill chip: Completed / Paid (success), In Progress (info), Pending (muted), Revision requested (warning), Unpaid (danger, outlined). */
 export function StatusChip({ label, variant, icon: I, testID }: { label: string; variant: ChipVariant; icon?: Icon; testID?: string }) {
   const theme = useTheme();
   const styles = useThemedStyles(makeStyles);
   const c = CHIP_COLORS[variant];
   const pick = (token: ColorToken) => resolveColor(theme.colors, token);
   return (
-    <View testID={testID} style={[styles.chip, { backgroundColor: pick(c.bg) }]}>
+    <View testID={testID} style={[styles.chip, { backgroundColor: pick(c.bg) }, c.border && [styles.chipOutlined, { borderColor: pick(c.border) }]]}>
       {I && <I width={16} height={16} color={pick(c.icon)} />}
       <AppText variant="tinyStrong" color={c.text} maxFontSizeMultiplier={1.2}>
         {label}
@@ -192,6 +193,7 @@ const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
     tile: { borderRadius: radius.md, backgroundColor: colors.bookingDetail.iconTile, alignItems: 'center', justifyContent: 'center' },
     chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, borderRadius: radius.pill },
+    chipOutlined: { borderWidth: 1 },
     dashed: {
       flexDirection: 'row',
       alignItems: 'center',

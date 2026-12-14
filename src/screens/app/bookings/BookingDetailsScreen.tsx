@@ -18,6 +18,7 @@ import { useBookingDetailSections } from '@/hooks/booking/useBookingDetailSectio
 import { useEstimateDraft, type EstimateDraftApi } from '@/hooks/booking/useEstimateDraft';
 import type { BookingsScreenProps } from '@/navigation/types';
 import { useTheme, useThemedStyles } from '@/theme';
+import { qaAlignOpenSectionEnd } from '@/config/bookingDetail';
 import { BOOKING_DETAIL_SECTIONS, type BookingDetailSectionKey, type BookingDetailSections } from '@/types/bookingDetail';
 import AccordionSection, { animateNextLayout } from './details/AccordionSection';
 import BookingOverviewSection, { overviewSummary } from './details/BookingOverviewSection';
@@ -46,6 +47,8 @@ const ICONS: Record<BookingDetailSectionKey, Icon> = {
 
 /** Gap kept above a section scrolled into view. */
 const SCROLL_GAP = 8;
+/** DEV QA screenshots: the floating tab bar covers about this much of the list's bottom. */
+const QA_TAB_BAR_OVERLAY = 120;
 
 /** One section's body (props in, no data fetching: everything comes from useBookingDetailSections). */
 function SectionBody({ sectionKey, data, estimateDraft }: { sectionKey: BookingDetailSectionKey; data: BookingDetailSections; estimateDraft: EstimateDraftApi }) {
@@ -105,7 +108,15 @@ export default function BookingDetailsScreen({ navigation, route }: BookingsScre
   const onSectionLayout = (key: BookingDetailSectionKey) => (e: LayoutChangeEvent) => {
     if (pendingScroll.current === key) {
       pendingScroll.current = null;
-      scrollRef.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - SCROLL_GAP), animated: !reduced });
+      const { y, height } = e.nativeEvent.layout;
+      if (qaAlignOpenSectionEnd()) {
+        // DEV QA screenshots: the section's end just above the floating tab bar.
+        scrollRef.current?.measure((_x, _y, _w, viewport) =>
+          scrollRef.current?.scrollTo({ y: Math.max(0, y + height - viewport + QA_TAB_BAR_OVERLAY), animated: false }),
+        );
+        return;
+      }
+      scrollRef.current?.scrollTo({ y: Math.max(0, y - SCROLL_GAP), animated: !reduced });
     }
   };
 

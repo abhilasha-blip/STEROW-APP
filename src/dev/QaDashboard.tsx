@@ -27,8 +27,8 @@ import MainNavigator from '@/navigation/MainNavigator';
 import type { HomeStackParamList } from '@/navigation/types';
 import { useAuthStore } from '@/store/auth.store';
 import type { WizardValues } from '@/store/bookingWizardStore';
-import { __setBookingDetailScenario, type BookingDetailScenario } from '@/config/bookingDetail';
-import type { BookingDetailSectionKey } from '@/types/bookingDetail';
+import { __setBookingDetailScenario, __setInvoicePaymentMethod, __setQaAlignOpenSectionEnd, type BookingDetailScenario } from '@/config/bookingDetail';
+import type { BookingDetailSectionKey, InvoicePaymentMethod } from '@/types/bookingDetail';
 import { QA_BOOKABLE, QA_CENTRES_WITH_COORDS, QA_DETAIL, qaSlot, seedBooking } from './QaBooking';
 import { QA_CATALOG } from './QaOnboarding';
 import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, QA_DEALERS_LONG, QA_DEALER_EXTRAS_LONG, QA_REWARDS_EMPTY, QA_REWARDS_LONG, seedDealerDetail, seedDealers, seedReferral, seedRewards } from './QaLoyalty';
@@ -121,16 +121,21 @@ type Scenario = {
   loyalty?: (uid: string) => void;
   /** Booking Details: the fixture scenario every booking opens with. */
   bookingDetail?: BookingDetailScenario;
+  /** Booking Details: the unpaid invoice's preselected payment method (default Pay Online). */
+  invoicePaymentMethod?: InvoicePaymentMethod;
+  /** Booking Details: scroll to the open section's end instead of its start (screenshots of its lower half). */
+  alignSectionEnd?: boolean;
 };
 
-/** Booking Details, one launch per reference (docs/design/booking-details 01–09), that section open. */
-const details = (scenario: BookingDetailScenario, section: BookingDetailSectionKey): Scenario => ({
+/** Booking Details, one launch per reference (docs/design/booking-details 01–12), that section open. */
+const details = (scenario: BookingDetailScenario, section: BookingDetailSectionKey, invoicePaymentMethod?: InvoicePaymentMethod): Scenario => ({
   vehicles: VEHICLES,
   dl: DL,
   counts: COUNTS,
   screen: 'BookingDetails',
   params: { bookingId: 'qa-booking', section },
   bookingDetail: scenario,
+  invoicePaymentMethod,
 });
 const BOOKING_DETAILS_SCENARIOS: Record<string, Scenario> = {
   'booking-details-01-overview': details('inService', 'overview'),
@@ -143,6 +148,9 @@ const BOOKING_DETAILS_SCENARIOS: Record<string, Scenario> = {
   'booking-details-08-invoice': details('completed', 'invoice'),
   'booking-details-09-logs': details('completed', 'logs'),
   'booking-details-10-estimations-v2': details('estimateSent', 'estimations'),
+  'booking-details-10-estimations-v2-lower': { ...details('estimateSent', 'estimations'), alignSectionEnd: true },
+  'booking-details-11-invoice-unpaid-online': { ...details('invoiceUnpaid', 'invoice'), alignSectionEnd: true },
+  'booking-details-12-invoice-unpaid-center': { ...details('invoiceUnpaid', 'invoice', 'center'), alignSectionEnd: true },
 };
 
 /**
@@ -294,6 +302,8 @@ function seed(s: Scenario) {
   qaSeeders.forEach(f => f(UID, s));
   s.loyalty?.(UID);
   __setBookingDetailScenario(s.bookingDetail ?? null);
+  __setInvoicePaymentMethod(s.invoicePaymentMethod ?? null);
+  __setQaAlignOpenSectionEnd(!!s.alignSectionEnd);
   if (s.booking) {
     seedBooking(UID, s.booking());
   }

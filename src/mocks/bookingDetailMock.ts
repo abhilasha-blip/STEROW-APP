@@ -8,6 +8,7 @@
  * - pickupEnRoute: accepted; the driver is on the way to pick the vehicle up (map preview).
  * - estimateSent: at the centre; estimate waiting for the customer (Accept / Revise).
  * - inService: estimate accepted; inspections 3/8; Track Service in progress; 5 gallery items.
+ * - invoiceUnpaid: service done, invoice issued and not paid yet (designs 11 / 12: Pay Online / Pay at Center).
  * - completed: invoice paid; all inspections; every service completed; the full log.
  * Media `uri`s are null: no sample files ship, the tiles draw placeholders.
  */
@@ -45,13 +46,14 @@ export type BookingDetailFixture = {
   logs: BookingLogEntry[];
 };
 
-export const BOOKING_DETAIL_SCENARIOS: readonly BookingDetailScenario[] = ['requested', 'pickupEnRoute', 'estimateSent', 'inService', 'completed'];
+export const BOOKING_DETAIL_SCENARIOS: readonly BookingDetailScenario[] = ['requested', 'pickupEnRoute', 'estimateSent', 'inService', 'invoiceUnpaid', 'completed'];
 
 const STATUS: Record<BookingDetailScenario, string> = {
   requested: 'requested',
   pickupEnRoute: 'accepted',
   estimateSent: 'estimate_sent',
   inService: 'in_service',
+  invoiceUnpaid: 'invoiced',
   completed: 'paid',
 };
 
@@ -183,6 +185,7 @@ const invoice = (paid: boolean, now: Date): BookingInvoice => ({
   taxes: 1908,
   totalAmount: 12508,
   paidAt: paid ? istAt(now, 0, '17:18') : null,
+  rewardPointsOnline: 120,
 });
 
 /** 09, newest first. */
@@ -277,6 +280,18 @@ export function buildBookingDetailFixture(scenario: BookingDetailScenario, booki
         gallery: gallery(now),
         invoice: null,
         logs: logs(5, now),
+      };
+    case 'invoiceUnpaid':
+      return {
+        ...base,
+        overview: ov(0, true, 'Ramesh Kumar'),
+        estimation: estimation('approved', now),
+        pickupDrop: { mode: 'both', serviceCenterName: CENTRE_SHORT, pickup: pickupLeg('completed', false), drop: dropLeg(false) },
+        inspections: inspections(8, now),
+        track: track(['completed', 'completed', 'completed', 'completed', 'completed'], now, '16:40'),
+        gallery: gallery(now),
+        invoice: invoice(false, now),
+        logs: logs(7, now),
       };
     case 'completed':
       return {

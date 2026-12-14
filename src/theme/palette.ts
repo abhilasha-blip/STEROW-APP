@@ -167,6 +167,8 @@ export const palette = {
   mapWater: '#C7E1F7',
   mapPark: '#DCEFD8',
   mapHighway: '#F2D25C',
+  /** Unpaid invoice chip tint (Booking Details, design 11). */
+  rose50: '#FFF3F2',
 
   white,
   black,

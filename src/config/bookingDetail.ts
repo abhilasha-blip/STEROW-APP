@@ -16,8 +16,10 @@ export function __setBookingDetailPreview(on: boolean | null): void {
   previewOverride = on;
 }
 
+import type { InvoicePaymentMethod } from '@/types/bookingDetail';
+
 /** The fixture scenarios (src/mocks/bookingDetailMock.ts). */
-export type BookingDetailScenario = 'requested' | 'pickupEnRoute' | 'estimateSent' | 'inService' | 'completed';
+export type BookingDetailScenario = 'requested' | 'pickupEnRoute' | 'estimateSent' | 'inService' | 'invoiceUnpaid' | 'completed';
 
 /** DEV: the scenario every booking opens with while previewing. Change it to see another state. */
 export const BOOKING_DETAIL_SCENARIO: BookingDetailScenario = 'inService';
@@ -30,4 +32,24 @@ export const bookingDetailScenario = (): BookingDetailScenario => override ?? BO
 /** DEV / tests only: open every booking with `scenario` (null = back to BOOKING_DETAIL_SCENARIO). */
 export function __setBookingDetailScenario(scenario: BookingDetailScenario | null): void {
   override = scenario;
+}
+
+let qaAlignEnd = false;
+
+/** DEV QA launches only: scroll so the opened section's end (not its start) is on screen, for screenshots. */
+export const qaAlignOpenSectionEnd = (): boolean => __DEV__ && qaAlignEnd;
+
+/** DEV / QA launches only: see qaAlignOpenSectionEnd. */
+export function __setQaAlignOpenSectionEnd(on: boolean): void {
+  qaAlignEnd = on;
+}
+
+let payMethodOverride: InvoicePaymentMethod | null = null;
+
+/** The unpaid invoice's preselected payment method: Pay Online (design 11), or a QA launch's choice in DEV. */
+export const initialInvoicePaymentMethod = (): InvoicePaymentMethod => (__DEV__ && payMethodOverride) || 'online';
+
+/** DEV / tests only: preselect `method` (QA launch booking-details-12-invoice-unpaid-center); null = Pay Online. */
+export function __setInvoicePaymentMethod(method: InvoicePaymentMethod | null): void {
+  payMethodOverride = method;
 }

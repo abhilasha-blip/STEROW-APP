@@ -521,7 +521,7 @@ export const colors = {
     primary: palette.violet500,
     onPrimary: palette.white,
     outline: alpha(palette.violet500, 0.5),
-    /** Chips: success (Completed, Paid), info (In Progress), muted (Pending), warning (Pay on delivery). */
+    /** Chips: success (Completed, Paid), info (In Progress), muted (Pending), warning, danger (Unpaid: outlined). */
     successChip: alpha(palette.green500, 0.16),
     successChipText: palette.green800,
     successIcon: palette.green500,
@@ -531,6 +531,12 @@ export const colors = {
     mutedChipText: palette.grey650,
     warningChip: palette.amber100,
     warningChipText: palette.orange800,
+    dangerChip: palette.rose50,
+    dangerChipText: palette.red700,
+    dangerChipBorder: palette.red650,
+    /** "Gain N reward points" badge on the Pay Online card: a yellow disc with a star. */
+    rewardBadge: palette.yellow400,
+    rewardStar: palette.amber700,
     /** Trash icons. */
     danger: palette.red650,
     /** Pickup (green) and drop (red) timeline pins. */

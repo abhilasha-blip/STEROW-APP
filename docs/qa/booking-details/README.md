@@ -4,7 +4,7 @@ These were captured on the iPhone 18 Pro simulator (iOS, debug build, fixture da
 Each screenshot opens straight into one state through the dev QA harness:
 
 ```sh
-xcrun simctl launch booted com.sterow.app -qaScenario booking-details-01-overview   # … through 09-logs
+xcrun simctl launch booted com.sterow.app -qaScenario booking-details-01-overview   # … through 12-invoice-unpaid-center
 ```
 
 | Screenshot | Fixture scenario | Reference |
@@ -19,6 +19,8 @@ xcrun simctl launch booted com.sterow.app -qaScenario booking-details-01-overvie
 | 08-invoice.png | completed | 08-invoice.jpeg |
 | 09-logs.png | completed | 09-logs.jpeg |
 | 10-estimations-v2.png | estimateSent | 10-estimations-v2.jpg (replaces 03) |
+| 11-invoice-unpaid-online.png | invoiceUnpaid (Pay Online preselected) | 11-invoice-unpaid-pay-online.jpg |
+| 12-invoice-unpaid-center.png | invoiceUnpaid (Pay at Center preselected) | 12-invoice-unpaid-pay-at-center.jpg |
 
 ## Visible differences from the references
 
@@ -40,5 +42,6 @@ By screen:
 - **08 Invoice:** matches the layout. Download / Share / Print are below the fold.
 - **09 Logs:** entries from before today show the date ("13 Dec 2026, 08:12 PM"), not "Yesterday"; the formatter only words Today and Tomorrow.
 - **10 Estimations v2:** each line has Save for later (bookmark) and Remove (trash) as 44 pt touch targets, so longer names ("Air Filter Cleaning / Replacement", "Brake Inspection & Cleaning", "General Health Check (40 point)") wrap onto two lines; in the design they fit on one. The screenshot shows the table; "+ Add Service / Item", Saved for Later (2) and Accept / Revise are below the fold (covered by the component tests). Edits are local and reset when the screen is opened again; a removed line cannot be restored in this phase.
+- **11 / 12 Invoice, unpaid:** these launches scroll to the end of the Invoice section (the DEV-only `alignSectionEnd` QA option), so the shot starts partway down the Service Items. On this phone width the payment cards are narrower than in the designs: "Gain 120 reward points on online payment" wraps onto three lines (one line in the design), and the check sits in the card's top-right corner instead of at the right edge, so the titles keep their full width. The header status chip reads "Invoiced", which isn't in the designs. There is no pay button, as in the designs.
 
 Fixed during QA: the gallery thumbnails drew at zero width on the device (a percentage width combined with aspectRatio); the map markers didn't sit on the route ends; and the Track header wrapped "Service Items (5)" onto two lines.

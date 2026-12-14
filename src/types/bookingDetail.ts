@@ -179,7 +179,15 @@ export type BookingInvoice = {
   taxes: number;
   totalAmount: number;
   paidAt: string | null;
+  /**
+   * "Gain N reward points on online payment" (design 11); null hides the line. TODO(backend): source and
+   * formula unknown (loyalty rules?).
+   */
+  rewardPointsOnline: number | null;
 };
+
+/** How the customer means to pay an unpaid invoice (designs 11 / 12). UI only: nothing is sent yet. */
+export type InvoicePaymentMethod = 'online' | 'center';
 
 /** Section I: booking_status_history rows (and logistics / invoice events), newest first. */
 export type BookingLogEntry = { id: string; title: string; at: string };
