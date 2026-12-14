@@ -19,6 +19,7 @@ import AccordionSection, { animateNextLayout } from './details/AccordionSection'
 import BookingOverviewSection, { overviewSummary } from './details/BookingOverviewSection';
 import EstimationsSection from './details/EstimationsSection';
 import { EmptyState, type Icon } from './details/parts';
+import PickupDropSection from './details/PickupDropSection';
 import ServiceDetailsSection from './details/ServiceDetailsSection';
 import VehicleSummaryCard from './details/VehicleSummaryCard';
 
@@ -46,6 +47,8 @@ function SectionBody({ sectionKey, data }: { sectionKey: BookingDetailSectionKey
       return <ServiceDetailsSection services={data.services} />;
     case 'estimations':
       return <EstimationsSection estimation={data.estimation} />;
+    case 'pickupDrop':
+      return <PickupDropSection pickupDrop={data.pickupDrop} />;
     default:
       return <EmptyState title={t.comingSoon} testID={`section-${sectionKey}-pending`} />;
   }
