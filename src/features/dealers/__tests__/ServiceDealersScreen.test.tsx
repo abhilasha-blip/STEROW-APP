@@ -1,3 +1,5 @@
+import { StyleSheet } from 'react-native';
+import * as RN from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { strings } from '@/constants/strings';
 import { QA_DEALERS, QA_DEALERS_LONG, QA_DEALER_EXTRAS_LONG, seedDealers } from '@/dev/QaLoyalty';
@@ -76,8 +78,9 @@ describe('Service Dealers', () => {
     await fireEvent.press(await screen.findByTestId('dealers-filter'));
     await fireEvent.press(await screen.findByTestId('dealers-filter-sheet-authorised'));
     expect(listData().map(d => d.branchId)).toEqual(['d4', 'd1']); // Best match: by name (Mahindra, MG)
-    expect(screen.getByTestId('dealers-filter-badge')).toHaveTextContent('1');
-    expect(screen.getByTestId('dealers-filter').props.accessibilityLabel).toBe(strings.loyalty.filterA11y(1));
+    expect(screen.getByTestId('dealers-filter-dot')).toBeTruthy(); // the My Bookings active dot
+    expect(screen.getByTestId('dealers-filter').props.accessibilityState).toMatchObject({ selected: true });
+    expect(screen.getByTestId('dealers-filter').props.accessibilityValue).toEqual({ text: strings.myBookings.filterActiveA11y(1) });
     expect(screen.getByTestId('dealers-found-count')).toHaveTextContent('2');
   });
 
@@ -148,5 +151,25 @@ describe('Service Dealers', () => {
     await fireEvent.press(await screen.findByTestId('dealers-error-retry'));
     await waitFor(() => expect(listData()).toHaveLength(2));
     expect(read).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Service Dealers: search + filter on one row', () => {
+  it('narrow phone (320 pt): search ~90% (flex), filter ≥ 44×44 on the SAME row, ≤ 15% of the width', async () => {
+    jest.spyOn(RN, 'useWindowDimensions').mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 1 });
+    seedDealers();
+    await renderScreen(ServiceDealersScreen);
+    const row = await screen.findByTestId('dealers-search-row');
+    const filter = within(row).getByTestId('dealers-filter');
+    within(row).getByTestId('dealers-search');
+    expect(StyleSheet.flatten(row.props.style)).toMatchObject({ flexDirection: 'row' });
+    const button = StyleSheet.flatten(typeof filter.props.style === 'function' ? filter.props.style({ pressed: false }) : filter.props.style);
+    expect(button.width).toBeGreaterThanOrEqual(44);
+    expect(button.height).toBeGreaterThanOrEqual(44);
+    expect(button.width / 320).toBeLessThanOrEqual(0.15);
+    const search = StyleSheet.flatten((row.children[0] as unknown as { props: { style: object } }).props.style);
+    expect(search).toMatchObject({ flex: 1, minWidth: 0 });
+    // Nothing else in the "Found" row any more.
+    expect(screen.queryAllByTestId('dealers-filter')).toHaveLength(1);
   });
 });

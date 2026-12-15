@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type ListRenderItem } from 'react-native';
-import Filter from '@/assets/icons/book-service/filter.svg';
 import Pin from '@/assets/icons/book-service/pin.svg';
 import Navigate from '@/assets/icons/loyalty/navigate.svg';
 import AppText from '@/components/AppText';
@@ -12,11 +11,11 @@ import FilterSheet from '@/features/common/FilterSheet';
 import HeaderIconButton from '@/features/common/HeaderIconButton';
 import { CHIP_FONT_SCALE, MAX_STAGGERED_ROWS, sidePadding } from '@/features/common/layout';
 import { Enter, RowEnter, ScreenMotion } from '@/features/common/motion';
-import SearchFilterRow from '@/features/common/SearchFilterRow';
 import { SkeletonBlock } from '@/features/common/Skeleton';
 import { EmptyState, ErrorRetry } from '@/features/common/StateViews';
 import { useDeviceLocation } from '@/hooks/booking/useDeviceLocation';
 import type { DealersStackScreenProps } from '@/navigation/types';
+import BookingFilterBar from '@/screens/app/bookings/components/BookingFilterBar';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import type { LatLng } from '@/utils/booking/haversine';
 import DealerBannerCard from './DealerBannerCard';
@@ -97,7 +96,17 @@ export function ServiceDealersView({ onBack, onOpen, onBannerAction }: Props) {
   const header = (
     <View>
       <Enter>
-        <SearchFilterRow testID="dealers-search" value={query} onChangeText={setQuery} placeholder={t.searchPlaceholder} accessibilityLabel={t.searchA11y} onWhite />
+        {/* Search ~90% + filter icon ~10% (≥ 44×44) on one row: the same bar and behaviour as My Bookings. */}
+        <BookingFilterBar
+          testID="dealers"
+          query={query}
+          onQuery={setQuery}
+          placeholder={t.searchPlaceholder}
+          searchA11y={t.searchA11y}
+          activeFilters={filters.length}
+          onFilter={() => setFilterOpen(true)}
+          showFilter={filterOptions.length > 0}
+        />
       </Enter>
       {banners.data.length > 0 && (
         <Enter delay={60} style={styles.banner}>
@@ -132,16 +141,6 @@ export function ServiceDealersView({ onBack, onOpen, onBannerAction }: Props) {
             {t.changeLocation}
           </AppText>
         </Pressable>
-        {filterOptions.length > 0 && (
-          <HeaderIconButton
-            testID="dealers-filter"
-            icon={Filter}
-            onPress={() => setFilterOpen(true)}
-            badge={filters.length}
-            selected={filters.length > 0}
-            accessibilityLabel={strings.loyalty.filterA11y(filters.length)}
-          />
-        )}
       </Enter>
       {(location.status === 'denied' || location.status === 'unavailable') && (
         <AppText testID="dealers-location-denied" variant="hint" color="loyalty.grey" style={styles.denied}>

@@ -14,35 +14,43 @@ type Props = {
   /** How many statuses the filter keeps (0 = none: no dot). */
   activeFilters: number;
   onFilter: () => void;
+  /** Other screens (Service Dealers) reuse the bar: their testID prefix and texts. Defaults: My Bookings. */
+  testID?: string;
+  placeholder?: string;
+  searchA11y?: string;
+  /** Hide the filter button (nothing to filter yet). */
+  showFilter?: boolean;
 };
 
 /**
+ * Search field (flex) + filter icon button on one row; used by My Bookings and Service Dealers.
  * My Bookings: the web's "Search records…" and a filter icon button in the Status control's place (field
  * height, at least 44×44, label "Filter"); a dot shows while a filter is active. It opens StatusFilterSheet.
  */
-function BookingFilterBar({ query, onQuery, activeFilters, onFilter }: Props) {
+function BookingFilterBar({ query, onQuery, activeFilters, onFilter, testID = 'my-bookings', placeholder = t.searchPlaceholder, searchA11y = t.searchA11y, showFilter = true }: Props) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const active = activeFilters > 0;
   return (
-    <View style={styles.row}>
+    <View testID={`${testID}-search-row`} style={styles.row}>
       <View style={styles.search}>
         <TextField
-          testID="my-bookings-search"
+          testID={`${testID}-search`}
           variant="light"
-          label={t.searchA11y}
+          label={searchA11y}
           labelHidden
           value={query}
           onChangeText={onQuery}
-          placeholder={t.searchPlaceholder}
+          placeholder={placeholder}
           leftIcon={<Search width={24} height={24} color={colors.booking.muted} />}
           autoCorrect={false}
           autoCapitalize="none"
           returnKeyType="search"
         />
       </View>
+      {showFilter && (
       <Pressable
-        testID="my-bookings-filter"
+        testID={`${testID}-filter`}
         onPress={onFilter}
         accessibilityRole="button"
         accessibilityLabel={t.filterA11y}
@@ -52,8 +60,9 @@ function BookingFilterBar({ query, onQuery, activeFilters, onFilter }: Props) {
         style={({ pressed }) => [styles.button, active && styles.buttonActive, pressed && styles.pressed]}
       >
         <Filter width={24} height={24} color={active ? colors.booking.cardSelectedBorder : colors.booking.text} />
-        {active && <View testID="my-bookings-filter-dot" style={styles.dot} />}
+        {active && <View testID={`${testID}-filter-dot`} style={styles.dot} />}
       </Pressable>
+      )}
     </View>
   );
 }
