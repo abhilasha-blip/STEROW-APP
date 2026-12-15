@@ -411,3 +411,36 @@ describe('Booking detail title', () => {
     await waitFor(() => expect(header()).toHaveTextContent(t.detailTitle(BOOKING_NO)));
   });
 });
+
+describe('Booking detail: a failing part never blocks the booking', () => {
+  it('history refused (403) → the booking shows, with "Couldn\'t load the status history." + Retry; never the list\'s message', async () => {
+    bookingBackend.bookings = [row(0)];
+    bookingBackend.labels = [label(0)];
+    let refuse = true;
+    server.use(
+      http.get(urls.table('booking_status_history'), () =>
+        refuse
+          ? HttpResponse.json({ code: '42501', message: 'permission denied for table booking_status_history' }, { status: 403 })
+          : HttpResponse.json([{ id: 'h1', booking_id: BOOKING_ID, from_status: null, to_status: 'requested', note: 'Booking created', created_at: '2026-12-01T06:00:58Z' }]),
+      ),
+    );
+    await openDetail();
+    expect(screen.getByTestId('booking-detail-status')).toBeTruthy();
+    expect(screen.getByTestId('booking-detail-history-failed')).toHaveTextContent(`${t.partFailed.history}${t.retry}`);
+    expect(screen.queryByText(t.loadError)).toBeNull();
+    refuse = false;
+    await fireEvent.press(screen.getByTestId('booking-detail-history-retry'));
+    await waitFor(() => expect(screen.queryByTestId('booking-detail-history-failed')).toBeNull());
+    expect(screen.getByTestId('booking-detail-timeline')).toHaveTextContent(/Booking created/);
+  });
+
+  it('the booking itself missing → "Couldn\'t load this booking." (the list message is only for the list)', async () => {
+    bookingBackend.bookings = [row(0)];
+    await openMyBookings();
+    await screen.findByTestId(`booking-${BOOKING_ID}`);
+    bookingBackend.bookings = [];
+    await fireEvent.press(screen.getByTestId(`booking-${BOOKING_ID}`));
+    expect(await screen.findByTestId('booking-detail-error')).toHaveTextContent(`${t.detailLoadError}${t.retry}`);
+    expect(screen.queryByText(t.loadError)).toBeNull();
+  });
+});

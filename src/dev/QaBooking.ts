@@ -81,6 +81,7 @@ export const QA_BOOKINGS: BookingListItem[] = [
 ];
 export const QA_DETAIL: BookingDetail = {
   ...QA_BOOKINGS[0],
+  failed: { labels: false, items: false, legs: false, history: false, staff: false },
   vendorId: 'vendor-b1',
   branchId: 'b1',
   logisticsMode: 'both',

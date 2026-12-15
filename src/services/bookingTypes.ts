@@ -112,6 +112,11 @@ export type BookingDetail = BookingListItem & {
   history: StatusEvent[];
   staff: StaffMember[];
   technicianId: string | null;
+  /**
+   * Optional lookups that failed (the booking itself loaded): the screen shows what it has plus an inline
+   * "Couldn't load …" with Retry for each, never the whole-screen error.
+   */
+  failed: { labels: boolean; items: boolean; legs: boolean; history: boolean; staff: boolean };
   /** Newest estimate (null = none yet). */
   estimate: Loadable<Estimate | null>;
   inspections: Loadable<Inspection[]>;

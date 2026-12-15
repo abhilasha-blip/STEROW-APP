@@ -468,6 +468,15 @@ export const strings = {
     emptyTitle: 'No bookings yet',
     emptyBody: 'Your service bookings will show up here.',
     loadError: "Couldn't load your bookings.",
+    /** The detail screen's own failure (the list's message is only for the list). */
+    detailLoadError: "Couldn't load this booking.",
+    partFailed: {
+      labels: "Couldn't load the vehicle and centre names.",
+      items: "Couldn't load the requested services.",
+      legs: "Couldn't load pickup and drop.",
+      staff: "Couldn't load the driver and technician.",
+      history: "Couldn't load the status history.",
+    },
     retry: 'Try again',
     loadMore: 'Load more',
     open: 'Open',

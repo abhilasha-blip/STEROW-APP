@@ -423,17 +423,18 @@ async function bookingDetail(id: string): Promise<BookingDetail> {
     supabase.from(REST.BOOKING_INSPECTIONS).select('*').eq('booking_id', id).order('created_at', { ascending: true }),
     supabase.from(REST.BOOKING_INVOICES_PAYMENTS).select('*').eq('booking_id', id).order('created_at', { ascending: true }),
   ]);
-  const r = parseOrThrow(BookingRow, unwrap(row).data, REST.SERVICE_BOOKINGS);
-  const base = toListItem(r, asLabels(unwrap(labels).data).get(r.id));
-  let staffRows: z.infer<typeof StaffRow>[] = [];
-  if (staff.error) {
-    logger.warn('booking_staff failed', staff.error);
-  } else {
-    const parsed = z.array(StaffRow).safeParse(staff.data ?? []);
-    staffRows = parsed.success ? parsed.data : [];
+  // Only the booking itself is required; everything else is optional (see `optional`).
+  if (row.error) {
+    detailFailure(REST.SERVICE_BOOKINGS, row);
   }
-  const itemRows = parseOrThrow(z.array(BookingPackageRow), unwrap(items).data ?? [], REST.BOOKING_PACKAGES);
-  const includes = itemRows.some(i => i.package_id) ? await packageServices() : new Map<string, string[]>();
+  const r = parseOrThrow(BookingRow, unwrap(row).data, REST.SERVICE_BOOKINGS);
+  const labelRows = optional(RPC.BOOKING_LABELS, labels, z.array(BookingLabelRow));
+  const base = toListItem(r, new Map(labelRows.data.map(l => [l.booking_id, l])).get(r.id));
+  const staffRows = optional(RPC.BOOKING_STAFF, staff, z.array(StaffRow));
+  const itemRows = optional(REST.BOOKING_PACKAGES, items, z.array(BookingPackageRow));
+  const legRows = optional(REST.BOOKING_LOGISTICS, legs, z.array(BookingLogisticsRow));
+  const historyRows = optional(REST.BOOKING_STATUS_HISTORY, history, z.array(StatusHistoryRow));
+  const includes = itemRows.data.some(i => i.package_id) ? await packageServices() : new Map<string, string[]>();
   return {
     ...base,
     vendorId: r.vendor_id,
@@ -443,32 +444,60 @@ async function bookingDetail(id: string): Promise<BookingDetail> {
     concernText: r.concern_text,
     odometer: r.booking_odometer,
     technicianId: r.technician_id,
-    items: itemRows.map(i => ({
+    items: itemRows.data.map(i => ({
       id: i.id,
       type: i.item_type,
       name: i.package_name ?? '',
       price: i.price,
       includes: (i.package_id && includes.get(i.package_id)) || [],
     })),
-    legs: parseOrThrow(z.array(BookingLogisticsRow), unwrap(legs).data ?? [], REST.BOOKING_LOGISTICS).map(l => ({
+    legs: legRows.data.map(l => ({
       leg: l.leg,
       confirmLater: l.confirm_later,
       addressText: l.address_text,
       contactPhone: l.contact_phone,
       status: l.status,
     })),
-    history: parseOrThrow(z.array(StatusHistoryRow), unwrap(history).data ?? [], REST.BOOKING_STATUS_HISTORY).map(h => ({
+    history: historyRows.data.map(h => ({
       id: h.id,
       from: h.from_status,
       to: h.to_status,
       note: h.note,
       at: h.created_at,
     })),
-    staff: staffOf(staffRows, id),
+    staff: staffOf(staffRows.data, id),
+    failed: { labels: labelRows.failed, items: itemRows.failed, legs: legRows.failed, history: historyRows.failed, staff: staffRows.failed },
     estimate: section(REST.BOOKING_ESTIMATIONS, estimations, z.array(EstimationRow), rows => (rows[0] ? toEstimate(rows[0]) : null)),
     inspections: section(REST.BOOKING_INSPECTIONS, inspections, z.array(InspectionRow), rows => rows.map(toInspection)),
     invoices: section(REST.BOOKING_INVOICES_PAYMENTS, invoices, z.array(InvoiceRow), rows => rows.map(toInvoice)),
   };
+}
+
+type Res = { data: unknown; error: ({ message: string; code?: string } & object) | null; status: number };
+
+/** DEV ONLY: which stage of the booking detail failed, with the server's status, code and message. */
+function logDetailStage(stage: string, res: Res, reason: 'error' | 'shape') {
+  logger.warn('[booking detail]', { stage, reason, status: res.status, code: res.error?.code ?? null, message: res.error?.message ?? null });
+}
+
+/** The booking row itself failed: log the stage (dev), then throw the normalised error. */
+function detailFailure(stage: string, res: Res): never {
+  logDetailStage(stage, res, 'error');
+  throw restError(res as Parameters<typeof restError>[0]);
+}
+
+/** An optional lookup of the detail: on an error or an unexpected shape, empty + failed (never throws). */
+function optional<T>(stage: string, res: Res, schema: z.ZodType<T[]>): { data: T[]; failed: boolean } {
+  if (res.error) {
+    logDetailStage(stage, res, 'error');
+    return { data: [], failed: true };
+  }
+  const parsed = schema.safeParse(res.data ?? []);
+  if (!parsed.success) {
+    logDetailStage(stage, res, 'shape');
+    return { data: [], failed: true };
+  }
+  return { data: parsed.data, failed: false };
 }
 
 async function bookingRoles() {

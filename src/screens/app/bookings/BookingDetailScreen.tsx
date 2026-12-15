@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ActivityIndicator, Linking, View } from 'react-native';
+import { toUserError } from '@/api/errorMessages';
 import AppText from '@/components/AppText';
 import LightScreen from '@/components/LightScreen';
 import LinkButton from '@/components/LinkButton';
@@ -21,6 +22,24 @@ import { EstimateSection, InspectionsSection, InvoiceSection, Row, Section, Serv
 import { slotText } from './MyBookingsScreen';
 
 const t = strings.myBookings;
+
+/** One optional part of the booking didn't load: say so in place, with Retry (the rest still shows). */
+function PartFailed({ part, onRetry }: { part: keyof typeof t.partFailed; onRetry: () => void }) {
+  return (
+    <View testID={`booking-detail-${part}-failed`}>
+      <AppText variant="hint" color="booking.subtitle">
+        {t.partFailed[part]}
+      </AppText>
+      <LinkButton testID={`booking-detail-${part}-retry`} label={t.retry} onPress={onRetry} />
+    </View>
+  );
+}
+
+/** The whole booking didn't load: no internet / session expired as such, otherwise this screen's own text. */
+function detailErrorText(error: unknown): string {
+  const e = toUserError(error);
+  return e.kind === 'network' || e.kind === 'timeout' || e.action === 'GO_SIGN_IN' ? e.userMessage : t.detailLoadError;
+}
 
 /** The web's log line: "Requested — Booking created", "Accepted → In service". */
 export const timelineText = (h: StatusEvent) =>
@@ -56,7 +75,7 @@ export default function BookingDetailScreen({ navigation, route }: BookingsScree
       ) : !b ? (
         <View testID="booking-detail-error" style={styles.state}>
           <AppText variant="body" color="booking.subtitle">
-            {t.loadError}
+            {detailErrorText(q.error)}
           </AppText>
           <LinkButton label={t.retry} onPress={() => q.refetch()} />
         </View>
@@ -84,6 +103,7 @@ export default function BookingDetailScreen({ navigation, route }: BookingsScree
 
           <Section title={t.vehicle}>
             <Row label={t.vehicle} value={[b.vehicleNumber, b.vehicleLabel].filter(Boolean).join(' · ') || '—'} />
+            {b.failed.labels && <PartFailed part="labels" onRetry={retry} />}
             {b.odometer !== null && <Row label={t.odometer} value={`${b.odometer} km`} />}
           </Section>
 
@@ -114,6 +134,7 @@ export default function BookingDetailScreen({ navigation, route }: BookingsScree
           </Section>
 
           <Section title={t.requestedServices} testID="booking-detail-services">
+            {b.failed.items && <PartFailed part="items" onRetry={retry} />}
             {b.items.map(i => (
               <View key={i.id}>
                 <Row label={i.type === ITEM_TYPE.package ? `📦 ${i.name}` : i.name} value={i.price !== null ? formatRupees(i.price) : ''} />
@@ -124,7 +145,7 @@ export default function BookingDetailScreen({ navigation, route }: BookingsScree
                 ))}
               </View>
             ))}
-            {b.items.length === 0 && !b.concernText && (
+            {b.items.length === 0 && !b.concernText && !b.failed.items && (
               <AppText testID="booking-detail-services-none" variant="body" color="booking.subtitle">
                 {t.none}
               </AppText>
@@ -133,7 +154,9 @@ export default function BookingDetailScreen({ navigation, route }: BookingsScree
           </Section>
 
           <Section title={t.logistics} testID="booking-detail-legs">
-            {b.legs.length === 0 ? (
+            {b.failed.legs ? (
+              <PartFailed part="legs" onRetry={retry} />
+            ) : b.legs.length === 0 ? (
               <AppText variant="body" color="booking.subtitle">
                 {strings.bookService.slot.modes.self.title}
               </AppText>
@@ -149,10 +172,14 @@ export default function BookingDetailScreen({ navigation, route }: BookingsScree
               ))
             )}
             <View style={styles.divider} />
-            {(['driver', 'technician'] as const).map(role => {
-              const s = b.staff.find(x => x.role.toLowerCase() === role);
-              return <Row key={role} label={t[role]} value={s ? s.name : t.notAssigned} />;
-            })}
+            {b.failed.staff ? (
+              <PartFailed part="staff" onRetry={retry} />
+            ) : (
+              (['driver', 'technician'] as const).map(role => {
+                const s = b.staff.find(x => x.role.toLowerCase() === role);
+                return <Row key={role} label={t[role]} value={s ? s.name : t.notAssigned} />;
+              })
+            )}
           </Section>
 
           <InspectionsSection inspections={b.inspections} onRetry={retry} />
@@ -161,6 +188,7 @@ export default function BookingDetailScreen({ navigation, route }: BookingsScree
           <InvoiceSection invoices={b.invoices} onRetry={retry} />
 
           <Section title={t.timeline} testID="booking-detail-timeline">
+            {b.failed.history && <PartFailed part="history" onRetry={retry} />}
             {b.history.map(h => (
               <View key={h.id} style={styles.timelineItem}>
                 <View style={styles.timelineDot} />
