@@ -1,16 +1,13 @@
 import { http, HttpResponse } from 'msw';
-import { bookingService } from '@/services/bookingService';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { getSupabase, __resetSupabaseForTests } from '@/api/supabase';
 import { strings } from '@/constants/strings';
 import { StyleSheet } from 'react-native';
 import { BOOKING_STATUSES, BOOKING_STATUS_LABELS, BOOKINGS_SEARCH_MAX_PAGES } from '@/constants/bookingEnums';
-import { remainingLabel } from '@/hooks/booking/useAcceptCountdown';
 import { BOOKING_ID, BOOKING_NO, bookingBackend } from '../../../test/msw/booking';
 import { makeSession, resetMyVehicles, setOnboardingBackend, UID, vehicleRow } from '../../../test/msw/fixtures';
 import { server } from '../../../test/msw/server';
 import { urls } from '../../../test/msw/urls';
-import BookingDetailScreen from '@/screens/app/bookings/BookingDetailScreen';
 import BookingDetailsScreen from '@/screens/app/bookings/BookingDetailsScreen';
 import { __setBookingDetailPreview } from '@/config/bookingDetail';
 import { queryKeys } from '@/hooks/api/queryKeys';
@@ -53,22 +50,6 @@ const label = (i: number, over: Record<string, unknown> = {}) => ({
   branch_name: 'Kondapur',
   ...over,
 });
-
-/**
- * The API-backed booking detail (BookingDetailScreen), rendered on its own: a My Bookings card now opens
- * Booking Details (the UI-phase screen, fixtures), so this screen is no longer reached by tapping a card.
- */
-async function renderDetail() {
-  await getSupabase().auth.setSession(makeSession());
-  __resetSupabaseForTests();
-  useAuthStore.setState({ user: { id: UID, fullName: 'Test User', phone: '9876543210', roles: ['user'], permissions: [] } });
-  await renderScreen(BookingDetailScreen, { id: BOOKING_ID });
-}
-
-async function openDetail() {
-  await renderDetail();
-  await screen.findByTestId('booking-detail');
-}
 
 async function signedIn() {
   setOnboardingBackend({ hasDrivingLicense: true, vehicleCount: 1 });
@@ -120,106 +101,6 @@ describe('My Bookings', () => {
     bookingBackend.bookings = [row(0, 'awaiting_parts')];
     await openMyBookings();
     expect(await screen.findByTestId(`booking-${BOOKING_ID}-status`)).toHaveTextContent('Awaiting Parts');
-  });
-
-  it('detail: "Center hasn\'t accepted yet" with the countdown, services, legs, staff, the log; Requested actions disabled "Coming soon"', async () => {
-    bookingBackend.bookings = [row(0)];
-    bookingBackend.labels = [label(0, { branch_address: 'Road 1, Kondapur' })];
-    bookingBackend.packageRows = [{ id: 'p1', booking_id: BOOKING_ID, item_type: 'package', package_id: 'pkg-basic', package_name: 'Basic Service', price: 1599 }];
-    bookingBackend.packages = [{ id: 'pkg-basic', name: 'Basic Service', description: null, price: 1599, discounted_price: null, service_names: ['Engine oil', 'Oil filter'] }];
-    bookingBackend.legs = [
-      { booking_id: BOOKING_ID, leg: 'pickup', confirm_later: false, address_text: 'Kondapur, Hyderabad', contact_phone: '9999999999' },
-      { booking_id: BOOKING_ID, leg: 'drop', confirm_later: true, address_text: 'To be confirmed after service completion', contact_phone: '9999999999' },
-    ];
-    bookingBackend.history = [{ id: 'h1', booking_id: BOOKING_ID, from_status: null, to_status: 'requested', note: 'Booking created', created_at: '2026-12-01T06:00:58Z' }];
-    await openDetail();
-    expect(await screen.findByTestId('booking-waiting')).toHaveTextContent(/Center hasn't accepted yet · \d:\d\d/);
-    expect(screen.getByTestId('booking-waiting')).toHaveTextContent(t.waitingHelp, { exact: false });
-    expect(screen.getByTestId('booking-detail-services')).toHaveTextContent(/📦 Basic Service₹1,599• Engine oil• Oil filter/);
-    // No "Consultation" (Talk to Technician) row.
-    expect(screen.getByTestId('booking-detail-services')).not.toHaveTextContent(/Consultation|Talk to Technician/);
-    expect(screen.getByTestId('booking-detail')).toHaveTextContent(new RegExp(`${t.odometer}1200 km`));
-    expect(screen.getByTestId('booking-detail')).toHaveTextContent(new RegExp(`${t.logisticsSummary}Pickup & Drop`));
-    expect(screen.getByTestId('booking-detail-legs')).toHaveTextContent(new RegExp(t.confirmLater));
-    expect(screen.getByTestId('booking-detail-legs')).toHaveTextContent(new RegExp(`${t.driver}${t.notAssigned}`));
-    expect(screen.getByTestId('booking-detail-timeline')).toHaveTextContent('Requested — Booking created01 Dec 2026, 11:30 AM', { exact: false });
-    expect(screen.getByTestId('booking-detail-centre')).toHaveTextContent(/Road 1, Kondapur/);
-    // No technician yet: the web's two estimate lines; no invoice section, no progress.
-    expect(screen.getByTestId('booking-detail-estimate')).toHaveTextContent(`${t.estimate}${t.estimateNeedsTechnician}${t.noEstimate}`);
-    expect(screen.getByTestId('booking-detail-inspections')).toHaveTextContent(t.noInspections, { exact: false });
-    expect(screen.queryByTestId('booking-detail-invoice')).toBeNull();
-    expect(screen.queryByTestId('booking-detail-progress')).toBeNull();
-    for (const action of [t.reschedule, t.changeCentre, t.cancel, t.changeDrop]) {
-      expect(screen.getByTestId(`booking-action-${action}`).props.accessibilityState).toMatchObject({ disabled: true });
-    }
-    expect(screen.getByTestId('booking-actions-soon')).toHaveTextContent(t.comingSoon);
-  });
-
-  it('detail (Paid): estimate, service progress, inspections, invoice; the from → to log; only Cancel stays', async () => {
-    bookingBackend.bookings = [{ ...row(0, 'paid'), technician_id: 't-1' }];
-    bookingBackend.labels = [label(0)];
-    bookingBackend.history = [
-      { id: 'h1', booking_id: BOOKING_ID, from_status: null, to_status: 'requested', note: 'Booking created', created_at: '2026-11-10T04:00:00Z' },
-      { id: 'h2', booking_id: BOOKING_ID, from_status: 'accepted', to_status: 'at_center', note: null, created_at: '2026-11-10T05:00:00Z' },
-      { id: 'h3', booking_id: BOOKING_ID, from_status: 'invoiced', to_status: 'paid', note: 'Paid by UPI', created_at: '2026-11-10T09:00:00Z' },
-    ];
-    bookingBackend.estimations = [
-      {
-        id: 'e1',
-        booking_id: BOOKING_ID,
-        items: [{ name: 'Engine oil', price: 1200, status: 'todo' }, { name: 'Brake check', price: '300.5', status: 'in_progress' }],
-        labour_amount: 500,
-        parts_amount: '2799',
-        taxes: 239.68,
-        total_amount: '3235.68',
-        spare_parts_amount: null,
-        status: 'approved',
-        notes: 'Tax 8%',
-        change_note: 'Revised by customer',
-        created_at: '2026-11-10T06:00:00Z',
-      },
-    ];
-    bookingBackend.inspections = [{ id: 'i1', booking_id: BOOKING_ID, stage: 'at_center', odometer: 22010, fuel_level: null, created_at: '2026-11-10T05:30:00Z' }];
-    bookingBackend.invoices = [{ id: 'inv1', booking_id: BOOKING_ID, invoice_no: 'INV-C3162310', amount: 3235.68, taxes: 0, total_amount: 3235.68, payment_status: 'paid', payment_method: 'UPI', created_at: '2026-11-10T08:00:00Z' }];
-    await openDetail();
-    expect(await screen.findByTestId('booking-detail-status')).toHaveTextContent('Paid');
-    expect(screen.queryByTestId('booking-waiting')).toBeNull();
-    const est = screen.getByTestId('booking-detail-estimate');
-    expect(est).toHaveTextContent(/1\. Engine oil₹1,200/);
-    expect(est).toHaveTextContent(/2\. Brake check₹300\.50/);
-    expect(within(est).getByTestId('booking-detail-estimate-totals')).toHaveTextContent('Services₹2,799Labour₹500Service tax₹239.68Total₹3,235.68');
-    expect(est).toHaveTextContent(/Tax 8% · Revised by customer/);
-    expect(within(est).getByTestId('booking-detail-estimate-status')).toHaveTextContent('approved');
-    expect(screen.getByTestId('booking-detail-progress')).toHaveTextContent(`${t.serviceProgress}Engine oilTodoBrake checkIn progress`);
-    expect(screen.getByTestId('booking-detail-inspections')).toHaveTextContent(/At Center.*Odometer 22,010 · Fuel —.*10 Nov 2026, 11:00 AM/);
-    const inv = screen.getByTestId('booking-detail-invoice');
-    expect(inv).toHaveTextContent(/InvoiceINV-C3162310/);
-    expect(inv).toHaveTextContent(/Total₹3,235\.68/);
-    expect(within(inv).getByTestId('booking-detail-invoice-inv1-payment')).toHaveTextContent('paid · UPI');
-    const log = screen.getByTestId('booking-detail-timeline');
-    expect(log).toHaveTextContent(/Accepted → At service center/); // at_center → the web's label
-    expect(log).toHaveTextContent(/Invoiced → Paid — Paid by UPI/);
-    expect(screen.getByTestId(`booking-action-${t.cancel}`)).toBeTruthy();
-    for (const action of [t.reschedule, t.changeCentre, t.changeDrop]) {
-      expect(screen.queryByTestId(`booking-action-${action}`)).toBeNull();
-    }
-  });
-
-  it('detail: a section whose read fails shows its own error; the rest of the booking still loads', async () => {
-    bookingBackend.bookings = [row(0)];
-    bookingBackend.estimations = { status: 403, body: { code: '42501', message: 'permission denied' } };
-    bookingBackend.invoices = { status: 500, body: { message: 'boom' } };
-    await openDetail();
-    expect(await screen.findByTestId('booking-detail-estimate-error')).toHaveTextContent(t.sectionError, { exact: false });
-    expect(screen.getByTestId('booking-detail-invoice-error')).toBeTruthy();
-    expect(screen.getByTestId('booking-detail-inspections')).toHaveTextContent(t.noInspections, { exact: false });
-    expect(screen.getByTestId('booking-detail-status')).toHaveTextContent('Requested');
-  });
-
-  it('detail: no items and no concern → "None"', async () => {
-    bookingBackend.bookings = [row(0)];
-    await openDetail();
-    expect(await screen.findByTestId('booking-detail-services-none')).toHaveTextContent(t.none);
   });
 
   it('filter: an icon button (label "Filter", >= 44) opens a sheet with a Status multi-select; Apply filters on the server (status=in.(…)); a dot while active; Clear', async () => {
@@ -319,15 +200,6 @@ describe('My Bookings', () => {
     expect(new Set(bookingBackend.listPages).size).toBe(BOOKINGS_SEARCH_MAX_PAGES);
     expect(bookingBackend.listPages).not.toContain(25 * BOOKINGS_SEARCH_MAX_PAGES);
   });
-
-  it('countdown: created_at + 10 minutes, then gone', () => {
-    const created = '2026-11-26T07:54:39Z';
-    const at = (s: number) => Date.parse(created) + s * 1000;
-    expect(remainingLabel(created, at(57))).toBe('9:03');
-    expect(remainingLabel(created, at(599))).toBe('0:01');
-    expect(remainingLabel(created, at(600))).toBeNull();
-    expect(remainingLabel('nonsense', at(0))).toBeNull();
-  });
 });
 
 describe('permissions (my_permissions via menus)', () => {
@@ -411,60 +283,42 @@ describe('My Bookings tab (the same list)', () => {
   });
 });
 
-describe('Booking detail title', () => {
-  it('"Booking" while the booking loads, then "Booking <number>"; never the list\'s title', async () => {
-    bookingBackend.bookings = [row(0)];
-    bookingBackend.labels = [label(0)];
-    const real = bookingService.bookingDetail;
-    let release: () => void = () => undefined;
-    // The detail read stays pending until the loading title has been checked.
-    jest.spyOn(bookingService, 'bookingDetail').mockImplementationOnce(
-      id => new Promise(resolve => (release = () => resolve(real(id)))),
-    );
-    await renderDetail();
-    const header = () => within(screen.getByTestId('booking-detail')).getByRole('header');
-    expect(await screen.findByTestId('booking-detail')).toBeTruthy();
-    expect(header()).toHaveTextContent(t.detailLoadingTitle);
-    expect(header()).not.toHaveTextContent(strings.tabs.services);
-    await act(async () => release());
-    await waitFor(() => expect(header()).toHaveTextContent(t.detailTitle(BOOKING_NO)));
-  });
-});
+/** Tapping a real, signed-in booking: debug builds preview the fixtures, release builds show the real booking. */
+describe('My Bookings → Booking Details (a real booking)', () => {
+  afterEach(() => __setBookingDetailPreview(null));
 
-describe('Booking detail: a failing part never blocks the booking', () => {
-  it('history refused (403) → the booking shows, with "Couldn\'t load the status history." + Retry; never the list\'s message', async () => {
-    bookingBackend.bookings = [row(0)];
+  async function tapBooking() {
+    bookingBackend.bookings = [row(0, 'in_service')];
     bookingBackend.labels = [label(0)];
-    let refuse = true;
-    server.use(
-      http.get(urls.table('booking_status_history'), () =>
-        refuse
-          ? HttpResponse.json({ code: '42501', message: 'permission denied for table booking_status_history' }, { status: 403 })
-          : HttpResponse.json([{ id: 'h1', booking_id: BOOKING_ID, from_status: null, to_status: 'requested', note: 'Booking created', created_at: '2026-12-01T06:00:58Z' }]),
-      ),
-    );
-    await openDetail();
-    expect(screen.getByTestId('booking-detail-status')).toBeTruthy();
-    expect(screen.getByTestId('booking-detail-history-failed')).toHaveTextContent(`${t.partFailed.history}${t.retry}`);
-    expect(screen.queryByText(t.loadError)).toBeNull();
-    refuse = false;
-    await fireEvent.press(screen.getByTestId('booking-detail-history-retry'));
-    await waitFor(() => expect(screen.queryByTestId('booking-detail-history-failed')).toBeNull());
-    expect(screen.getByTestId('booking-detail-timeline')).toHaveTextContent(/Booking created/);
-  });
-
-  it('the booking itself missing → "Couldn\'t load this booking." (the list message is only for the list)', async () => {
-    bookingBackend.bookings = [row(0)];
     await openMyBookings();
-    await screen.findByTestId(`booking-${BOOKING_ID}`);
-    bookingBackend.bookings = [];
-    await fireEvent.press(screen.getByTestId(`booking-${BOOKING_ID}`));
-    expect(await screen.findByTestId('booking-detail-error')).toHaveTextContent(`${t.detailLoadError}${t.retry}`);
-    expect(screen.queryByText(t.loadError)).toBeNull();
+    await fireEvent.press(await screen.findByTestId(`booking-${BOOKING_ID}`));
+    return screen.findByTestId('booking-details');
+  }
+
+  it('debug build (preview on): the real booking number in the header, the fixture content in the sections', async () => {
+    __setBookingDetailPreview(true);
+    const detail = await tapBooking();
+    expect(screen.getByTestId('booking-details-no')).toHaveTextContent(`#${BOOKING_NO}`);
+    expect(screen.getByTestId('booking-details-vehicle-name')).toHaveTextContent('MG ZS EV');
+    expect(screen.getByTestId('overview-centre')).toHaveTextContent(/AutoCare Garage/);
+    expect(screen.getByTestId('overview-technician')).toHaveTextContent(/Ramesh Kumar/);
+    await act(async () => toggleSection('services'));
+    expect(within(sectionContent('services')).queryByTestId('services-empty')).toBeNull();
+    expect(detail).not.toHaveTextContent(/LD-1028/);
+  });
+
+  it('release build (preview off): the real header and Overview, every other section empty, no fixture data', async () => {
+    __setBookingDetailPreview(false);
+    const detail = await tapBooking();
+    expect(await screen.findByTestId('booking-details-no')).toHaveTextContent(`#${BOOKING_NO}`);
+    expect(screen.getByTestId('booking-details-vehicle-name')).toHaveTextContent('MG ZS EV');
+    expect(screen.getByTestId('overview-centre')).toHaveTextContent(/Kun Hyundai Service Centre/);
+    await act(async () => toggleSection('services'));
+    expect(within(sectionContent('services')).getByTestId('services-empty')).toBeTruthy();
+    expect(detail).not.toHaveTextContent(/LD-1028|AutoCare|Ramesh/);
   });
 });
 
-/** Booking Details with the preview off: what every release build shows (the real booking, no fixtures). */
 describe('Booking Details outside the preview (release builds)', () => {
   const EMPTY_IDS: Record<string, string> = {
     services: 'services-empty',

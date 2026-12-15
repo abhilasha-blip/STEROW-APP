@@ -130,18 +130,6 @@ export const BOOKING_STATUS_LABELS: Readonly<Record<BookingStatus, string>> = {
   cancelled: 'Cancelled',
 };
 
-/**
- * booking_estimations.items[].status (docs/api/ENDPOINTS.md row 104) → the web's "Service progress" labels.
- * Only "Todo" was seen on the web; the others are the snake_case values' plain labels.
- */
-export const ESTIMATE_ITEM_STATUS_LABELS: Readonly<Record<string, string>> = {
-  todo: 'Todo',
-  in_progress: 'In progress',
-  on_hold: 'On hold',
-  done: 'Done',
-  to_be_discussed: 'To be discussed',
-};
-
 export const VERIFIED_STATUSES: readonly string[] = ['requested'];
 export const STATUS_REQUESTED = 'requested';
 
@@ -160,8 +148,6 @@ export const BOOKING_TZ_OFFSET_MINUTES = 330;
  */
 export const SUNDAY_DAY_OF_WEEK = [0, 7] as const;
 
-/** The web's client-side "waiting for the center" countdown (TODO(backend): enforced on the server?). */
-export const ACCEPT_WINDOW_MINUTES = 10;
 
 /* ---------------------------------------------- limits ---------------------------------------------- */
 

@@ -29,7 +29,7 @@ import { useAuthStore } from '@/store/auth.store';
 import type { WizardValues } from '@/store/bookingWizardStore';
 import { __setBookingDetailScenario, __setInvoicePaymentMethod, __setQaAlignOpenSectionEnd, type BookingDetailScenario } from '@/config/bookingDetail';
 import type { BookingDetailSectionKey, InvoicePaymentMethod } from '@/types/bookingDetail';
-import { QA_BOOKABLE, QA_CENTRES_WITH_COORDS, QA_DETAIL, qaSlot, seedBooking } from './QaBooking';
+import { QA_BOOKABLE, QA_CENTRES_WITH_COORDS, qaSlot, seedBooking } from './QaBooking';
 import { QA_CATALOG } from './QaOnboarding';
 import { QA_REFERRAL_EMPTY, QA_REFERRAL_LONG, QA_DEALERS_LONG, QA_DEALER_EXTRAS_LONG, QA_REWARDS_EMPTY, QA_REWARDS_LONG, seedDealerDetail, seedDealers, seedReferral, seedRewards } from './QaLoyalty';
 import { createNavigationTheme, useTheme } from '@/theme';
@@ -198,7 +198,6 @@ const BOOK_SERVICE_SCENARIOS: Record<string, Scenario> = {
     booking: () => ({}),
   },
   'my-bookings': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'MyBookings', booking: () => ({}) },
-  'booking-detail': { vehicles: VEHICLES, dl: DL, counts: COUNTS, screen: 'BookingDetail', params: { id: QA_DETAIL.id }, booking: () => ({}) },
 };
 
 export const QA_DASHBOARD_SCENARIOS: Record<string, Scenario> = {

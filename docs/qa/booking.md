@@ -3,7 +3,7 @@
 - **Build:** Debug, `feat/book-service-api`, iPhone 18 Pro simulator (iOS 27.2), rebuilt with
   `@react-native-community/geolocation` and `@react-native-voice/voice` (both link and run: Speak shows,
   the speech permission is asked on the first tap only).
-- **How:** dev launch states `-qaScenario book-* / my-bookings / booking-detail` (`src/dev/QaDashboard.tsx`,
+- **How:** dev launch states `-qaScenario book-* / my-bookings` (the old `booking-detail` state and screen were removed; see `booking-details-*`) (`src/dev/QaDashboard.tsx`,
   data in `src/dev/QaBooking.ts`, shaped like the web capture). `-qaScroll` scrolls a step,
   `-qaLocation granted|denied` answers "My Location". The headless simulator can't be tapped, so
   interaction is covered by Jest + msw (`bookService.flow.test.tsx`, `myBookings.test.tsx`, …).

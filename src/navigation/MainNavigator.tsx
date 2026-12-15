@@ -32,7 +32,6 @@ import { useBookingWizardStore } from '@/store/bookingWizardStore';
 import { useBookingAccess } from '@/hooks/booking/useBookingData';
 import LightScreen from '@/components/LightScreen';
 import AppText from '@/components/AppText';
-import BookingDetailScreen from '@/screens/app/bookings/BookingDetailScreen';
 import BookingDetailsScreen from '@/screens/app/bookings/BookingDetailsScreen';
 import MyBookingsScreen from '@/screens/app/bookings/MyBookingsScreen';
 import { homeScreens } from './homeScreens';
@@ -97,7 +96,6 @@ function HomeStack() {
       <Home.Screen name="BookService" component={BookServiceNavigator} options={NO_SWIPE_BACK} />
       <Home.Screen name="BookingSuccess" component={screens.BookingSuccess} options={NO_SWIPE_BACK} />
       <Home.Screen name="MyBookings" component={screens.MyBookings} options={{ title: strings.myBookings.title }} />
-      <Home.Screen name="BookingDetail" component={screens.BookingDetail} />
       <Home.Screen name="BookingDetails" component={screens.BookingDetails} />
       <Home.Screen name="ReferFriend" component={screens.ReferFriend} />
     </Home.Navigator>
@@ -144,7 +142,7 @@ function ServicesBookings(props: ServicesStackScreenProps<'MyBookings'>) {
 
 /**
  * The My Bookings tab: the list (search + status filter) → booking detail. The same screens and hooks as
- * the Home stack's MyBookings / BookingDetail (dashboard Services tile, drawer), not a copy. Tabs stay.
+ * the Home stack's MyBookings / BookingDetails (dashboard Services tile, drawer), not a copy. Tabs stay.
  */
 function ServicesStack() {
   const { colors } = useTheme();
@@ -153,7 +151,6 @@ function ServicesStack() {
       screenOptions={{ headerShown: false, animation: SHELL_TRANSITION, contentStyle: { backgroundColor: colors.dashboard.background } }}
     >
       <Services.Screen name="MyBookings" component={ServicesBookings} options={{ title: strings.myBookings.title }} />
-      <Services.Screen name="BookingDetail" component={BookingDetailScreen} />
       <Services.Screen name="BookingDetails" component={BookingDetailsScreen} />
     </Services.Navigator>
   );

@@ -2,7 +2,7 @@ import { haversineKm, distanceKm, formatDistance } from '@/utils/booking/haversi
 import { formatKm, odometerError, parseOdometer, validateOdometer } from '@/utils/booking/odometer';
 import { effectivePrice, formatRupees, totalPrice } from '@/utils/booking/price';
 import { BOOKING_STATUSES, BOOKING_STATUS_LABELS } from '@/constants/bookingEnums';
-import { categoryLabel, estimateItemStatusLabel, statusLabel, titleCase } from '@/utils/booking/status';
+import { categoryLabel, statusLabel, titleCase } from '@/utils/booking/status';
 import { matchesBookingSearch } from '@/utils/booking/search';
 import { istDateTime } from '@/utils/booking/time';
 import type { BookingListItem } from '@/services/bookingTypes';
@@ -84,11 +84,6 @@ describe('status / labels', () => {
       'Estimate rejected', 'In service', 'Service completed', 'Invoiced', 'Paid', 'Out for delivery', 'Delivered', 'Cancelled',
     ]);
     expect(Object.keys(BOOKING_STATUS_LABELS)).toEqual([...BOOKING_STATUSES]);
-  });
-  it('estimate item statuses → Service progress labels', () => {
-    expect(['todo', 'in_progress', 'on_hold', 'done', 'to_be_discussed', 'waiting_parts', null].map(estimateItemStatusLabel)).toEqual([
-      'Todo', 'In progress', 'On hold', 'Done', 'To be discussed', 'Waiting Parts', '',
-    ]);
   });
   it('categories title-cased; "INTERIROR" shown as "Interior"', () => {
     expect(categoryLabel('ESSENTIAL SERVICES')).toBe('Essential Services');

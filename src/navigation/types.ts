@@ -61,7 +61,6 @@ export type HomeStackParamList = {
   /** The user's bookings (service_bookings + booking_labels), newest first. */
   MyBookings: undefined;
   /** One booking (/bookings/:id on the web). */
-  BookingDetail: { id: string };
   /**
    * Booking Details (docs/design/booking-details): vehicle card + accordion. Opened from a My Bookings card.
    * `section`: the section to open first (default Booking Overview).
@@ -90,7 +89,7 @@ export type DealersStackParamList = {
  * The Services tab's stack: the same My Bookings list and booking detail as the Home stack (same route
  * names and components, so a booking opens the same detail screen from either place).
  */
-export type ServicesStackParamList = Pick<HomeStackParamList, 'MyBookings' | 'BookingDetail' | 'BookingDetails'>;
+export type ServicesStackParamList = Pick<HomeStackParamList, 'MyBookings' | 'BookingDetails'>;
 
 /** Bottom tabs (Home, Services = My Bookings, Rewards = My Rewards, Dealers, and a "Coming soon" Help tab). */
 export type TabParamList = {
