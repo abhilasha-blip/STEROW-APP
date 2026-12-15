@@ -35,6 +35,15 @@ export const makeDetailCard = ({ colors, radius }: Theme): ViewStyle => ({
   }),
 });
 
+/** The bordered panel inside an open section (designs 05, 06, 08, 11, 12): hairline border, radius 12. */
+export const makeInnerCard = ({ colors, radius }: Theme): ViewStyle => ({
+  borderRadius: radius.md,
+  borderWidth: StyleSheet.hairlineWidth,
+  borderColor: colors.bookingDetail.cardBorder,
+  backgroundColor: colors.bookingDetail.card,
+  padding: 10,
+});
+
 const SERVICE_ICONS: Record<ServiceIconKey, Icon> = {
   oil: OilIcon,
   airFilter: AirFilterIcon,
@@ -76,7 +85,7 @@ export function StatusChip({ label, variant, icon: I, testID }: { label: string;
   const pick = (token: ColorToken) => resolveColor(theme.colors, token);
   return (
     <View testID={testID} style={[styles.chip, { backgroundColor: pick(c.bg) }, c.border && [styles.chipOutlined, { borderColor: pick(c.border) }]]}>
-      {I && <I width={16} height={16} color={pick(c.icon)} />}
+      {I && <I width={14} height={14} color={pick(c.icon)} />}
       <AppText variant="tinyStrong" color={c.text} maxFontSizeMultiplier={1.2}>
         {label}
       </AppText>
@@ -96,8 +105,8 @@ export function DashedAddButton({ label, onPress, compact = false, testID }: { l
       accessibilityLabel={label}
       style={({ pressed }) => [styles.dashed, compact && styles.dashedCompact, pressed && styles.pressed]}
     >
-      <PlusIcon width={20} height={20} color={colors.bookingDetail.accent} />
-      <AppText variant="rowTitle" color="bookingDetail.accent">
+      <PlusIcon width={compact ? 16 : 18} height={compact ? 16 : 18} color={colors.bookingDetail.accent} />
+      <AppText variant={compact ? 'spotButton' : 'centreName'} color="bookingDetail.accent">
         {label}
       </AppText>
     </Pressable>
@@ -111,6 +120,7 @@ export function DetailButton({
   onPress,
   filled = false,
   lines = 1,
+  shrink = false,
   testID,
   style,
 }: {
@@ -120,6 +130,8 @@ export function DetailButton({
   filled?: boolean;
   /** Label lines before it truncates (2 for narrow buttons, so the label wraps instead). */
   lines?: number;
+  /** One line that shrinks (down to 80%) rather than wrapping (Download Invoice, design 08). */
+  shrink?: boolean;
   testID?: string;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -134,21 +146,23 @@ export function DetailButton({
       accessibilityLabel={label}
       style={({ pressed }) => [styles.button, filled ? styles.buttonFilled : styles.buttonOutline, pressed && styles.pressed, style]}
     >
-      {I && <I width={18} height={18} color={fg} />}
-      <AppText variant="spotButton" color={filled ? 'bookingDetail.onPrimary' : 'bookingDetail.accent'} numberOfLines={lines} maxFontSizeMultiplier={1.2} style={styles.buttonLabel}>
+      {I && <I width={16} height={16} color={fg} />}
+      <AppText variant="spotButton" color={filled ? 'bookingDetail.onPrimary' : 'bookingDetail.accent'} numberOfLines={shrink ? 1 : lines} adjustsFontSizeToFit={shrink} minimumFontScale={0.8} maxFontSizeMultiplier={1.2} style={styles.buttonLabel}>
         {label}
       </AppText>
     </Pressable>
   );
 }
 
-/** Icon-only 44pt button (trash, call, refresh): `accessibilityLabel` is required. */
+/** Icon-only 44pt button (trash, call, refresh): `accessibilityLabel` is required. `compact`: drawn 28 × 32
+ * with an 18pt icon (estimate rows, design 10); hitSlop keeps the touch target at 44pt. */
 export function IconButton({
   icon: I,
   color,
   onPress,
   accessibilityLabel,
   bordered = false,
+  compact = false,
   testID,
 }: {
   icon: Icon;
@@ -156,6 +170,7 @@ export function IconButton({
   onPress: () => void;
   accessibilityLabel: string;
   bordered?: boolean;
+  compact?: boolean;
   testID?: string;
 }) {
   const styles = useThemedStyles(makeStyles);
@@ -165,9 +180,10 @@ export function IconButton({
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      style={({ pressed }) => [styles.iconButton, bordered && styles.iconButtonBordered, pressed && styles.pressed]}
+      hitSlop={compact ? { top: 6, bottom: 6, left: 8, right: 8 } : undefined}
+      style={({ pressed }) => [styles.iconButton, compact && styles.iconButtonCompact, bordered && styles.iconButtonBordered, pressed && styles.pressed]}
     >
-      <I width={22} height={22} color={color} />
+      <I width={compact ? 18 : 22} height={compact ? 18 : 22} color={color} />
     </Pressable>
   );
 }
@@ -192,14 +208,14 @@ export function EmptyState({ title, help, testID }: { title: string; help?: stri
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
     tile: { borderRadius: radius.md, backgroundColor: colors.bookingDetail.iconTile, alignItems: 'center', justifyContent: 'center' },
-    chip: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 28, paddingHorizontal: 10, borderRadius: radius.pill },
+    chip: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 26, paddingHorizontal: 8, borderRadius: radius.pill },
     chipOutlined: { borderWidth: 1 },
     dashed: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 8,
-      minHeight: 48,
+      minHeight: 44,
       borderRadius: radius.md,
       borderWidth: 1,
       borderStyle: 'dashed',
@@ -211,15 +227,16 @@ const makeStyles = ({ colors, radius }: Theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 8,
+      gap: 6,
       minHeight: 44,
-      paddingHorizontal: 12,
+      paddingHorizontal: 8,
       borderRadius: radius.md,
     },
     buttonFilled: { backgroundColor: colors.bookingDetail.primary },
     buttonOutline: { borderWidth: 1, borderColor: colors.bookingDetail.outline, backgroundColor: colors.bookingDetail.card },
     buttonLabel: { flexShrink: 1, textAlign: 'center' },
     iconButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md },
+    iconButtonCompact: { width: 28, height: 32 },
     iconButtonBordered: { borderWidth: 1, borderColor: colors.bookingDetail.outline, backgroundColor: colors.bookingDetail.card },
     empty: { paddingVertical: 20, alignItems: 'center', gap: 4 },
     center: { textAlign: 'center' },

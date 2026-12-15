@@ -9,18 +9,17 @@ afterEach(() => {
 });
 
 describe('G. Service Gallery', () => {
-  it('title, subtitle, "5 items", groups by service with their thumbnails; the 7-day footnote', async () => {
+  it('title, subtitle, "5 items", groups by service with their thumbnails; the design\'s file-limits footnote', async () => {
     await renderDetails('inService', 'gallery');
     const c = sectionContent('gallery');
     expect(c).toHaveTextContent(/^Service GalleryPhotos and videos from your vehicle service5 items/);
-    expect(within(c).getByTestId('gallery-group-g1')).toHaveTextContent(/^Oil ChangeOld oil drain and new oil fill photos \/ videos\./);
+    expect(within(c).getByTestId('gallery-group-g1')).toHaveTextContent(/^Oil ChangeOld oil drain and new oil fill photos\/videos\./);
     expect(within(within(c).getByTestId('gallery-group-g1')).getAllByRole('imagebutton')).toHaveLength(3);
     expect(within(within(c).getByTestId('gallery-group-g2')).getAllByRole('imagebutton')).toHaveLength(2);
     expect(within(c).getByTestId('gallery-f1-duration')).toHaveTextContent('0:15');
     expect(within(c).getByTestId('gallery-f1').props.accessibilityLabel).toBe('Video, 0:15: New engine oil (0W-30). Open');
     expect(within(c).getByTestId('gallery-f2').props.accessibilityLabel).toBe('Photo: Filling new oil. Open');
-    expect(within(c).getByTestId('gallery-footnote')).toHaveTextContent('Files stay available for 7 days after upload.');
-    expect(c).not.toHaveTextContent(/MB|Supports/);
+    expect(within(c).getByTestId('gallery-footnote')).toHaveTextContent('*Supports Photos (JPEG, PNG) and Videos (MP4). Max 100 MB per file.');
   });
 
   it('tap opens the viewer on that file (across groups); the video page has play controls', async () => {

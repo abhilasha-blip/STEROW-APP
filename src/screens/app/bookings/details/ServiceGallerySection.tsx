@@ -72,14 +72,14 @@ export default function ServiceGallerySection({ gallery }: { gallery: BookingGal
     <View testID="gallery" style={styles.panel}>
       <View style={styles.head}>
         <View style={styles.flex}>
-          <AppText variant="bookingTitle" color="bookingDetail.title">
+          <AppText variant="cardTitle" color="bookingDetail.title">
             {g.title}
           </AppText>
-          <AppText variant="rowSubtitle" color="bookingDetail.muted">
+          <AppText variant="meta" color="bookingDetail.muted">
             {g.subtitle}
           </AppText>
         </View>
-        <AppText testID="gallery-count" variant="rowTitle" color="bookingDetail.accent">
+        <AppText testID="gallery-count" variant="centreName" color="bookingDetail.accent">
           {g.count(files.length)}
         </AppText>
       </View>
@@ -88,12 +88,12 @@ export default function ServiceGallerySection({ gallery }: { gallery: BookingGal
         .map(gr => (
           <View key={gr.id} testID={`gallery-group-${gr.id}`} style={styles.group}>
             <View style={styles.groupHead}>
-              <IconTile icon={serviceIcon(gr.icon)} size={40} iconSize={22} style={styles.round} />
+              <IconTile icon={serviceIcon(gr.icon)} size={34} iconSize={20} style={styles.round} />
               <View style={styles.flex}>
-                <AppText variant="rowTitle" color="bookingDetail.text">
+                <AppText variant="centreName" color="bookingDetail.title">
                   {gr.serviceName}
                 </AppText>
-                <AppText variant="rowSubtitle" color="bookingDetail.muted" numberOfLines={1}>
+                <AppText variant="meta" color="bookingDetail.muted" numberOfLines={1}>
                   {gr.description}
                 </AppText>
               </View>
@@ -105,7 +105,10 @@ export default function ServiceGallerySection({ gallery }: { gallery: BookingGal
             </View>
           </View>
         ))}
-      <AppText testID="gallery-footnote" variant="meta" color="bookingDetail.subtle">
+      <AppText testID="gallery-footnote" variant="tiny" color="bookingDetail.muted" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.85}>
+        <AppText variant="tiny" color="bookingDetail.danger">
+          *
+        </AppText>
         {g.footnote}
       </AppText>
       <MediaViewer items={media} index={viewing} onClose={() => setViewing(null)} />
@@ -115,12 +118,12 @@ export default function ServiceGallerySection({ gallery }: { gallery: BookingGal
 
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
-    panel: { gap: 10 },
+    panel: { gap: 8 },
     head: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     flex: { flex: 1 },
-    group: { gap: 10, padding: 10, borderRadius: radius.md, borderWidth: 1, borderColor: colors.bookingDetail.divider },
+    group: { gap: 8, padding: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.bookingDetail.divider },
     groupHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-    round: { borderRadius: 20 },
+    round: { borderRadius: 17 },
     thumbs: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
     // A fixed height: '%' width + aspectRatio in a wrapping row lays out at zero width on device.
     thumb: { width: '31.5%', height: 76, borderRadius: radius.sm, overflow: 'hidden', backgroundColor: colors.bookingDetail.photo },

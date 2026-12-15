@@ -2,8 +2,8 @@ import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import RouteIcon from '@/assets/icons/booking-detail/route.svg';
-import PhoneIcon from '@/assets/icons/book-service/phone.svg';
-import PinIcon from '@/assets/icons/book-service/pin.svg';
+import PhoneIcon from '@/assets/icons/booking-detail/phone-filled.svg';
+import PinIcon from '@/assets/icons/booking-detail/pin-filled.svg';
 import ClockIcon from '@/assets/icons/loyalty/clock.svg';
 import AppText from '@/components/AppText';
 import { bookingDetailStrings as t } from '@/constants/bookingDetailStrings';
@@ -38,17 +38,18 @@ function Leg({ leg, centreName, last }: { leg: LogisticsLeg; centreName: string;
     <View testID={`leg-${leg.leg}`} style={styles.leg}>
       <View style={styles.rail}>
         <View style={[styles.pinCircle, { backgroundColor: pickup ? c.pickupPinBg : c.dropPinBg }]}>
-          <PinIcon width={22} height={22} color={pickup ? c.pickupPin : c.dropPin} />
+          <PinIcon width={18} height={18} color={pickup ? c.pickupPin : c.dropPin} />
         </View>
-        {!last && <DashedLine color={c.timeline} />}
+        {/* The rail runs on past the pickup even when it is the only leg (design 04). */}
+        {(!last || pickup) && <DashedLine color={c.timeline} />}
       </View>
       <View style={[styles.legBody, !last && styles.legBodyGap]}>
-        <AppText variant="cardSubtitle" color="bookingDetail.muted">
+        <AppText variant="rowSubtitle" color="bookingDetail.muted">
           {pickup ? p.pickupAddress : p.dropAddress}
         </AppText>
         {leg.confirmLater ? (
           <>
-            <AppText testID={`leg-${leg.leg}-address`} variant="cardSubtitle" color="bookingDetail.subtle">
+            <AppText testID={`leg-${leg.leg}-address`} variant="rowSubtitle" color="bookingDetail.subtle">
               {p.confirmLater}
             </AppText>
             {!pickup && (
@@ -60,7 +61,7 @@ function Leg({ leg, centreName, last }: { leg: LogisticsLeg; centreName: string;
             )}
           </>
         ) : (
-          <AppText testID={`leg-${leg.leg}-address`} variant="cardSubtitle" color="bookingDetail.text">
+          <AppText testID={`leg-${leg.leg}-address`} variant="rowSubtitle" color="bookingDetail.title">
             {leg.addressText}
           </AppText>
         )}
@@ -69,10 +70,10 @@ function Leg({ leg, centreName, last }: { leg: LogisticsLeg; centreName: string;
             <View testID={`leg-${leg.leg}-driver`} style={styles.driverRow}>
               <InitialAvatar name={leg.driver.name} size={48} max={2} />
               <View style={styles.driverText}>
-                <AppText variant="rowTitle" color="bookingDetail.text">
+                <AppText variant="centreName" color="bookingDetail.title">
                   {leg.driver.name}
                 </AppText>
-                <AppText variant="rowSubtitle" color="bookingDetail.muted">
+                <AppText variant="meta" color="bookingDetail.muted">
                   {p.driverRole}
                 </AppText>
               </View>
@@ -92,7 +93,7 @@ function Leg({ leg, centreName, last }: { leg: LogisticsLeg; centreName: string;
                 </View>
                 <View style={styles.stats}>
                   <View testID={`leg-${leg.leg}-eta`} style={styles.stat} accessible>
-                    <ClockIcon width={24} height={24} color={c.accent} />
+                    <ClockIcon width={22} height={22} color={c.accent} />
                     <View>
                       <AppText variant="meta" color="bookingDetail.muted">
                         {p.eta}
@@ -104,7 +105,7 @@ function Leg({ leg, centreName, last }: { leg: LogisticsLeg; centreName: string;
                   </View>
                   <View style={styles.statDivider} />
                   <View testID={`leg-${leg.leg}-distance`} style={styles.stat} accessible>
-                    <RouteIcon width={24} height={24} color={c.accent} />
+                    <RouteIcon width={22} height={22} color={c.accent} />
                     <View>
                       <AppText variant="meta" color="bookingDetail.muted">
                         {p.distance}
@@ -168,23 +169,23 @@ const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
     timeline: { paddingTop: 4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.bookingDetail.divider },
     leg: { flexDirection: 'row', gap: 12 },
-    rail: { width: 40, alignItems: 'center', paddingTop: 8 },
-    pinCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+    rail: { width: 32, alignItems: 'center', paddingTop: 8 },
+    pinCircle: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
     legBody: { flex: 1, paddingTop: 8, gap: 2 },
-    legBodyGap: { paddingBottom: 16 },
+    legBodyGap: { paddingBottom: 12 },
     textButton: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
     driverCard: {
-      marginTop: 12,
+      marginTop: 8,
       borderRadius: radius.md,
       borderWidth: 1,
       borderColor: colors.bookingDetail.divider,
       backgroundColor: colors.bookingDetail.card,
       overflow: 'hidden',
     },
-    driverRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, backgroundColor: colors.bookingDetail.background },
+    driverRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10, backgroundColor: colors.bookingDetail.band },
     driverText: { flex: 1 },
     mapWrap: { padding: 8 },
-    stats: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 12, paddingTop: 4 },
+    stats: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 10, paddingTop: 2 },
     stat: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 },
     statDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginHorizontal: 8, backgroundColor: colors.bookingDetail.divider },
     pending: { marginTop: 6 },

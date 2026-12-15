@@ -8,7 +8,7 @@ import { bookingDetailStrings as t } from '@/constants/bookingDetailStrings';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import type { BookingTrackService, ServiceItemStatus } from '@/types/bookingDetail';
 import { formatDateTimeRelative } from '@/utils/booking/bookingDetailFormat';
-import { EmptyState, IconButton, IconTile, StatusChip, serviceIcon, useComingSoon, type ChipVariant, type Icon } from './parts';
+import { EmptyState, IconButton, IconTile, StatusChip, makeInnerCard, serviceIcon, useComingSoon, type ChipVariant, type Icon } from './parts';
 
 const k = t.track;
 
@@ -20,7 +20,7 @@ export const TRACK_CHIPS: Record<ServiceItemStatus, { variant: ChipVariant; icon
 };
 
 /**
- * F. Track Service (06): "Service Items (5)", "Updated: Today, 2:18 PM" (one line each) and a refresh button
+ * F. Track Service (06): "Service Items (5)", "Last updated: Today, 2:18 PM" (one line each) and a refresh button
  * ("Coming soon"); one row per service with its icon tile, name, subtitle and status chip.
  */
 export default function TrackServiceSection({ track, now }: { track: BookingTrackService | null; now?: Date }) {
@@ -33,13 +33,13 @@ export default function TrackServiceSection({ track, now }: { track: BookingTrac
   return (
     <View testID="track" style={styles.panel}>
       <View style={styles.head}>
-        <AppText variant="bookingTitle" color="bookingDetail.title" numberOfLines={1} style={styles.title}>
+        <AppText variant="cardTitle" color="bookingDetail.title" numberOfLines={1} style={styles.title}>
           {k.items(track.items.length)}
         </AppText>
         <AppText
           testID="track-updated"
-          variant="meta"
-          color="bookingDetail.subtle"
+          variant="tiny"
+          color="bookingDetail.muted"
           numberOfLines={1}
           adjustsFontSizeToFit
           minimumFontScale={0.85}
@@ -53,12 +53,12 @@ export default function TrackServiceSection({ track, now }: { track: BookingTrac
         const chip = TRACK_CHIPS[item.status] ?? TRACK_CHIPS.pending;
         return (
           <View key={item.id} testID={`track-${item.id}`} style={styles.row}>
-            <IconTile icon={serviceIcon(item.icon)} size={40} iconSize={22} />
+            <IconTile icon={serviceIcon(item.icon)} size={30} iconSize={18} style={styles.round} />
             <View style={styles.flex}>
-              <AppText variant="rowTitle" color="bookingDetail.text">
+              <AppText variant="spotButton" color="bookingDetail.title">
                 {item.name}
               </AppText>
-              <AppText variant="rowSubtitle" color="bookingDetail.muted">
+              <AppText variant="tiny" color="bookingDetail.muted">
                 {item.subtitle}
               </AppText>
             </View>
@@ -70,9 +70,10 @@ export default function TrackServiceSection({ track, now }: { track: BookingTrac
   );
 }
 
-const makeStyles = ({ colors, radius }: Theme) =>
-  StyleSheet.create({
-    panel: { gap: 8 },
+const makeStyles = (theme: Theme) => {
+  const { colors, radius } = theme;
+  return StyleSheet.create({
+    panel: { ...makeInnerCard(theme), padding: 8, gap: 6 },
     head: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     flex: { flex: 1 },
     /** One line each: the title keeps its width; "Updated: …" takes what's left (shrinks a little if it must). */
@@ -81,10 +82,13 @@ const makeStyles = ({ colors, radius }: Theme) =>
     row: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 12,
-      padding: 10,
+      gap: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
       borderRadius: radius.md,
       borderWidth: 1,
       borderColor: colors.bookingDetail.divider,
     },
+    round: { borderRadius: 15 },
   });
+};

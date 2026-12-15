@@ -15,16 +15,16 @@ afterEach(() => {
 const LABELS = ['Front View', 'Rear View', 'Left Side View', 'Right Side View', 'Interior View', 'Odometer Reading', 'Tyres (Side 1)', 'Tyres (Side 2)'];
 
 describe('E. Inspections', () => {
-  it('customer view (read-only): "3/8 uploaded", eight labelled tiles, "Awaiting photo" instead of Take Photo, no Add More', async () => {
+  it('design 05: "3/8 uploaded", eight labelled tiles, Take Photo on the empty ones and "+ Add More Photo / Video"', async () => {
     await renderDetails('inService', 'inspections');
     const c = sectionContent('inspections');
     expect(c).toHaveTextContent(/^Vehicle Inspection3\/8 uploaded/);
     expect(within(c).getByTestId('inspections-count').props.accessibilityLabel).toBe('3 of 8 photos uploaded');
     expect(c).toHaveTextContent(new RegExp(LABELS.map(l => l.replace(/[()]/g, '\\$&')).join('.*')));
     expect(within(c).getByTestId('inspection-front').props.accessibilityLabel).toBe('Front View, uploaded. Open photo');
-    expect(within(c).getByTestId('inspection-right-awaiting')).toHaveTextContent('Awaiting photo');
-    expect(within(c).queryByText('Take Photo')).toBeNull();
-    expect(within(c).queryByTestId('inspections-add')).toBeNull();
+    expect(within(c).getAllByText('Take Photo')).toHaveLength(5);
+    expect(within(c).queryByText('Awaiting photo')).toBeNull();
+    expect(within(c).getByTestId('inspections-add')).toHaveTextContent('Add More Photo / Video');
   });
 
   it('tapping a photo opens the full-screen viewer on it; swipeable list; close', async () => {
@@ -37,18 +37,23 @@ describe('E. Inspections', () => {
     expect(screen.queryByTestId('media-viewer')).toBeNull();
   });
 
-  it('canCapture: Take Photo on empty tiles and "+ Add More Photo / Video", both "Coming soon"', async () => {
+  it('Take Photo and Add More are "Coming soon"; canCapture={false}: "Awaiting photo", no Add More', async () => {
     const inspections = buildBookingDetailFixture('inService', 'b').inspections;
     await render(
       <Providers>
-        <InspectionsSection inspections={inspections} canCapture />
+        <InspectionsSection inspections={inspections} />
       </Providers>,
     );
-    expect(screen.getAllByText('Take Photo')).toHaveLength(5);
-    expect(screen.queryByText('Awaiting photo')).toBeNull();
-    expect(screen.getByTestId('inspections-add')).toHaveTextContent('Add More Photo / Video');
     await fireEvent.press(screen.getByTestId('inspection-odometer-capture'));
     expect(await screen.findByText('Coming soon')).toBeTruthy();
+    await render(
+      <Providers>
+        <InspectionsSection inspections={inspections} canCapture={false} />
+      </Providers>,
+    );
+    expect(screen.getByTestId('inspection-right-awaiting')).toHaveTextContent('Awaiting photo');
+    expect(screen.queryByText('Take Photo')).toBeNull();
+    expect(screen.queryByTestId('inspections-add')).toBeNull();
   });
 
   it('no inspections yet (Requested): empty state', async () => {

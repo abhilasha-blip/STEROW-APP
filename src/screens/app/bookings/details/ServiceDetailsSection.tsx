@@ -23,7 +23,7 @@ export default function ServiceDetailsSection({ services }: { services: BookingS
     <View testID="services-list">
       {services.items.map((item, i) => (
         <View key={item.id} testID={`service-${item.id}`} style={[styles.row, i > 0 && styles.divider]}>
-          <AppText variant="cardSubtitle" color="bookingDetail.text" style={styles.name}>
+          <AppText variant="rowSubtitle" color="bookingDetail.title" style={styles.name}>
             {item.name}
           </AppText>
           {edit && (
@@ -31,6 +31,7 @@ export default function ServiceDetailsSection({ services }: { services: BookingS
               testID={`service-${item.id}-remove`}
               icon={TrashIcon}
               color={colors.bookingDetail.danger}
+              compact
               onPress={soon}
               accessibilityLabel={t.services.removeA11y(item.name)}
             />
@@ -48,8 +49,8 @@ export default function ServiceDetailsSection({ services }: { services: BookingS
 
 const makeStyles = ({ colors }: Theme) =>
   StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: 8 },
+    row: { flexDirection: 'row', alignItems: 'center', minHeight: 38, gap: 8 },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.bookingDetail.divider },
-    name: { flex: 1, paddingVertical: 10 },
-    add: { marginTop: 12 },
+    name: { flex: 1, paddingVertical: 8 },
+    add: { marginTop: 10 },
   });

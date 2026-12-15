@@ -15,7 +15,7 @@ import { bookingDetailStrings as t } from '@/constants/bookingDetailStrings';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import type { BookingInvoice, InvoicePaymentMethod, PaymentStatus } from '@/types/bookingDetail';
 import { formatDateTimeIst, formatIndianNumber, formatInr } from '@/utils/booking/bookingDetailFormat';
-import { DetailButton, EmptyState, IconTile, StatusChip, serviceIcon, useComingSoon, type ChipVariant, type Icon } from './parts';
+import { DetailButton, EmptyState, IconTile, StatusChip, makeInnerCard, serviceIcon, useComingSoon, type ChipVariant, type Icon } from './parts';
 
 const v = t.invoice;
 
@@ -56,9 +56,9 @@ function MethodCard({
       style={({ pressed }) => [styles.method, selected ? styles.methodSelected : styles.methodIdle, pressed && styles.pressed]}
     >
       <View style={styles.methodTitle}>
-        <I width={24} height={24} color={fg} />
+        <I width={20} height={20} color={fg} />
         <AppText
-          variant="rowTitle"
+          variant="centreName"
           color={selected ? 'bookingDetail.onPrimary' : 'bookingDetail.accent'}
           numberOfLines={1}
           adjustsFontSizeToFit
@@ -67,19 +67,19 @@ function MethodCard({
         >
           {label}
         </AppText>
+        {selected && (
+          <View style={styles.check} pointerEvents="none">
+            <CheckCircleIcon testID={`invoice-pay-${method}-check`} width={18} height={18} color={colors.bookingDetail.onPrimary} />
+          </View>
+        )}
       </View>
       {!!reward && (
-        <AppText testID="invoice-reward" variant="tiny" color={selected ? 'bookingDetail.onPrimary' : 'bookingDetail.text'} style={styles.reward}>
+        <AppText testID="invoice-reward" variant="tiny" numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.9} color={selected ? 'bookingDetail.onPrimary' : 'bookingDetail.text'} style={styles.reward}>
           <View style={styles.rewardBadge}>
             <StarIcon width={10} height={10} color={colors.bookingDetail.rewardStar} />
           </View>{' '}
           {reward}
         </AppText>
-      )}
-      {selected && (
-        <View style={styles.check}>
-          <CheckCircleIcon testID={`invoice-pay-${method}-check`} width={18} height={18} color={colors.bookingDetail.onPrimary} />
-        </View>
       )}
     </Pressable>
   );
@@ -107,70 +107,70 @@ export default function InvoiceSection({ invoice }: { invoice: BookingInvoice | 
   return (
     <View testID="invoice" style={styles.panel}>
       <View style={styles.titleRow}>
-        <AppText variant="sectionTitle" color="bookingDetail.title" style={styles.flex}>
+        <AppText variant="bookingTitle" color="bookingDetail.title" style={styles.flex}>
           {v.title}
         </AppText>
         <StatusChip testID="invoice-status" label={chip.label} variant={chip.variant} icon={chip.icon} />
       </View>
       <View style={styles.metaRow}>
-        <AppText testID="invoice-no" variant="cardSubtitle" color="bookingDetail.muted" style={styles.flex}>
+        <AppText testID="invoice-no" variant="rowSubtitle" color="bookingDetail.muted" style={styles.flex}>
           {invoice.invoiceNo}
         </AppText>
-        <AppText testID="invoice-issued" variant="meta" color="bookingDetail.subtle">
+        <AppText testID="invoice-issued" variant="tiny" color="bookingDetail.muted">
           {v.issuedOn(formatDateTimeIst(invoice.issuedAt))}
         </AppText>
       </View>
       <View style={styles.rule} />
-      <AppText variant="rowTitle" color="bookingDetail.text">
+      <AppText variant="centreName" color="bookingDetail.title">
         {v.serviceItems}
       </AppText>
       <View style={styles.tableHead}>
-        <AppText variant="rowSubtitle" color="bookingDetail.text" style={styles.flex}>
+        <AppText variant="meta" color="bookingDetail.text" style={styles.flex}>
           {v.columnItem}
         </AppText>
-        <AppText variant="rowSubtitle" color="bookingDetail.text">
+        <AppText variant="meta" color="bookingDetail.text">
           {v.columnAmount}
         </AppText>
       </View>
       {invoice.lines.map((line, i) => (
         <View key={line.id} testID={`invoice-line-${line.id}`} style={[styles.line, i > 0 && styles.divider]}>
-          <IconTile icon={serviceIcon(line.icon)} size={36} iconSize={20} style={styles.round} />
+          <IconTile icon={serviceIcon(line.icon)} size={30} iconSize={18} style={styles.round} />
           <View style={styles.flex}>
-            <AppText variant="centreName" color="bookingDetail.text">
+            <AppText variant="spotButton" color="bookingDetail.title">
               {line.name}
             </AppText>
-            <AppText variant="meta" color="bookingDetail.muted">
+            <AppText variant="tiny" color="bookingDetail.muted">
               {line.subtitle}
             </AppText>
           </View>
-          <AppText variant="cardSubtitle" color="bookingDetail.text">
+          <AppText variant="spotButton" color="bookingDetail.title">
             {formatIndianNumber(line.amount)}
           </AppText>
         </View>
       ))}
       <View style={styles.totals}>
         <View testID="invoice-subtotal" style={styles.totalRow}>
-          <AppText variant="cardSubtitle" color="bookingDetail.text" style={styles.flex}>
+          <AppText variant="rowSubtitle" color="bookingDetail.text" style={styles.flex}>
             {v.subtotal}
           </AppText>
-          <AppText variant="cardSubtitle" color="bookingDetail.text">
+          <AppText variant="spotButton" color="bookingDetail.title">
             {formatIndianNumber(invoice.subtotal)}
           </AppText>
         </View>
         <View testID="invoice-taxes" style={styles.totalRow}>
-          <AppText variant="cardSubtitle" color="bookingDetail.text" style={styles.flex}>
+          <AppText variant="rowSubtitle" color="bookingDetail.text" style={styles.flex}>
             {v.taxes(invoice.taxRatePercent)}
           </AppText>
-          <AppText variant="cardSubtitle" color="bookingDetail.text">
+          <AppText variant="spotButton" color="bookingDetail.title">
             {formatIndianNumber(invoice.taxes)}
           </AppText>
         </View>
       </View>
       <View testID="invoice-total" style={styles.band}>
-        <AppText variant="bookingTitle" color="bookingDetail.text" style={styles.flex}>
+        <AppText variant="cardTitle" color="bookingDetail.title" style={styles.flex}>
           {paid ? v.totalPaid : v.totalAmount}
         </AppText>
-        <AppText variant="sectionTitle" color="bookingDetail.text">
+        <AppText variant="bookingTitle" color="bookingDetail.title">
           {formatInr(invoice.totalAmount, { space: false })}
         </AppText>
       </View>
@@ -196,9 +196,9 @@ export default function InvoiceSection({ invoice }: { invoice: BookingInvoice | 
               accessibilityHint={v.uploadHint}
               style={({ pressed }) => [styles.upload, pressed && styles.pressed]}
             >
-              <CloudUploadIcon width={32} height={32} color={colors.bookingDetail.accent} />
+              <CloudUploadIcon width={28} height={28} color={colors.bookingDetail.accent} />
               <View>
-                <AppText variant="rowTitle" color="bookingDetail.accent">
+                <AppText variant="centreName" color="bookingDetail.accent">
                   {v.upload}
                 </AppText>
                 <AppText variant="meta" color="bookingDetail.muted" style={styles.center}>
@@ -210,7 +210,7 @@ export default function InvoiceSection({ invoice }: { invoice: BookingInvoice | 
         </>
       ) : (
         <View style={styles.buttons}>
-          <DetailButton testID="invoice-download" label={v.download} icon={DownloadIcon} onPress={soon} lines={2} style={styles.wide} />
+          <DetailButton testID="invoice-download" label={v.download} icon={DownloadIcon} onPress={soon} shrink style={styles.wide} />
           <DetailButton testID="invoice-share" label={v.share} icon={ShareIcon} onPress={soon} style={styles.flex} />
           <DetailButton testID="invoice-print" label={v.print} icon={PrinterIcon} onPress={soon} style={styles.flex} />
         </View>
@@ -219,31 +219,32 @@ export default function InvoiceSection({ invoice }: { invoice: BookingInvoice | 
   );
 }
 
-const makeStyles = ({ colors, radius }: Theme) =>
-  StyleSheet.create({
-    panel: { gap: 8 },
+const makeStyles = (theme: Theme) => {
+  const { colors, radius } = theme;
+  return StyleSheet.create({
+    panel: { ...makeInnerCard(theme), gap: 6 },
     flex: { flex: 1 },
     titleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.bookingDetail.divider, marginVertical: 4 },
-    tableHead: { flexDirection: 'row', paddingHorizontal: 10, paddingVertical: 8, borderRadius: radius.sm, backgroundColor: colors.bookingDetail.tableHeader },
-    line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+    tableHead: { flexDirection: 'row', paddingHorizontal: 10, paddingVertical: 5, borderRadius: radius.sm, backgroundColor: colors.bookingDetail.tableHeader },
+    line: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 5 },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.bookingDetail.divider },
-    round: { borderRadius: 18 },
-    totals: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.bookingDetail.divider, paddingTop: 6, gap: 6 },
+    round: { borderRadius: 15 },
+    totals: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.bookingDetail.divider, paddingTop: 6, gap: 4 },
     totalRow: { flexDirection: 'row', alignItems: 'center' },
-    band: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, borderRadius: radius.md, backgroundColor: colors.bookingDetail.band },
-    buttons: { flexDirection: 'row', gap: 8, marginTop: 6 },
-    wide: { flex: 1.5 },
+    band: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 9, borderRadius: radius.md, backgroundColor: colors.bookingDetail.band },
+    buttons: { flexDirection: 'row', gap: 6, marginTop: 6 },
+    wide: { flex: 1.9 },
     methods: { flexDirection: 'row', gap: 10, marginTop: 6 },
-    method: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 64, paddingHorizontal: 10, paddingVertical: 10, borderRadius: radius.md },
+    method: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 56, paddingHorizontal: 8, paddingVertical: 8, borderRadius: radius.md },
     methodSelected: { backgroundColor: colors.bookingDetail.primary, borderWidth: 1, borderColor: colors.bookingDetail.primary },
     methodIdle: { backgroundColor: colors.bookingDetail.card, borderWidth: 1, borderColor: colors.bookingDetail.outline },
     methodTitle: { flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '100%' },
     reward: { textAlign: 'center' },
     rewardBadge: { width: 14, height: 14, borderRadius: 7, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bookingDetail.rewardBadge },
     /** The selected card's check: top-right, out of the content's way. */
-    check: { position: 'absolute', top: 6, right: 6 },
+    check: { marginLeft: 4 },
     flexShrink: { flexShrink: 1 },
     upload: {
       flexDirection: 'row',
@@ -262,3 +263,4 @@ const makeStyles = ({ colors, radius }: Theme) =>
     center: { textAlign: 'center' },
     pressed: { opacity: 0.8 },
   });
+};

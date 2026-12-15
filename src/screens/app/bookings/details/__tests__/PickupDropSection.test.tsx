@@ -32,8 +32,15 @@ describe('D. Pickup / Drop', () => {
     expect(await screen.findByText('Coming soon')).toBeTruthy();
   });
 
-  it('drop to be confirmed later: the note and "Change drop address" ("Coming soon")', async () => {
+  it('pickup en route (design 04): the pickup leg only, its rail running on', async () => {
     await renderDetails('pickupEnRoute', 'pickupDrop');
+    const c = sectionContent('pickupDrop');
+    expect(within(c).getByTestId('leg-pickup')).toBeTruthy();
+    expect(within(c).queryByTestId('leg-drop')).toBeNull();
+  });
+
+  it('drop to be confirmed later: the note and "Change drop address" ("Coming soon")', async () => {
+    await renderDetails('inService', 'pickupDrop');
     const c = sectionContent('pickupDrop');
     expect(within(c).getByTestId('leg-drop')).toHaveTextContent(/^Drop Address/);
     expect(within(c).getByTestId('leg-drop-address')).toHaveTextContent('Address to be confirmed after service completion');

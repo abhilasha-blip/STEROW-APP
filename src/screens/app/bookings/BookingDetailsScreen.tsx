@@ -1,6 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View, type LayoutChangeEvent, type ScrollView } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import CalculatorIcon from '@/assets/icons/booking-detail/calculator.svg';
 import CalendarClockIcon from '@/assets/icons/booking-detail/calendar-clock.svg';
 import CameraIcon from '@/assets/icons/booking-detail/camera.svg';
@@ -47,8 +48,6 @@ const ICONS: Record<BookingDetailSectionKey, Icon> = {
 
 /** Gap kept above a section scrolled into view. */
 const SCROLL_GAP = 8;
-/** DEV QA screenshots: the floating tab bar covers about this much of the list's bottom. */
-const QA_TAB_BAR_OVERLAY = 120;
 
 /** One section's body (props in, no data fetching: everything comes from useBookingDetailSections). */
 function SectionBody({ sectionKey, data, estimateDraft }: { sectionKey: BookingDetailSectionKey; data: BookingDetailSections; estimateDraft: EstimateDraftApi }) {
@@ -75,9 +74,11 @@ function SectionBody({ sectionKey, data, estimateDraft }: { sectionKey: BookingD
 }
 
 /**
- * Booking Details (docs/design/booking-details 01–09): the vehicle summary card pinned under the header,
- * then nine accordion sections. One section open at a time (default Booking Overview); tapping the open
- * one closes it; the opened section scrolls into view. 200 ms expand / collapse, none under Reduce Motion.
+ * Booking Details (docs/design/booking-details 01–12): the vehicle summary card, then nine accordion
+ * sections (all one scroll, as in the designs), full screen (no tab bar). One section open at a time (default Booking
+ * Overview); tapping the open one closes it. Opening scrolls only as far as needed to show the section's
+ * end, never past its header, so a short section opens in place with the rows above it still on screen
+ * (as in the designs). 200 ms expand / collapse, none under Reduce Motion.
  * UI phase: data from useBookingDetailSections (fixtures), every action shows "Coming soon".
  */
 export default function BookingDetailsScreen({ navigation, route }: BookingsScreenProps<'BookingDetails'>) {
@@ -88,6 +89,7 @@ export default function BookingDetailsScreen({ navigation, route }: BookingsScre
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const reduced = useReducedMotion();
+  const insets = useSafeAreaInsets();
   const [open, setOpen] = useState<BookingDetailSectionKey | null>(section ?? 'overview');
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   /** The section to scroll to once its new layout is known (after it opens). */
@@ -109,14 +111,13 @@ export default function BookingDetailsScreen({ navigation, route }: BookingsScre
     if (pendingScroll.current === key) {
       pendingScroll.current = null;
       const { y, height } = e.nativeEvent.layout;
-      if (qaAlignOpenSectionEnd()) {
-        // DEV QA screenshots: the section's end just above the floating tab bar.
-        scrollRef.current?.measure((_x, _y, _w, viewport) =>
-          scrollRef.current?.scrollTo({ y: Math.max(0, y + height - viewport + QA_TAB_BAR_OVERLAY), animated: false }),
-        );
-        return;
-      }
-      scrollRef.current?.scrollTo({ y: Math.max(0, y - SCROLL_GAP), animated: !reduced });
+      const qaEnd = qaAlignOpenSectionEnd();
+      scrollRef.current?.measure((_x, _y, _w, viewport) => {
+        const end = y + height + SCROLL_GAP - viewport;
+        // DEV QA screenshots may align the section's end even past its header (11, 12: the pay options).
+        const target = qaEnd ? end : Math.min(y - SCROLL_GAP, end);
+        scrollRef.current?.scrollTo({ y: Math.max(0, target), animated: !reduced && !qaEnd });
+      });
     }
   };
 
@@ -126,10 +127,9 @@ export default function BookingDetailsScreen({ navigation, route }: BookingsScre
       title={t.title}
       onBack={() => navigation.goBack()}
       centerTitle
-      aboveTabs
+      compactHeader
       paddingH={16}
       scrollRef={scrollRef}
-      fixedTop={data ? <VehicleSummaryCard header={data.header} /> : undefined}
     >
       {!data &&
         (isLoading ? (
@@ -142,6 +142,7 @@ export default function BookingDetailsScreen({ navigation, route }: BookingsScre
             <LinkButton label={t.retry} onPress={refetch} />
           </View>
         ))}
+      {data && <VehicleSummaryCard header={data.header} />}
       {data &&
         BOOKING_DETAIL_SECTIONS.map(key => (
         <AccordionSection
@@ -159,6 +160,7 @@ export default function BookingDetailsScreen({ navigation, route }: BookingsScre
           <SectionBody sectionKey={key} data={data} estimateDraft={estimateDraft} />
         </AccordionSection>
       ))}
+      <View style={{ height: insets.bottom }} />
     </LightScreen>
   );
 }

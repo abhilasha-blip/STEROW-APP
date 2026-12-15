@@ -41,6 +41,8 @@ export type LightScreenProps = PropsWithChildren<{
   paddingH?: number;
   /** Centre the title between the back arrow and an equal spacer (Booking Details). */
   centerTitle?: boolean;
+  /** A tighter header: less space above and below the title row (Booking Details). */
+  compactHeader?: boolean;
   testID?: string;
 }>;
 
@@ -61,6 +63,7 @@ export default function LightScreen({
   scroll = true,
   paddingH,
   centerTitle = false,
+  compactHeader = false,
   testID,
   children,
 }: LightScreenProps) {
@@ -72,8 +75,8 @@ export default function LightScreen({
   const side = paddingH === undefined ? undefined : { paddingHorizontal: paddingH };
   const keyboardOpen = useKeyboardOpen();
   return (
-    <View testID={testID} style={[styles.root, { paddingTop: insets.top + 16 }]}>
-      <View style={[styles.header, side]}>
+    <View testID={testID} style={[styles.root, { paddingTop: insets.top + (compactHeader ? 4 : 16) }]}>
+      <View style={[styles.header, side, compactHeader && styles.headerCompact]}>
         {onBack && (
           <Pressable
             testID="light-screen-back"
@@ -157,6 +160,7 @@ const makeStyles = ({ colors, spacing }: Theme) =>
       minHeight: 32,
     },
     back: { marginLeft: 8, marginRight: 20 },
+    headerCompact: { marginBottom: spacing.md },
     title: { flex: 1 },
     titleCentered: { textAlign: 'center' },
     /** Same width as the back arrow + its margins, so a centred title sits in the middle of the screen. */

@@ -22,7 +22,7 @@ describe('F. Track Service', () => {
       </Providers>,
     );
     expect(screen.getByTestId('track')).toHaveTextContent(/^Service Items \(5\)/);
-    expect(screen.getByTestId('track-updated')).toHaveTextContent('Updated: Today, 2:18 PM');
+    expect(screen.getByTestId('track-updated')).toHaveTextContent('Last updated: Today, 2:18 PM');
     expect(screen.getByTestId('track-s1')).toHaveTextContent('Engine Oil & Filter ChangeEngine oil (5W-30) + Oil filterCompleted');
     expect(screen.getByTestId('track-s2-status')).toHaveTextContent('Completed');
     expect(screen.getByTestId('track-s3')).toHaveTextContent('Brake ServiceBrake pad check & cleaningIn Progress');

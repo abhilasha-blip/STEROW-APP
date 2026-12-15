@@ -258,7 +258,7 @@ describe('permissions (my_permissions via menus)', () => {
 });
 
 describe('My Bookings tab (the same list)', () => {
-  it('shows the list with search + status filter; a booking opens Booking Details; tabs stay; back returns to the list', async () => {
+  it('shows the list with search + status filter; a booking opens Booking Details full screen (no tab bar, as designed); back returns to the list with the tabs', async () => {
     bookingBackend.bookings = [row(0), row(1, 'cancelled')];
     bookingBackend.labels = [label(0), label(1)];
     await signedIn();
@@ -276,10 +276,11 @@ describe('My Bookings tab (the same list)', () => {
     expect(within(detail).getByRole('header', { name: 'Booking Details' })).toBeTruthy();
     // The header card uses the booking the list already loaded (no extra request).
     expect(screen.getByTestId('booking-details-no')).toHaveTextContent(`#${BOOKING_NO}`);
-    expect(screen.getByTestId('tab-ServicesTab').props.accessibilityState).toMatchObject({ selected: true });
-    expect(screen.getByTestId('tab-bar')).toBeTruthy();
+    expect(screen.queryByTestId('tab-bar')).toBeNull();
     await fireEvent.press(within(detail).getByTestId('light-screen-back'));
     expect(await screen.findByTestId(`booking-${BOOKING_ID}`)).toBeTruthy();
+    expect(screen.getByTestId('tab-bar')).toBeTruthy();
+    expect(screen.getByTestId('tab-ServicesTab').props.accessibilityState).toMatchObject({ selected: true });
   });
 });
 
@@ -288,7 +289,7 @@ describe('My Bookings → Booking Details (a real booking)', () => {
   afterEach(() => __setBookingDetailPreview(null));
 
   async function tapBooking() {
-    bookingBackend.bookings = [row(0, 'in_service')];
+    bookingBackend.bookings = [row(0, 'requested')];
     bookingBackend.labels = [label(0)];
     await openMyBookings();
     await fireEvent.press(await screen.findByTestId(`booking-${BOOKING_ID}`));
@@ -305,6 +306,9 @@ describe('My Bookings → Booking Details (a real booking)', () => {
     await act(async () => toggleSection('services'));
     expect(within(sectionContent('services')).queryByTestId('services-empty')).toBeNull();
     expect(detail).not.toHaveTextContent(/LD-1028/);
+    // Whatever the real status (this one is Requested): the scenario's sections (In service: track, gallery…).
+    await act(async () => toggleSection('track'));
+    expect(within(sectionContent('track')).queryByTestId('track-empty')).toBeNull();
   });
 
   it('release build (preview off): the real header and Overview, every other section empty, no fixture data', async () => {
@@ -348,7 +352,6 @@ describe('Booking Details outside the preview (release builds)', () => {
     bookingBackend.legs = [{ booking_id: BOOKING_ID, leg: 'pickup', confirm_later: false, address_text: 'Kondapur, Hyderabad', contact_phone: '9999999999' }];
     await renderLive();
     expect(await screen.findByTestId('booking-details-no')).toHaveTextContent(`#${BOOKING_NO}`);
-    expect(screen.getByTestId('booking-details-status')).toHaveTextContent('In service');
     expect(screen.getByTestId('booking-details-vehicle-name')).toHaveTextContent('MG ZS EV');
     expect(screen.getByTestId('booking-details-registration')).toHaveTextContent('TS09EV2345');
     expect(screen.getByTestId('booking-details-odometer')).toHaveTextContent(/1,200 km/);

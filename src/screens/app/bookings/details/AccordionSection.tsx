@@ -10,6 +10,9 @@ import { IconTile, makeDetailCard, type Icon } from './parts';
 /** Expand / collapse and chevron timing. */
 export const ACCORDION_MS = 200;
 
+/** The header is drawn 40pt tall (the designs' compact rows); 3pt above and below make the touch target 46pt. */
+const HEADER_HIT_SLOP = { top: 3, bottom: 3 } as const;
+
 /** The next layout change (open / close) animates over ACCORDION_MS; nothing under Reduce Motion. */
 export function animateNextLayout(reduced: boolean) {
   if (!reduced) {
@@ -31,7 +34,7 @@ type Props = PropsWithChildren<{
   reduced: boolean;
   /** One line under the title while collapsed (Booking Overview's slot). */
   summary?: string;
-  /** Booking Overview: brown title, plain icon (no tile), down chevron, no icon while open. */
+  /** Booking Overview: plain icon (no tile), down chevron; open: brown title, no icon (design 01). */
   variant?: 'default' | 'overview';
   titleColor?: ColorToken;
   onLayout?: (e: LayoutChangeEvent) => void;
@@ -64,33 +67,34 @@ export default function AccordionSection({ title, icon, open, onToggle, reduced,
         accessibilityRole="button"
         accessibilityLabel={open ? t.collapseA11y(title) : t.expandA11y(title)}
         accessibilityState={{ expanded: open }}
+        hitSlop={HEADER_HIT_SLOP}
         style={({ pressed }) => [styles.header, open && overview && styles.headerOverviewOpen, pressed && styles.pressed]}
       >
         {showIcon &&
           (overview ? (
             <View style={styles.plainIcon}>
-              {React.createElement(icon, { width: 26, height: 26, color: colors.bookingDetail.icon })}
+              {React.createElement(icon, { width: 24, height: 24, color: colors.bookingDetail.icon })}
             </View>
           ) : (
-            <IconTile icon={icon} />
+            <IconTile icon={icon} size={32} iconSize={18} />
           ))}
         <View style={styles.titles}>
           <AppText
-            variant={overview && open ? 'sectionTitle' : 'bookingTitle'}
-            color={titleColor ?? (overview ? 'bookingDetail.overviewTitle' : 'bookingDetail.title')}
+            variant={overview && open ? 'sectionTitle' : 'rowTitle'}
+            color={titleColor ?? (overview && open ? 'bookingDetail.overviewTitle' : 'bookingDetail.title')}
             accessibilityRole="header"
           >
             {title}
           </AppText>
           {!open && !!summary && (
-            <AppText testID={testID ? `${testID}-summary` : undefined} variant="rowSubtitle" color="bookingDetail.muted" numberOfLines={1}>
+            <AppText testID={testID ? `${testID}-summary` : undefined} variant="meta" color="bookingDetail.muted" numberOfLines={1}>
               {summary}
             </AppText>
           )}
         </View>
         <View style={[styles.chevron, open && overview && styles.chevronBox]}>
           <Animated.View style={chevronStyle}>
-            <ChevronRight width={20} height={20} color={colors.bookingDetail.text} />
+            <ChevronRight width={18} height={18} color={colors.bookingDetail.text} />
           </Animated.View>
         </View>
       </Pressable>
@@ -105,13 +109,13 @@ export default function AccordionSection({ title, icon, open, onToggle, reduced,
 
 const makeStyles = (theme: Theme) =>
   StyleSheet.create({
-    card: { ...makeDetailCard(theme), marginBottom: 8 },
-    header: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56, paddingHorizontal: 12, paddingVertical: 8 },
+    card: { ...makeDetailCard(theme), marginBottom: 6 },
+    header: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingHorizontal: 10, paddingVertical: 4 },
     headerOverviewOpen: { paddingHorizontal: 16, paddingTop: 12 },
     pressed: { opacity: 0.7 },
-    plainIcon: { width: 36, alignItems: 'center' },
+    plainIcon: { width: 32, alignItems: 'center' },
     titles: { flex: 1, gap: 2 },
-    chevron: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+    chevron: { width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
     chevronBox: { width: 36, height: 36, borderRadius: theme.radius.md, backgroundColor: theme.colors.bookingDetail.tableHeader },
-    content: { paddingHorizontal: 16, paddingBottom: 16 },
+    content: { paddingHorizontal: 12, paddingBottom: 12 },
   });

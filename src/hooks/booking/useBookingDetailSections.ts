@@ -87,8 +87,10 @@ export function realBookingSections(item: BookingListItem, odometer: number | nu
 /**
  * Everything Booking Details shows, one source for every section.
  * Preview (debug builds, bookingDetailPreview()): the fixture scenario (src/mocks/bookingDetailMock.ts); the
- * header uses the real booking number, status and vehicle when My Bookings already has them cached.
- * Sections the status doesn't show yet (statusToSectionVisibility) come back null → empty state.
+ * header uses the real booking number, status and vehicle when My Bookings already has them cached. The
+ * sections follow the scenario's own status, not the real booking's, so tapping any real booking shows the
+ * same fixture content to compare with the designs (a Requested booking would otherwise hide most of it).
+ * Sections the scenario's status doesn't show yet (statusToSectionVisibility) come back null → empty state.
  * Otherwise (every release build): the real booking (useBookingDetail, seeded by the My Bookings cache) for
  * the vehicle card and Overview; every other section empty. Next phase: read the booking_* tables here.
  */
@@ -110,7 +112,7 @@ export function useBookingDetailSections(bookingId: string, now?: Date): Booking
     }
     const fixture = buildBookingDetailFixture(scenario, bookingId, nowMs === undefined ? new Date() : new Date(nowMs));
     const header: BookingDetailHeader = cachedItem ? { ...headerOf(cachedItem, cachedOdometer), imageUri: fixture.header.imageUri } : fixture.header;
-    const visibility = statusToSectionVisibility(header.status);
+    const visibility = statusToSectionVisibility(fixture.header.status);
     const show = <T,>(key: keyof typeof visibility, value: T): T | null => (visibility[key] === 'content' ? value : null);
     return {
       header,

@@ -19,7 +19,7 @@ const openSections = () =>
   BOOKING_DETAIL_SECTIONS.filter(k => screen.queryByTestId(`section-${k}-content`));
 
 describe('Booking Details: header + accordion', () => {
-  it('centred "Booking Details" title, back arrow, vehicle card with booking no, status chip, placeholder photo and odometer', async () => {
+  it('centred "Booking Details" title, back arrow, vehicle card with booking no (no status chip: design), placeholder photo and odometer', async () => {
     await renderDetails('inService');
     const root = screen.getByTestId('booking-details');
     expect(within(root).getByRole('header', { name: 'Booking Details' })).toBeTruthy();
@@ -27,7 +27,7 @@ describe('Booking Details: header + accordion', () => {
       strings.common.back,
     );
     expect(screen.getByTestId('booking-details-no')).toHaveTextContent('#LD-1028');
-    expect(screen.getByTestId('booking-details-status')).toHaveTextContent('In service');
+    expect(screen.queryByTestId('booking-details-status')).toBeNull();
     expect(screen.getByTestId('booking-details-vehicle-name')).toHaveTextContent(
       'Hyundai Creta SX (O)',
     );
@@ -119,7 +119,7 @@ describe('A. Booking Overview', () => {
 });
 
 describe('unknown booking status', () => {
-  it('never crashes: the chip title-cases it and every section but the overview shows its empty state', async () => {
+  it('never crashes: the real header, and the preview scenario\'s sections (its status, not the booking\'s)', async () => {
     const item = {
       id: 'b-qa',
       bookingNo: 'BK-1',
@@ -140,20 +140,9 @@ describe('unknown booking status', () => {
       pageParams: [0],
     });
     await renderDetails('completed');
-    expect(screen.getByTestId('booking-details-status')).toHaveTextContent('On Hold');
-    const empties: [Parameters<typeof toggleSection>[0], string][] = [
-      ['services', 'services-empty'],
-      ['estimations', 'estimation-empty'],
-      ['pickupDrop', 'pickup-drop-empty'],
-      ['inspections', 'inspections-empty'],
-      ['track', 'track-empty'],
-      ['gallery', 'gallery-empty'],
-      ['invoice', 'invoice-empty'],
-      ['logs', 'logs-empty'],
-    ];
-    for (const [key, id] of empties) {
-      await toggleSection(key);
-      expect(within(sectionContent(key)).getByTestId(id)).toBeTruthy();
-    }
+    expect(screen.getByTestId('booking-details-no')).toHaveTextContent('#BK-1');
+    await toggleSection('invoice');
+    expect(within(sectionContent('invoice')).queryByTestId('invoice-empty')).toBeNull();
+    expect(within(sectionContent('invoice')).getByTestId('invoice-total')).toBeTruthy();
   });
 });

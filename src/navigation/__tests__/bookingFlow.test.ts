@@ -1,4 +1,4 @@
-import { isFinishingBooking, isInBookingFlow } from '@/navigation/bookingFlow';
+import { isFinishingBooking, isInBookingFlow, isOnFullScreenDetail } from '@/navigation/bookingFlow';
 
 const home = (...routes: { name: string; params?: object }[]) => ({
   name: 'Tabs',
@@ -29,4 +29,17 @@ it('isFinishingBooking: only the reset to Congratulations skips the leave confir
   expect(isFinishingBooking({ type: 'RESET', payload: { routes: [{ name: 'Home' }, { name: 'BookingSuccess' }] } })).toBe(true);
   expect(isFinishingBooking({ type: 'GO_BACK' })).toBe(false);
   expect(isFinishingBooking({ type: 'RESET', payload: { routes: [{ name: 'Home' }] } })).toBe(false);
+});
+
+describe('isOnFullScreenDetail (Booking Details hides the tab bar)', () => {
+  const tabs = (tab: string, routes: { name: string }[]) => ({
+    name: 'Tabs',
+    state: { index: 0, routes: [{ name: tab, state: { index: routes.length - 1, routes } }] },
+  });
+  it('true on Booking Details in either tab; false on the list or elsewhere', () => {
+    expect(isOnFullScreenDetail(tabs('ServicesTab', [{ name: 'MyBookings' }, { name: 'BookingDetails' }]))).toBe(true);
+    expect(isOnFullScreenDetail(tabs('HomeTab', [{ name: 'Home' }, { name: 'MyBookings' }, { name: 'BookingDetails' }]))).toBe(true);
+    expect(isOnFullScreenDetail(tabs('ServicesTab', [{ name: 'MyBookings' }]))).toBe(false);
+    expect(isOnFullScreenDetail(tabs('HomeTab', [{ name: 'Home' }]))).toBe(false);
+  });
 });

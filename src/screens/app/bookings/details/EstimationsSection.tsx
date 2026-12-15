@@ -40,18 +40,18 @@ function SavedForLater({ lines, onRestore }: { lines: EstimationLine[]; onRestor
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [styles.savedHead, pressed && styles.pressed]}
       >
-        <IconTile icon={BookmarkIcon} size={32} iconSize={18} />
-        <AppText variant="rowTitle" color="bookingDetail.text" style={styles.name}>
+        <IconTile icon={BookmarkIcon} size={26} iconSize={16} />
+        <AppText variant="spotButton" color="bookingDetail.title" style={styles.name}>
           {e.saved(lines.length)}
         </AppText>
         <View style={open ? styles.chevronUp : styles.chevronDown}>
-          <ChevronRight width={22} height={22} color={colors.bookingDetail.icon} />
+          <ChevronRight width={18} height={18} color={colors.bookingDetail.text} />
         </View>
       </Pressable>
       {open &&
         lines.map(line => (
           <View key={line.id} testID={`estimation-saved-${line.id}`} style={styles.savedRow}>
-            <AppText variant="rowSubtitle" color="bookingDetail.text" style={styles.name}>
+            <AppText variant="rowSubtitle" color="bookingDetail.title" style={styles.name}>
               {line.name}
             </AppText>
             {onRestore && (
@@ -100,10 +100,10 @@ export default function EstimationsSection({ estimation, draft }: { estimation: 
   return (
     <View testID="estimation">
       <View style={[styles.row, styles.headRow]}>
-        <AppText variant="centreName" color="bookingDetail.muted" style={styles.name}>
+        <AppText variant="spotButton" color="bookingDetail.title" style={styles.name}>
           {e.columnItems}
         </AppText>
-        <AppText variant="centreName" color="bookingDetail.muted">
+        <AppText variant="spotButton" color="bookingDetail.title">
           {e.columnAmount}
         </AppText>
         {awaiting && <View style={styles.actionsSpacer} />}
@@ -115,10 +115,10 @@ export default function EstimationsSection({ estimation, draft }: { estimation: 
       )}
       {lines.map((line, i) => (
         <View key={line.id} testID={`estimation-line-${line.id}`} style={[styles.row, awaiting && styles.editRow, i > 0 && styles.divider]}>
-          <AppText variant="rowSubtitle" color="bookingDetail.text" style={styles.name}>
+          <AppText variant="rowSubtitle" color="bookingDetail.title" style={styles.name}>
             {line.name}
           </AppText>
-          <AppText variant="rowSubtitle" color="bookingDetail.text" style={styles.amount}>
+          <AppText variant="spotButton" color="bookingDetail.title" style={styles.amount}>
             {formatInr(line.amount)}
           </AppText>
           {awaiting && (
@@ -127,6 +127,7 @@ export default function EstimationsSection({ estimation, draft }: { estimation: 
                 testID={`estimation-save-${line.id}`}
                 icon={BookmarkIcon}
                 color={colors.bookingDetail.accent}
+                compact
                 onPress={() => draft.save(line.id)}
                 accessibilityLabel={e.saveA11y(line.name)}
               />
@@ -134,6 +135,7 @@ export default function EstimationsSection({ estimation, draft }: { estimation: 
                 testID={`estimation-remove-${line.id}`}
                 icon={TrashIcon}
                 color={colors.bookingDetail.danger}
+                compact
                 onPress={() => confirmRemove(line)}
                 accessibilityLabel={e.removeA11y(line.name)}
               />
@@ -143,29 +145,29 @@ export default function EstimationsSection({ estimation, draft }: { estimation: 
       ))}
       <View style={styles.totals}>
         <View testID="estimation-subtotal" style={styles.row}>
-          <AppText variant="rowTitle" color="bookingDetail.text" style={styles.name}>
+          <AppText variant="centreName" color="bookingDetail.title" style={styles.name}>
             {e.subtotal}
           </AppText>
-          <AppText variant="rowTitle" color="bookingDetail.text">
+          <AppText variant="centreName" color="bookingDetail.title">
             {formatInr(subtotal)}
           </AppText>
           {awaiting && <View style={styles.actionsSpacer} />}
         </View>
         <View testID="estimation-tax" style={styles.row}>
-          <AppText variant="rowSubtitle" color="bookingDetail.subtle" style={styles.name}>
+          <AppText variant="meta" color="bookingDetail.muted" style={styles.name}>
             {e.tax(estimation.taxRatePercent)}
           </AppText>
-          <AppText variant="rowSubtitle" color="bookingDetail.subtle">
+          <AppText variant="meta" color="bookingDetail.muted">
             {formatInr(taxAmount)}
           </AppText>
           {awaiting && <View style={styles.actionsSpacer} />}
         </View>
       </View>
       <View testID="estimation-total" style={styles.band}>
-        <AppText variant="rowTitle" color="bookingDetail.text" style={styles.name}>
+        <AppText variant="centreName" color="bookingDetail.title" style={styles.name}>
           {e.total}
         </AppText>
-        <AppText variant="bookingTitle" color="bookingDetail.text">
+        <AppText variant="cardTitle" color="bookingDetail.title">
           {formatInr(totalAmount)}
         </AppText>
       </View>
@@ -201,19 +203,19 @@ export default function EstimationsSection({ estimation, draft }: { estimation: 
   );
 }
 
-/** Two 44 pt icon buttons after each amount while the estimate is editable. */
-const LINE_ACTIONS_WIDTH = 88;
+/** Two compact icon buttons (44pt touch targets via hitSlop) after each amount while the estimate is editable. */
+const LINE_ACTIONS_WIDTH = 60;
 
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 },
-    editRow: { paddingVertical: 0, gap: 8 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 5 },
+    editRow: { paddingVertical: 0, gap: 6 },
     headRow: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.bookingDetail.divider },
     divider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.bookingDetail.divider },
     name: { flex: 1 },
-    amount: { minWidth: 72, textAlign: 'right' },
-    lineActions: { flexDirection: 'row', width: LINE_ACTIONS_WIDTH },
-    actionsSpacer: { width: LINE_ACTIONS_WIDTH - 4 },
+    amount: { minWidth: 64, textAlign: 'right' },
+    lineActions: { flexDirection: 'row', justifyContent: 'space-between', width: LINE_ACTIONS_WIDTH },
+    actionsSpacer: { width: LINE_ACTIONS_WIDTH },
     tableEmpty: { paddingVertical: 12, textAlign: 'center' },
     totals: { marginTop: 4, borderTopWidth: 1, borderTopColor: colors.bookingDetail.divider },
     band: {
@@ -222,23 +224,23 @@ const makeStyles = ({ colors, radius }: Theme) =>
       gap: 12,
       marginTop: 4,
       paddingHorizontal: 12,
-      paddingVertical: 12,
+      paddingVertical: 8,
       borderRadius: radius.md,
       backgroundColor: colors.bookingDetail.band,
     },
-    actions: { marginTop: 14, gap: 12 },
-    buttons: { flexDirection: 'row', gap: 12 },
+    actions: { marginTop: 10, gap: 10 },
+    buttons: { flexDirection: 'row', gap: 10 },
     button: { flex: 1 },
     statusChip: { marginTop: 12, flexDirection: 'row' },
-    saved: { gap: 8 },
-    savedHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 44 },
+    saved: { gap: 6 },
+    savedHead: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 40 },
     chevronUp: { transform: [{ rotate: '-90deg' }] },
     chevronDown: { transform: [{ rotate: '90deg' }] },
     savedRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: 12,
-      minHeight: 48,
+      minHeight: 40,
       paddingHorizontal: 12,
       borderRadius: radius.md,
       backgroundColor: colors.bookingDetail.band,

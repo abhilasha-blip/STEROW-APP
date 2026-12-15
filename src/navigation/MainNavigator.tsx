@@ -35,7 +35,7 @@ import AppText from '@/components/AppText';
 import BookingDetailsScreen from '@/screens/app/bookings/BookingDetailsScreen';
 import MyBookingsScreen from '@/screens/app/bookings/MyBookingsScreen';
 import { homeScreens } from './homeScreens';
-import { isInBookingFlow } from './bookingFlow';
+import { isInBookingFlow, isOnFullScreenDetail } from './bookingFlow';
 import { SHELL_TRANSITION } from './transitions';
 
 const Drawer = createDrawerNavigator<DrawerParamList>();
@@ -142,7 +142,8 @@ function ServicesBookings(props: ServicesStackScreenProps<'MyBookings'>) {
 
 /**
  * The My Bookings tab: the list (search + status filter) → booking detail. The same screens and hooks as
- * the Home stack's MyBookings / BookingDetails (dashboard Services tile, drawer), not a copy. Tabs stay.
+ * the Home stack's MyBookings / BookingDetails (dashboard Services tile, drawer), not a copy. The tabs stay
+ * on the list and hide on Booking Details (the designs show it full screen).
  */
 function ServicesStack() {
   const { colors } = useTheme();
@@ -167,6 +168,9 @@ const HIDDEN_TAB_BAR = { tabBarStyle: { display: 'none' } } as const;
  */
 const useBookingFlowFocused = () => useNavigationState(s => isInBookingFlow(s.routes[s.index ?? 0]));
 
+/** Whether Booking Details (Home or My Bookings tab) is the focused screen: it has no tab bar. */
+const useFullScreenDetailFocused = () => useNavigationState(s => isOnFullScreenDetail(s.routes[s.index ?? 0]));
+
 const renderTabBar = (props: BottomTabBarProps) => <TabBar {...props} />;
 const renderDrawer = (props: DrawerContentComponentProps) => <DrawerContent {...props} />;
 
@@ -175,13 +179,14 @@ function TabsNavigator({ navigation }: DrawerParamScreenProps<'Tabs'>) {
   // edge-swipe either (it would also fight the disabled swipe-back). Read here, inside the drawer, so it
   // works wherever MainNavigator is mounted.
   const inBooking = useBookingFlowFocused();
+  const inDetail = useFullScreenDetailFocused();
   useEffect(() => {
     navigation.setOptions({ swipeEnabled: !inBooking });
   }, [navigation, inBooking]);
   return (
     <Tabs.Navigator screenOptions={{ headerShown: false, animation: SHELL_TRANSITION }} tabBar={renderTabBar}>
-      <Tabs.Screen name="HomeTab" component={HomeStack} options={inBooking ? HIDDEN_TAB_BAR : undefined} />
-      <Tabs.Screen name="ServicesTab" component={ServicesStack} options={{ title: strings.tabs.services }} />
+      <Tabs.Screen name="HomeTab" component={HomeStack} options={inBooking || inDetail ? HIDDEN_TAB_BAR : undefined} />
+      <Tabs.Screen name="ServicesTab" component={ServicesStack} options={inDetail ? { title: strings.tabs.services, ...HIDDEN_TAB_BAR } : { title: strings.tabs.services }} />
       <Tabs.Screen name="RewardsTab" component={MyRewardsScreen} />
       <Tabs.Screen name="DealersTab" component={DealersStack} />
       <Tabs.Screen name="HelpTab" component={HelpTab} />

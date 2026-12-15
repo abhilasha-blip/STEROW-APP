@@ -100,7 +100,7 @@ export const bookingDetailStrings = {
   },
   track: {
     items: (n: number) => `Service Items (${n})`,
-    lastUpdated: (when: string) => `Updated: ${when}`,
+    lastUpdated: (when: string) => `Last updated: ${when}`,
     refreshA11y: 'Refresh service status',
     empty: 'No service items yet.',
     status: { completed: 'Completed', in_progress: 'In Progress', pending: 'Pending' } satisfies Record<ServiceItemStatus, string>,
@@ -109,7 +109,8 @@ export const bookingDetailStrings = {
     title: 'Service Gallery',
     subtitle: 'Photos and videos from your vehicle service',
     count: (n: number) => `${n} ${n === 1 ? 'item' : 'items'}`,
-    footnote: 'Files stay available for 7 days after upload.',
+    /** After a red asterisk (design 07). */
+    footnote: 'Supports Photos (JPEG, PNG) and Videos (MP4). Max 100 MB per file.',
     empty: 'No photos or videos yet.',
     photoA11y: (caption: string) => `Photo: ${caption}. Open`,
     videoA11y: (caption: string, duration: string) => `Video, ${duration}: ${caption}. Open`,

@@ -152,7 +152,7 @@ const gallery = (now: Date): BookingGallery => ({
     {
       id: 'g1',
       serviceName: 'Oil Change',
-      description: 'Old oil drain and new oil fill photos / videos.',
+      description: 'Old oil drain and new oil fill photos/videos.',
       icon: 'oil',
       files: [
         { id: 'f1', kind: 'video', uri: null, durationSeconds: 15, caption: 'New engine oil (0W-30)', createdAt: istAt(now, 0, '15:05') },
@@ -163,7 +163,7 @@ const gallery = (now: Date): BookingGallery => ({
     {
       id: 'g2',
       serviceName: 'Air Filter Replacement',
-      description: 'Old vs new air filter.',
+      description: 'Show old vs new air filter replacement.',
       icon: 'airFilter',
       files: [
         { id: 'f4', kind: 'image', uri: null, durationSeconds: null, caption: 'Old air filter', createdAt: istAt(now, 0, '15:20') },
@@ -250,7 +250,8 @@ export function buildBookingDetailFixture(scenario: BookingDetailScenario, booki
         ...base,
         overview: ov(0, true, null),
         estimation: null,
-        pickupDrop: { mode: 'both', serviceCenterName: CENTRE_SHORT, pickup: pickupLeg('en_route', true), drop: dropLeg(true) },
+        // Design 04 shows the pickup leg only: a pickup-only booking.
+        pickupDrop: { mode: 'pickup', serviceCenterName: CENTRE_SHORT, pickup: pickupLeg('en_route', true), drop: null },
         inspections: null,
         track: null,
         gallery: null,

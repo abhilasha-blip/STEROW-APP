@@ -26,9 +26,9 @@ function Row({ icon: I, label, children, first, testID }: { icon: Icon; label: s
   const styles = useThemedStyles(makeStyles);
   return (
     <View testID={testID} style={styles.row} accessible>
-      <I width={24} height={24} color={colors.bookingDetail.icon} />
+      <I width={22} height={22} color={colors.bookingDetail.icon} />
       <View style={[styles.rowBody, !first && styles.rowDivider]}>
-        <AppText variant="cardSubtitle" color="bookingDetail.muted" style={styles.label}>
+        <AppText variant="rowSubtitle" color="bookingDetail.muted" style={styles.label}>
           {label}
         </AppText>
         {first && <View style={styles.vDivider} />}
@@ -43,25 +43,25 @@ export default function BookingOverviewSection({ overview, now }: { overview: Bo
   return (
     <View testID="overview-rows">
       <Row icon={CalendarClockIcon} label={o.slot} first testID="overview-slot">
-        <AppText variant="cardSubtitle" color="bookingDetail.text" style={rowValueStyle}>
+        <AppText variant="rowSubtitle" color="bookingDetail.title" style={rowValueStyle}>
           {formatSlotDay(overview.slotDate, now)}
         </AppText>
-        <AppText variant="cardSubtitle" color="bookingDetail.text" style={rowValueStyle}>
+        <AppText variant="rowSubtitle" color="bookingDetail.title" style={rowValueStyle}>
           {formatSlotRange(overview.slotStart, overview.slotEnd)}
         </AppText>
       </Row>
       <Row icon={StoreIcon} label={o.centre} testID="overview-centre">
-        <AppText variant="cardSubtitle" color="bookingDetail.text" style={rowValueStyle}>
+        <AppText variant="rowSubtitle" color="bookingDetail.title" style={rowValueStyle}>
           {overview.serviceCenterName}
         </AppText>
       </Row>
       <Row icon={TruckIcon} label={o.driver} testID="overview-driver">
-        <AppText variant="cardSubtitle" color="bookingDetail.text" style={rowValueStyle}>
+        <AppText variant="rowSubtitle" color="bookingDetail.title" style={rowValueStyle}>
           {driverText(overview)}
         </AppText>
       </Row>
       <Row icon={UserIcon} label={o.technician} testID="overview-technician">
-        <AppText variant="cardSubtitle" color="bookingDetail.text" style={rowValueStyle}>
+        <AppText variant="rowSubtitle" color="bookingDetail.title" style={rowValueStyle}>
           {overview.technicianName ?? o.notAssigned}
         </AppText>
       </Row>
@@ -74,9 +74,9 @@ const rowValueStyle = { textAlign: 'right' } as const;
 const makeStyles = ({ colors }: Theme) =>
   StyleSheet.create({
     row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-    rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+    rowBody: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
     rowDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.bookingDetail.divider },
-    label: { flexShrink: 0, maxWidth: '48%' },
+    label: { flexShrink: 0, maxWidth: '44%' },
     vDivider: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.bookingDetail.divider },
     value: { flex: 1, alignItems: 'flex-end' },
   });

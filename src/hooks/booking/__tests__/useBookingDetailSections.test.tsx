@@ -42,7 +42,7 @@ describe('useBookingDetailSections (preview)', () => {
     expect(d.logs?.map(l => l.title)[0]).toBe('Invoice Paid');
   });
 
-  it('header: the booking My Bookings already loaded (cache only), its status drives the sections', async () => {
+  it('header: the booking My Bookings already loaded (cache only); the scenario, not its status, drives the sections', async () => {
     __setBookingDetailScenario('completed');
     const page: BookingPage = {
       items: [
@@ -70,7 +70,9 @@ describe('useBookingDetailSections (preview)', () => {
     const d = (await run()).result.current.data!;
     expect(d.header).toMatchObject({ bookingNo: 'BK-71390C91', status: 'requested', vehicleName: 'Hyundai Creta', registrationNumber: 'TS09AB1234', odometerKm: null });
     expect(d.services?.canEditServices).toBe(true);
-    expect(d.invoice).toBeNull();
+    // A Requested booking still previews the whole 'completed' scenario (invoice included).
+    expect(d.invoice).not.toBeNull();
+    expect(Object.values(d.visibility).every(v => v === 'content')).toBe(true);
     expect(fetchSpy).not.toHaveBeenCalled();
     fetchSpy.mockRestore();
   });

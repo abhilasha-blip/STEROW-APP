@@ -18,10 +18,10 @@ export default function LogsSection({ logs, now }: { logs: BookingLogEntry[] | n
     <View testID="logs">
       {sorted.map(entry => (
         <View key={entry.id} testID={`log-${entry.id}`} style={styles.row} accessible>
-          <AppText variant="cardSubtitle" color="bookingDetail.text" style={styles.title}>
+          <AppText variant="centreName" color="bookingDetail.title" style={styles.title}>
             {entry.title}
           </AppText>
-          <AppText variant="meta" color="bookingDetail.subtle">
+          <AppText variant="meta" color="bookingDetail.muted">
             {formatDateTimeRelative(entry.at, now)}
           </AppText>
         </View>
@@ -32,6 +32,6 @@ export default function LogsSection({ logs, now }: { logs: BookingLogEntry[] | n
 
 const makeStyles = () =>
   StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 40, paddingVertical: 6 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 34, paddingVertical: 5 },
     title: { flex: 1 },
   });

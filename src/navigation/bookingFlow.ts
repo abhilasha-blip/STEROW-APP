@@ -42,6 +42,19 @@ export function isInBookingFlow(route: RouteLike): boolean {
   return false;
 }
 
+/** Full-screen detail routes (docs/design/booking-details: no bottom tabs) in either tab's stack. */
+export const FULL_SCREEN_DETAIL_ROUTES: readonly string[] = ['BookingDetails'];
+
+/** Whether the focused screen under `route` (any depth) is a full-screen detail (Booking Details). */
+export function isOnFullScreenDetail(route: RouteLike): boolean {
+  for (let r: RouteLike | undefined = route; r; r = focusedChild(r)) {
+    if (FULL_SCREEN_DETAIL_ROUTES.includes(r.name)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** The leave-confirm must not stop the flow handing over to Congratulations after a successful submit. */
 export function isFinishingBooking(action: { type: string; payload?: object }): boolean {
   const routes = (action.payload as { routes?: { name?: string }[] } | undefined)?.routes;
