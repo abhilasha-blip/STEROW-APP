@@ -6,7 +6,6 @@ import AppText from '@/components/AppText';
 import { useTheme, useThemedStyles, type Theme } from '@/theme';
 import { MAX_FONT_SCALE, TILE_HEIGHT } from '../layout';
 import { STAGGER, useEntrance, useMotion } from '../motion';
-import { PulseRing, Shine } from './Effects';
 
 export type TileTint = 'vehicles' | 'share' | 'book' | 'history' | 'docs' | 'challans';
 
@@ -27,9 +26,9 @@ export type DashboardTileProps = {
   tint: TileTint;
   /** Width from the grid: (screen − 2 × side − 12) / 2. */
   width: number;
-  /** Position in the grid (entrance and shine stagger). */
+  /** Position in the grid (entrance stagger). */
   index: number;
-  /** Something needs attention (Challans > 0): red count + pulsing dot. */
+  /** Something needs attention (Challans > 0): red count + a (still) red dot. */
   alert?: boolean;
   disabled?: boolean;
   onPress: () => void;
@@ -43,7 +42,8 @@ const PAD = 16;
 /**
  * Spotlight v2 tile: white card (r22, 1pt border, soft shadow), tinted 36pt icon bubble top-left, name and
  * count bottom-left (one line each, ellipsised). At least 96pt tall: grows with the font scale instead of
- * clipping. Press: card scales to .97 and the bubble springs to 1.15; a faint shine sweeps every 3.6s.
+ * clipping. Motion: the one-time entrance and press feedback only (card scales to .97, the bubble springs
+ * to 1.15); no looping shine, pulse or glow (they read as a constant hover).
  */
 function DashboardTile({
   icon: Icon,
@@ -94,7 +94,6 @@ function DashboardTile({
           android_ripple={{ color: c.ripple }}
           style={styles.card}
         >
-          <Shine id={`tileShine${index}`} travel={width} color={c.shineOnCard} opacity={0.8} duration={3600} delay={index * 450} band={56} />
           <Animated.View style={[styles.bubble, { backgroundColor: disabled ? c.accentSoft : c[bgKey] }, bubbleStyle]}>
             <Icon width={20} height={20} color={disabled ? c.tileDisabled : c[iconKey]} />
           </Animated.View>
@@ -110,10 +109,7 @@ function DashboardTile({
             </AppText>
             <View style={styles.countRow}>
               {alert && !disabled && (
-                <View style={styles.dotWrap}>
-                  <PulseRing size={6} duration={1200} scaleTo={2.6} opacityFrom={0.7} style={styles.dotRing} />
-                  <View style={styles.dot} />
-                </View>
+                <View testID={testID ? `${testID}-alert-dot` : undefined} style={styles.dot} />
               )}
               <AppText
                 variant="spotCount"
@@ -164,7 +160,5 @@ const makeStyles = ({ colors }: Theme) =>
     text: { gap: 2 },
     countRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
     count: { flexShrink: 1 },
-    dotWrap: { width: 6, height: 6, alignItems: 'center', justifyContent: 'center' },
-    dotRing: { backgroundColor: colors.spotlight.dangerDot },
     dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.spotlight.dangerDot },
   });
