@@ -40,64 +40,86 @@ function BookingSummary({ style }: { style?: StyleProp<ViewStyle> }) {
 
   return (
     <View testID="booking-summary" style={[styles.card, style]}>
-      <AppText variant="sectionTitleSmall" color="booking.title">
+      <AppText variant="sectionTitleSmall" color="booking.title" style={styles.title}>
         {t.summaryTitle}
       </AppText>
-      <View style={styles.line}>
-        <AppText variant="body" color="booking.subtitle">
-          {t.summaryRequestType}
-        </AppText>
+      <SummaryRow label={t.summaryRequestType} first>
         <AppText testID="booking-summary-type" variant="body" color="booking.title">
           {REQUEST_TYPE_LABEL[requestType]}
         </AppText>
-      </View>
+      </SummaryRow>
 
       {requestType === 'concern' ? (
-        <AppText testID="booking-summary-concern" variant="body" color={concern ? 'booking.text' : 'booking.subtitle'} style={styles.concern} numberOfLines={3}>
-          {concern || t.summaryNoConcern}
-        </AppText>
-      ) : items.length === 0 ? (
-        <AppText variant="body" color="booking.subtitle" style={styles.line}>
-          {t.summaryNothing}
-        </AppText>
+        <SummaryRow label={t.summaryConcern}>
+          <AppText testID="booking-summary-concern" variant="body" color={concern ? 'booking.text' : 'booking.subtitle'}>
+            {concern || t.summaryNoConcern}
+          </AppText>
+        </SummaryRow>
       ) : (
         <>
-          {items.map(i => (
-            <View key={i.id} style={styles.line}>
-              <AppText variant="body" color="booking.subtitle" style={styles.name}>
-                {i.name}
+          <SummaryRow label={t.summaryServices}>
+            {items.length === 0 ? (
+              <AppText variant="body" color="booking.subtitle">
+                {t.summaryNothing}
               </AppText>
-              <AppText variant="body" color="booking.title">
-                {formatRupees(effectivePrice(i))}
+            ) : (
+              items.map(i => (
+                <View key={i.id} testID={`booking-summary-service-${i.id}`} style={styles.item}>
+                  <AppText variant="body" color="booking.title" style={styles.itemName}>
+                    {i.name}
+                  </AppText>
+                  <AppText variant="body" color="booking.title">
+                    {formatRupees(effectivePrice(i))}
+                  </AppText>
+                </View>
+              ))
+            )}
+          </SummaryRow>
+          {items.length > 0 && (
+            <SummaryRow label={t.summarySubtotal}>
+              <AppText testID="booking-summary-total" variant="rowTitle" color="booking.title">
+                {formatRupees(totalPrice(items))}
               </AppText>
-            </View>
-          ))}
-          <View style={[styles.line, styles.total]}>
-            <AppText variant="rowTitle" color="booking.title">
-              {t.summarySubtotal}
-            </AppText>
-            <AppText testID="booking-summary-total" variant="rowTitle" color="booking.title">
-              {formatRupees(totalPrice(items))}
-            </AppText>
-          </View>
+            </SummaryRow>
+          )}
         </>
       )}
 
-      <AppText variant="hint" color="booking.subtitle" style={styles.note}>
+      <AppText testID="booking-summary-note" variant="hint" color="booking.subtitle" style={styles.note}>
         {t.summaryNote}
       </AppText>
     </View>
   );
 }
 
+/** Fixed-width muted label column + a value column that wraps; a thin divider above every row but the first. */
+function SummaryRow({ label, first, children }: { label: string; first?: boolean; children: React.ReactNode }) {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View testID="booking-summary-row" style={[styles.row, !first && styles.divided]}>
+      <AppText variant="body" color="booking.subtitle" style={styles.label}>
+        {label}
+      </AppText>
+      <View style={styles.value}>{children}</View>
+    </View>
+  );
+}
+
 export default memo(BookingSummary);
+
+/** Label column width: fixed, so every value starts at the same x. */
+export const SUMMARY_LABEL_WIDTH = 112;
 
 const makeStyles = ({ colors, radius }: Theme) =>
   StyleSheet.create({
-    card: { marginTop: 16, padding: 16, borderRadius: radius.md, backgroundColor: colors.booking.card },
-    line: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10, gap: 12 },
-    name: { flex: 1 },
-    concern: { marginTop: 6 },
-    total: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.booking.divider, paddingTop: 10 },
-    note: { marginTop: 12 },
+    // The same margin / padding / radius as the step's other cards (SlotPickupScreen styles.card).
+    card: { marginTop: 24, padding: 16, borderRadius: radius.md, backgroundColor: colors.booking.card },
+    title: { marginBottom: 4 },
+    row: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: 10, gap: 12 },
+    divided: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.booking.divider },
+    label: { width: SUMMARY_LABEL_WIDTH, flexShrink: 0 },
+    value: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 6 },
+    item: { flexDirection: 'row', alignSelf: 'stretch', gap: 8 },
+    itemName: { flex: 1, minWidth: 0 },
+    note: { marginTop: 8, paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.booking.divider },
   });

@@ -387,6 +387,8 @@ export const strings = {
       summaryRequestType: 'Request type',
       summaryNoConcern: 'Describe your concern to continue.',
       summarySubtotal: 'Subtotal',
+      summaryServices: 'Services',
+      summaryConcern: 'Concern',
       summaryNothing: 'Nothing selected yet.',
       strikePriceA11y: (price: string) => `was ${price}`,
     },

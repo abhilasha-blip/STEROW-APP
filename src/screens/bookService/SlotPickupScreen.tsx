@@ -323,7 +323,7 @@ export default function SlotPickupScreen({ navigation }: BookServiceStackScreenP
             {t.paymentCod}
           </AppText>
         </View>
-        <AppText variant="hint" color="booking.subtitle" style={styles.note}>
+        <AppText testID="slot-estimate-note" variant="hint" color="booking.subtitle" style={[styles.note, styles.alignedNote]}>
           {t.estimateNote}
         </AppText>
         {!!centre && (
@@ -363,6 +363,8 @@ const makeStyles = ({ colors, radius }: Theme) =>
     error: { marginTop: 8 },
     divider: { height: 1, backgroundColor: colors.booking.divider, marginVertical: 24 },
     radios: { gap: 8, marginTop: 12 },
+    /** The estimate note starts where the Cash on delivery text does (the row's 16 pt inset). */
+    alignedNote: { paddingHorizontal: 16 },
     paymentRow: {
       marginTop: 12,
       paddingHorizontal: 16,
